@@ -1,0 +1,428 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum Role {
+  ADMIN
+  ACCOUNTANT
+  STAFF
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum ApartmentType {
+  KIOSK
+  PODIUM
+  RESIDENTIAL
+  PENTHOUSE
+}
+
+enum ApartmentStatus {
+  OCCUPIED
+  VACANT
+  MAINTENANCE
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ResidencyStatus {
+  PERMANENT
+  TEMPORARY_RESIDENT
+  TEMPORARY_ABSENT
+  MOVED_OUT
+}
+
+enum ResidentChangeType {
+  MOVE_IN
+  MOVE_OUT
+  BIRTH
+  DEATH
+  SPLIT_HOUSEHOLD
+  CHANGE_HEAD
+  UPDATE_RELATION
+}
+
+enum TemporaryType {
+  TEMPORARY_RESIDENCE
+  TEMPORARY_ABSENCE
+}
+
+enum FeeCategory {
+  SERVICE
+  MANAGEMENT
+  VOLUNTARY
+  PARKING
+  UTILITY
+}
+
+enum BillingPeriodStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+}
+
+enum PaymentStatus {
+  COMPLETED
+  VOIDED
+}
+
+enum VehicleType {
+  MOTORBIKE
+  CAR
+}
+
+enum UtilityType {
+  ELECTRICITY
+  WATER
+  INTERNET
+}
+
+// ==========================================
+// 1. NHÓM HỆ THỐNG (3 BẢNG)
+// ==========================================
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique
+  email        String     @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         Role       @default(STAFF)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  recordedPayments  Payment[]      @relation("RecordedByUser")
+  voidedPayments    Payment[]      @relation("VoidedByUser")
+
+  @@map("users")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// ==========================================
+// 2. NHÓM CƯ DÂN V1 (5 BẢNG)
+// ==========================================
+
+model Apartment {
+  id        String          @id @default(cuid())
+  code      String          @unique
+  floor     Int
+  areaM2    Decimal         @db.Decimal(8, 2)
+  type      ApartmentType   @default(RESIDENTIAL)
+  status    ApartmentStatus @default(VACANT)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  households Household[]
+
+  @@index([floor, status])
+  @@map("apartments")
+}
+
+model Household {
+  id            String   @id @default(cuid())
+  householdCode String   @unique
+  apartmentId   String
+  headName      String
+  phone         String?
+  moveInDate    DateTime @default(now())
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  apartment    Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  residents    Resident[]
+  invoices     Invoice[]
+  payments     Payment[]
+  vehicles     Vehicle[]
+  utilityBills UtilityBill[]
+
+  @@index([apartmentId, isActive])
+  @@map("households")
+}
+
+model Resident {
+  id               String          @id @default(cuid())
+  householdId      String
+  fullName         String
+  dateOfBirth      DateTime?
+  gender           Gender          @default(OTHER)
+  cccd             String?         @unique
+  phone            String?
+  relationshipHead String
+  isHead           Boolean         @default(false)
+  status           ResidencyStatus @default(PERMANENT)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  household           Household            @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  histories           ResidentHistory[]
+  temporaryResidences TemporaryResidence[]
+
+  @@index([householdId, status])
+  @@map("residents")
+}
+
+model ResidentHistory {
+  id          String             @id @default(cuid())
+  residentId  String
+  changeType  ResidentChangeType
+  changeDate  DateTime           @default(now())
+  description String?
+  previousVal Json?
+  newVal      Json?
+  createdAt   DateTime           @default(now())
+
+  resident Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  @@index([residentId, changeDate])
+  @@map("resident_histories")
+}
+
+model TemporaryResidence {
+  id          String        @id @default(cuid())
+  residentId  String
+  type        TemporaryType
+  startDate   DateTime
+  endDate     DateTime?
+  destination String?
+  reason      String?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  resident Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  @@index([residentId, type, isActive])
+  @@map("temporary_residences")
+}
+
+// ==========================================
+// 3. NHÓM TÀI CHÍNH V1 (6 BẢNG)
+// ==========================================
+
+model FeeType {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  category    FeeCategory
+  isMandatory Boolean     @default(true)
+  isPerM2     Boolean     @default(false)
+  description String?
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  feeRates     FeeRate[]
+  invoiceItems InvoiceItem[]
+
+  @@map("fee_types")
+}
+
+model FeeRate {
+  id            String    @id @default(cuid())
+  feeTypeId     String
+  unitPrice     Decimal   @db.Decimal(12, 2)
+  unit          String    @default("VND/m2")
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  note          String?
+  createdAt     DateTime  @default(now())
+
+  feeType FeeType @relation(fields: [feeTypeId], references: [id], onDelete: Cascade)
+
+  @@index([feeTypeId, effectiveFrom])
+  @@map("fee_rates")
+}
+
+model BillingPeriod {
+  id        String              @id @default(cuid())
+  code      String              @unique
+  name      String
+  month     Int
+  year      Int
+  isVoluntary Boolean           @default(false)
+  status    BillingPeriodStatus @default(DRAFT)
+  dueDate   DateTime?
+  closedAt  DateTime?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  invoices     Invoice[]
+  utilityBills UtilityBill[]
+
+  @@unique([month, year, isVoluntary, code])
+  @@map("billing_periods")
+}
+
+model Invoice {
+  id              String        @id @default(cuid())
+  invoiceNumber   String        @unique
+  billingPeriodId String
+  householdId     String
+  totalAmount     Decimal       @db.Decimal(14, 2) @default(0)
+  paidAmount      Decimal       @db.Decimal(14, 2) @default(0)
+  status          InvoiceStatus @default(UNPAID)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  billingPeriod BillingPeriod @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
+  household     Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  items         InvoiceItem[]
+  payments      Payment[]
+
+  @@unique([billingPeriodId, householdId])
+  @@index([householdId, status])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  feeTypeId   String
+  description String
+  quantity    Decimal  @db.Decimal(10, 2) @default(1)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  amount      Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  feeType FeeType @relation(fields: [feeTypeId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  receiptNumber  String        @unique
+  idempotencyKey String        @unique
+  invoiceId      String?
+  householdId    String
+  amount         Decimal       @db.Decimal(14, 2)
+  method         PaymentMethod @default(CASH)
+  status         PaymentStatus @default(COMPLETED)
+  paidAt         DateTime      @default(now())
+  recordedById   String
+  voidedAt       DateTime?
+  voidedById     String?
+  voidReason     String?
+  note           String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  invoice    Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  household  Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  recordedBy User      @relation("RecordedByUser", fields: [recordedById], references: [id], onDelete: Restrict)
+  voidedBy   User?     @relation("VoidedByUser", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@index([householdId, paidAt])
+  @@index([status])
+  @@map("payments")
+}
+
+// ==========================================
+// 4. NHÓM MỞ RỘNG V2.0 (2 BẢNG)
+// ==========================================
+
+model Vehicle {
+  id             String      @id @default(cuid())
+  householdId    String
+  licensePlate   String      @unique
+  type           VehicleType
+  brand          String?
+  color          String?
+  registeredDate DateTime    @default(now())
+  unregisteredAt DateTime?
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, isActive])
+  @@map("vehicles")
+}
+
+model UtilityBill {
+  id              String      @id @default(cuid())
+  billingPeriodId String
+  householdId     String
+  type            UtilityType
+  previousReading Decimal?    @db.Decimal(12, 2)
+  currentReading  Decimal?    @db.Decimal(12, 2)
+  usage           Decimal?    @db.Decimal(12, 2)
+  amount          Decimal     @db.Decimal(14, 2)
+  providerName    String?
+  importedAt      DateTime    @default(now())
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  billingPeriod BillingPeriod @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
+  household     Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
+
+  @@unique([billingPeriodId, householdId, type])
+  @@index([householdId, billingPeriodId])
+  @@map("utility_bills")
+}

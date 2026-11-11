@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: BlueMoon Apartment Management API
+  version: 1.0.0
+  description: RESTful API Contract cho hệ thống quản lý thu phí và cư dân chung cư BlueMoon (IT3180).
+servers:
+  - url: http://localhost:4000/api
+    description: Local Development Server
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+  /auth/login:
+    post:
+      summary: Đăng nhập tài khoản BQT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Đăng nhập thành công (set HttpOnly Cookie)
+        '401':
+          description: Sai thông tin đăng nhập

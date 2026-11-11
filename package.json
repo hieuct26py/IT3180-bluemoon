@@ -1,0 +1,13 @@
+{
+  "name": "it3180-bluemoon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hệ thống Quản lý Thu phí và Cư dân Chung cư BlueMoon (IT3180 - NMCNPM)",
+  "scripts": {
+    "dev:be": "npm --prefix backend run dev",
+    "dev:fe": "npm --prefix frontend run dev",
+    "build:fe": "npm --prefix frontend run build",
+    "test:be": "npm --prefix backend test",
+    "test:fe": "npm --prefix frontend test"
+  }
+}
