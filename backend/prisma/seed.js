@@ -44,77 +44,149 @@ async function main() {
     });
   }
 
-  // 2. Seed Apartments & Households
+  // 2. Seed Apartments, Households & Head Residents
   const apt101 = await prisma.apartment.upsert({
-    where: { code: 'A101' },
+    where: { code: 'K101' },
     update: {},
     create: {
-      code: 'A101',
+      code: 'K101',
       floor: 1,
-      areaM2: 120.0,
+      areaSqm: 120.0,
       type: 'KIOSK',
       status: 'OCCUPIED',
     },
   });
 
   const apt601 = await prisma.apartment.upsert({
-    where: { code: 'A601' },
+    where: { code: '601' },
     update: {},
     create: {
-      code: 'A601',
+      code: '601',
       floor: 6,
-      areaM2: 75.5,
+      areaSqm: 75.5,
       type: 'RESIDENTIAL',
       status: 'OCCUPIED',
     },
   });
 
   const hh1 = await prisma.household.upsert({
-    where: { householdCode: 'HK-A601' },
+    where: { householdCode: 'HK-601' },
     update: {},
     create: {
-      householdCode: 'HK-A601',
+      householdCode: 'HK-601',
       apartmentId: apt601.id,
-      headName: 'Nguyễn Văn An',
-      phone: '0911111111',
+      moveInDate: new Date('2026-01-01'),
     },
   });
 
-  await prisma.household.upsert({
-    where: { householdCode: 'HK-A101' },
+  const hh2 = await prisma.household.upsert({
+    where: { householdCode: 'HK-K101' },
     update: {},
     create: {
-      householdCode: 'HK-A101',
+      householdCode: 'HK-K101',
       apartmentId: apt101.id,
-      headName: 'Trần Thị Bình',
-      phone: '0922222222',
+      moveInDate: new Date('2026-01-01'),
     },
   });
 
-  // 3. Seed FeeTypes & FeeRates
-  const serviceFee = await prisma.feeType.upsert({
+  const head1 = await prisma.resident.upsert({
+    where: { cccd: '001090000001' },
+    update: {},
+    create: {
+      householdId: hh1.id,
+      fullName: 'Nguyễn Văn An',
+      cccd: '001090000001',
+      dateOfBirth: new Date('1990-05-15'),
+      gender: 'MALE',
+      phone: '0911111111',
+      relationshipToHead: 'Chủ hộ',
+      residencyStatus: 'PERMANENT',
+    },
+  });
+
+  const head2 = await prisma.resident.upsert({
+    where: { cccd: '001092000002' },
+    update: {},
+    create: {
+      householdId: hh2.id,
+      fullName: 'Trần Thị Bình',
+      cccd: '001092000002',
+      dateOfBirth: new Date('1992-08-20'),
+      gender: 'FEMALE',
+      phone: '0922222222',
+      relationshipToHead: 'Chủ hộ',
+      residencyStatus: 'PERMANENT',
+    },
+  });
+
+  if (!hh1.headResidentId) {
+    await prisma.household.update({
+      where: { id: hh1.id },
+      data: { headResidentId: head1.id },
+    });
+  }
+
+  if (!hh2.headResidentId) {
+    await prisma.household.update({
+      where: { id: hh2.id },
+      data: { headResidentId: head2.id },
+    });
+  }
+
+  // 3. Seed FeeTypes (unitPrice & unit tích hợp trực tiếp, quỹ tự nguyện category = VOLUNTARY)
+  await prisma.feeType.upsert({
     where: { code: 'SERVICE_FEE' },
     update: {},
     create: {
       code: 'SERVICE_FEE',
       name: 'Phí dịch vụ chung cư',
-      category: 'SERVICE',
-      isMandatory: true,
-      isPerM2: true,
+      category: 'MANDATORY',
+      calculationMethod: 'BY_AREA',
+      unitPrice: 5000,
+      unit: 'VND/m2',
       description: 'Phí vệ sinh, bảo dưỡng khu vực chung, an ninh (2.500 - 16.500đ/m2)',
     },
   });
 
-  const managementFee = await prisma.feeType.upsert({
+  await prisma.feeType.upsert({
     where: { code: 'MANAGEMENT_FEE' },
     update: {},
     create: {
       code: 'MANAGEMENT_FEE',
       name: 'Phí quản lý chung cư',
-      category: 'MANAGEMENT',
-      isMandatory: true,
-      isPerM2: true,
+      category: 'MANDATORY',
+      calculationMethod: 'BY_AREA',
+      unitPrice: 7000,
+      unit: 'VND/m2',
       description: 'Phí quản lý vận hành tòa nhà BlueMoon (>= 7.000đ/m2)',
+    },
+  });
+
+  await prisma.feeType.upsert({
+    where: { code: 'PARKING_MOTORBIKE' },
+    update: {},
+    create: {
+      code: 'PARKING_MOTORBIKE',
+      name: 'Phí gửi xe máy',
+      category: 'PARKING',
+      calculationMethod: 'PER_VEHICLE',
+      unitPrice: 70000,
+      unit: 'VND/xe/tháng',
+      description: 'Phí gửi xe máy hàng tháng',
+    },
+  });
+
+  await prisma.feeType.upsert({
+    where: { code: 'PARKING_CAR' },
+    update: {},
+    create: {
+      code: 'PARKING_CAR',
+      name: 'Phí gửi ô tô',
+      category: 'PARKING',
+      calculationMethod: 'PER_VEHICLE',
+      unitPrice: 1200000,
+      unit: 'VND/xe/tháng',
+      description: 'Phí gửi ô tô hàng tháng',
     },
   });
 
@@ -125,50 +197,27 @@ async function main() {
       code: 'VOLUNTARY_POOR_FUND',
       name: 'Quỹ vì người nghèo',
       category: 'VOLUNTARY',
-      isMandatory: false,
-      isPerM2: false,
+      calculationMethod: 'VOLUNTARY',
+      unitPrice: 0,
+      unit: 'VND',
       description: 'Đóng góp tự nguyện theo đợt',
     },
   });
 
-  const existingServiceRates = await prisma.feeRate.count({ where: { feeTypeId: serviceFee.id } });
-  if (existingServiceRates === 0) {
-    await prisma.feeRate.create({
-      data: {
-        feeTypeId: serviceFee.id,
-        unitPrice: 5000,
-        unit: 'VND/m2',
-        effectiveFrom: new Date('2026-01-01'),
-        note: 'Đơn giá mặc định 2026',
-      },
-    });
-  }
-
-  const existingMgmtRates = await prisma.feeRate.count({ where: { feeTypeId: managementFee.id } });
-  if (existingMgmtRates === 0) {
-    await prisma.feeRate.create({
-      data: {
-        feeTypeId: managementFee.id,
-        unitPrice: 7000,
-        unit: 'VND/m2',
-        effectiveFrom: new Date('2026-01-01'),
-        note: 'Đơn giá quản lý tối thiểu BlueMoon',
-      },
-    });
-  }
-
   // 4. Seed Sample Vehicle (v2.0)
-  await prisma.vehicle.upsert({
-    where: { licensePlate: '29A1-12345' },
-    update: {},
-    create: {
-      householdId: hh1.id,
-      licensePlate: '29A1-12345',
-      type: 'MOTORBIKE',
-      brand: 'Honda Vision',
-      color: 'Trắng',
-    },
+  const existingVehicle = await prisma.vehicle.findFirst({
+    where: { householdId: hh1.id, licensePlate: '29A1-12345' },
   });
+  if (!existingVehicle) {
+    await prisma.vehicle.create({
+      data: {
+        householdId: hh1.id,
+        licensePlate: '29A1-12345',
+        vehicleType: 'MOTORBIKE',
+        registeredAt: new Date('2026-01-01'),
+      },
+    });
+  }
 
   console.log('Seed completed successfully.');
 }

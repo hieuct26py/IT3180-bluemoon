@@ -11,27 +11,27 @@ Hệ thống phần mềm web tập trung hỗ trợ **Ban quản trị (BQT) Ch
 | Tầng | Công nghệ |
 |---|---|
 | **Frontend** | React 18 (JavaScript), Vite, Tailwind CSS v4, React Router v7, Axios, Vitest + React Testing Library |
-| **Backend** | Node.js, Express (JavaScript), Prisma ORM, Zod, JWT (HttpOnly Cookie), Helmet, CORS, Express Rate Limit, ExcelJS, Jest + Supertest |
-| **Database** | PostgreSQL (Supabase / Local PostgreSQL) — 16 bảng chuẩn hóa (v1.0 + v2.0) |
+| **Backend** | Node.js, Express (JavaScript), Prisma ORM, Zod, Dual-Token JWT (Access + Refresh Token trong HttpOnly Secure Cookie, bảng RefreshToken + Soft-Disable qua middleware verifyActiveUser), Helmet, CORS, Express Rate Limit, ExcelJS, Jest + Supertest |
+| **Database** | PostgreSQL (Supabase / Local PostgreSQL) — 15 bảng chuẩn hóa (v1.0 + v2.0) |
 | **CI/CD & Deploy** | GitHub Actions CI, Frontend (Vercel), Backend (Render / Railway), Database (Supabase) |
 
 ---
 
 ## 2. Kiến trúc & Cấu trúc thư mục
 
-Dự án áp dụng kiến trúc phân tầng **MVC + Repository** kết hợp **5 Design Patterns**: `Singleton` (`PrismaService`, `DomainEventBus`), `MVC Architecture`, `Repository`, `Strategy` (`AreaBasedFeeStrategy`, `IReportExportStrategy`), và `Observer` (`AuditLogObserver`, `InvoiceStatusObserver`, `NotificationObserver`).
+Dự án áp dụng kiến trúc phân tầng **MVC + Repository** kết hợp **5 Design Patterns**: `Singleton` (`PrismaService`, `DomainEventBus`), `MVC Architecture`, `Repository`, `Strategy` (`AreaBasedFeeStrategy`, `IReportExportStrategy`), và `Observer` (`AuditLogObserver`, `InvoiceStatusObserver`).
 
 ```text
 IT3180-bluemoon/
 ├── .github/workflows/ci.yml     # GitHub Actions CI (unit test, frontend test & build)
 ├── backend/                     # 100% Backend (Express + JavaScript + Prisma)
 │   ├── prisma/
-│   │   ├── schema.prisma        # 16 bảng PostgreSQL (System, Cư dân, Tài chính, v2.0)
+│   │   ├── schema.prisma        # 15 bảng chuẩn hóa (v1.0 + v2.0): Hệ thống & Auth, Cư dân, Tài chính, v2.0
 │   │   └── seed.js              # Dữ liệu mẫu sạch (3 vai trò RBAC, căn hộ, định mức)
 │   ├── src/
 │   │   ├── events/              # DomainEventBus (Singleton) & Observers
 │   │   ├── lib/                 # PrismaService (Singleton) & Response helpers
-│   │   ├── middlewares/         # Auth JWT, RBAC requireRole, Global ErrorHandler
+│   │   ├── middlewares/         # Auth Dual-Token JWT, verifyActiveUser (Soft-Disable), RBAC requireRole, ErrorHandler
 │   │   ├── patterns/strategies/ # Strategy tính phí & xuất báo cáo
 │   │   ├── routes/              # API Routes (/api/health, /api/auth, ...)
 │   │   ├── app.js               # Express app configuration
@@ -55,9 +55,17 @@ IT3180-bluemoon/
 
 | Vai trò | Đối tượng | Phạm vi chính |
 |---|---|---|
-| `ADMIN` | Trưởng BQT / Quản trị viên | Quản lý tài khoản BQT, phân quyền, khóa/mở khóa, xem Audit Log, giám sát toàn hệ thống |
-| `ACCOUNTANT` | Kế toán / Thủ quỹ | Quản lý khoản thu, đơn giá, kỳ thu, quỹ tự nguyện, thu phí, in/hủy phiếu thu, thu hộ v2, báo cáo tài chính |
+| `ADMIN` | Trưởng BQT / Quản trị viên | Quản lý tài khoản BQT, phân quyền, vô hiệu hóa (Soft-Disable)/mở khóa, xem Audit Log, giám sát toàn hệ thống |
+| `ACCOUNTANT` | Kế toán / Thủ quỹ | Quản lý khoản thu & đơn giá (FeeType, gồm quỹ tự nguyện category = VOLUNTARY), kỳ thu, thu phí, in/hủy phiếu thu, thu hộ v2, báo cáo tài chính |
 | `STAFF` | Cán bộ hành chính | Quản lý căn hộ, hộ khẩu (tách hộ, đổi chủ hộ), nhân khẩu, tạm trú/tạm vắng, phương tiện gửi xe |
+
+- **Xác thực Dual-Token:** Access Token + Refresh Token lưu trong **HttpOnly Secure Cookie**; quản lý thu hồi qua bảng `RefreshToken` (lưu SHA-256 hash + cờ `isRevoked`).
+- **Soft-Disable tài khoản:** Không xóa cứng `User`; khi `ADMIN` vô hiệu hóa tài khoản sẽ chuyển `status = DISABLED`, thu hồi toàn bộ `RefreshToken` của user đó, và chặn ngay các Access Token cũ qua middleware `verifyActiveUser` (kiểm tra `status === 'ACTIVE'` và `passwordChangedAt`).
+- **Thiết kế CSDL 15 bảng chuẩn hóa (v1.0 + v2.0):**
+  - *Nhóm Hệ thống & Xác thực (3):* `User`, `RefreshToken`, `AuditLog`
+  - *Nhóm Cư dân v1 (5):* `Apartment`, `Household`, `Resident`, `ResidentHistory`, `TemporaryResidence`
+  - *Nhóm Tài chính v1 (5):* `FeeType` (tích hợp `unitPrice`/`unit` & quỹ tự nguyện `category = VOLUNTARY`), `BillingPeriod`, `Invoice`, `InvoiceItem` (lưu snapshot `feeName`/`unitPrice`), `Payment`
+  - *Nhóm Mở rộng v2 (2):* `Vehicle`, `UtilityBill`
 
 ---
 

@@ -3,15 +3,16 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
-// ==========================================
-// ENUMS
-// ==========================================
+// ============================================================================
+// ENUMS (15 ENUMS)
+// ============================================================================
 
-enum Role {
+enum UserRole {
   ADMIN
   ACCOUNTANT
   STAFF
@@ -19,7 +20,7 @@ enum Role {
 
 enum UserStatus {
   ACTIVE
-  LOCKED
+  DISABLED
 }
 
 enum ApartmentType {
@@ -30,15 +31,13 @@ enum ApartmentType {
 }
 
 enum ApartmentStatus {
-  OCCUPIED
   VACANT
-  MAINTENANCE
+  OCCUPIED
 }
 
-enum Gender {
-  MALE
-  FEMALE
-  OTHER
+enum HouseholdStatus {
+  ACTIVE
+  MOVED_OUT
 }
 
 enum ResidencyStatus {
@@ -48,32 +47,28 @@ enum ResidencyStatus {
   MOVED_OUT
 }
 
-enum ResidentChangeType {
-  MOVE_IN
-  MOVE_OUT
-  BIRTH
-  DEATH
-  SPLIT_HOUSEHOLD
-  CHANGE_HEAD
-  UPDATE_RELATION
-}
-
-enum TemporaryType {
+enum TemporaryResidenceType {
   TEMPORARY_RESIDENCE
   TEMPORARY_ABSENCE
 }
 
 enum FeeCategory {
-  SERVICE
-  MANAGEMENT
+  MANDATORY
   VOLUNTARY
   PARKING
   UTILITY
 }
 
+enum FeeCalculationMethod {
+  BY_AREA
+  FIXED
+  PER_VEHICLE
+  UTILITY_IMPORT
+  VOLUNTARY
+}
+
 enum BillingPeriodStatus {
-  DRAFT
-  PUBLISHED
+  OPEN
   CLOSED
 }
 
@@ -104,228 +99,225 @@ enum UtilityType {
   INTERNET
 }
 
-// ==========================================
-// 1. NHÓM HỆ THỐNG (3 BẢNG)
-// ==========================================
+// ============================================================================
+// NHÓM 1: HỆ THỐNG, DUAL-TOKEN AUTH & AUDIT LOG (3 BẢNG)
+// ============================================================================
 
 model User {
-  id           String     @id @default(cuid())
-  username     String     @unique
-  email        String     @unique
-  passwordHash String
-  fullName     String
-  phone        String?
-  role         Role       @default(STAFF)
-  status       UserStatus @default(ACTIVE)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                String     @id @default(uuid()) @db.Uuid
+  username          String     @unique @db.VarChar(50)
+  email             String?    @unique @db.VarChar(255)
+  passwordHash      String     @map("password_hash") @db.VarChar(255)
+  fullName          String     @map("full_name") @db.VarChar(120)
+  phone             String?    @db.VarChar(20)
+  role              UserRole   @default(STAFF)
+  status            UserStatus @default(ACTIVE) // Soft-disable: chuyển DISABLED, không xóa cứng
+  passwordChangedAt DateTime?  @map("password_changed_at")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
 
+  refreshTokens     RefreshToken[]
   auditLogs         AuditLog[]
-  notifications     Notification[]
-  recordedPayments  Payment[]      @relation("RecordedByUser")
-  voidedPayments    Payment[]      @relation("VoidedByUser")
+  recordedHistories ResidentHistory[]
+  collectedPayments Payment[]
 
+  @@index([role, status])
   @@map("users")
 }
 
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64) // SHA-256 hex
+  isRevoked Boolean  @default(false) @map("is_revoked")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRevoked])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
 model AuditLog {
-  id         String   @id @default(cuid())
-  userId     String?
-  action     String
-  entityType String
-  entityId   String?
-  details    Json?
-  ipAddress  String?
-  createdAt  DateTime @default(now())
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String   @db.VarChar(80) // VD: USER_DISABLED, FEE_PRICE_UPDATED, PAYMENT_VOIDED
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  detail     Json?
+  createdAt  DateTime @default(now()) @map("created_at")
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
-  @@index([userId, createdAt])
+  @@index([actorId, createdAt])
   @@index([entityType, entityId])
+  @@index([action, createdAt])
   @@map("audit_logs")
 }
 
-model Notification {
-  id        String   @id @default(cuid())
-  userId    String?
-  title     String
-  message   String
-  type      String   @default("INFO")
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, isRead])
-  @@map("notifications")
-}
-
-// ==========================================
-// 2. NHÓM CƯ DÂN V1 (5 BẢNG)
-// ==========================================
+// ============================================================================
+// NHÓM 2: CĂN HỘ, HỘ KHẨU & NHÂN KHẨU (5 BẢNG - v1.0)
+// ============================================================================
 
 model Apartment {
-  id        String          @id @default(cuid())
-  code      String          @unique
+  id        String          @id @default(uuid()) @db.Uuid
+  code      String          @unique @db.VarChar(20) // VD: K101, 1205, P3001
   floor     Int
-  areaM2    Decimal         @db.Decimal(8, 2)
+  areaSqm   Float           @map("area_sqm")
   type      ApartmentType   @default(RESIDENTIAL)
   status    ApartmentStatus @default(VACANT)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
 
-  households Household[]
+  households   Household[]
+  utilityBills UtilityBill[]
 
   @@index([floor, status])
   @@map("apartments")
 }
 
 model Household {
-  id            String   @id @default(cuid())
-  householdCode String   @unique
-  apartmentId   String
-  headName      String
-  phone         String?
-  moveInDate    DateTime @default(now())
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String          @id @default(uuid()) @db.Uuid
+  householdCode  String          @unique @map("household_code") @db.VarChar(30)
+  apartmentId    String          @map("apartment_id") @db.Uuid
+  headResidentId String?         @map("head_resident_id") @db.Uuid
+  status         HouseholdStatus @default(ACTIVE)
+  moveInDate     DateTime        @map("move_in_date") @db.Date
+  moveOutDate    DateTime?       @map("move_out_date") @db.Date
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
 
-  apartment    Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
-  residents    Resident[]
-  invoices     Invoice[]
-  payments     Payment[]
-  vehicles     Vehicle[]
-  utilityBills UtilityBill[]
+  apartment         Apartment         @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  headResident      Resident?         @relation("HouseholdHead", fields: [headResidentId], references: [id], onDelete: SetNull)
+  residents         Resident[]        @relation("HouseholdMembers")
+  residentHistories ResidentHistory[]
+  invoices          Invoice[]
+  payments          Payment[]
+  vehicles          Vehicle[]
 
-  @@index([apartmentId, isActive])
+  @@index([apartmentId, status])
+  @@index([headResidentId])
   @@map("households")
 }
 
 model Resident {
-  id               String          @id @default(cuid())
-  householdId      String
-  fullName         String
-  dateOfBirth      DateTime?
-  gender           Gender          @default(OTHER)
-  cccd             String?         @unique
-  phone            String?
-  relationshipHead String
-  isHead           Boolean         @default(false)
-  status           ResidencyStatus @default(PERMANENT)
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  id                 String          @id @default(uuid()) @db.Uuid
+  householdId        String          @map("household_id") @db.Uuid
+  fullName           String          @map("full_name") @db.VarChar(120)
+  cccd               String?         @unique @db.VarChar(12)
+  dateOfBirth        DateTime        @map("date_of_birth") @db.Date
+  gender             String          @db.VarChar(10) // MALE | FEMALE | OTHER
+  phone              String?         @db.VarChar(20)
+  relationshipToHead String          @map("relationship_to_head") @db.VarChar(50)
+  residencyStatus    ResidencyStatus @default(PERMANENT) @map("residency_status")
+  isActive           Boolean         @default(true) @map("is_active")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
 
-  household           Household            @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  household           Household            @relation("HouseholdMembers", fields: [householdId], references: [id], onDelete: Restrict)
+  headedHouseholds    Household[]          @relation("HouseholdHead")
   histories           ResidentHistory[]
   temporaryResidences TemporaryResidence[]
 
-  @@index([householdId, status])
+  @@index([householdId, isActive])
+  @@index([fullName])
   @@map("residents")
 }
 
 model ResidentHistory {
-  id          String             @id @default(cuid())
-  residentId  String
-  changeType  ResidentChangeType
-  changeDate  DateTime           @default(now())
-  description String?
-  previousVal Json?
-  newVal      Json?
-  createdAt   DateTime           @default(now())
+  id           String   @id @default(uuid()) @db.Uuid
+  residentId   String   @map("resident_id") @db.Uuid
+  householdId  String   @map("household_id") @db.Uuid
+  changeType   String   @map("change_type") @db.VarChar(40) // MOVE_IN, MOVE_OUT, SPLIT, CHANGE_HEAD...
+  changeDate   DateTime @map("change_date") @db.Date
+  note         String?  @db.Text
+  recordedById String?  @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
 
-  resident Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  resident   Resident  @relation(fields: [residentId], references: [id], onDelete: Restrict)
+  household  Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  recordedBy User?     @relation(fields: [recordedById], references: [id], onDelete: SetNull)
 
   @@index([residentId, changeDate])
+  @@index([householdId])
+  @@index([recordedById])
   @@map("resident_histories")
 }
 
 model TemporaryResidence {
-  id          String        @id @default(cuid())
-  residentId  String
-  type        TemporaryType
-  startDate   DateTime
-  endDate     DateTime?
-  destination String?
-  reason      String?
-  isActive    Boolean       @default(true)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id         String                 @id @default(uuid()) @db.Uuid
+  residentId String                 @map("resident_id") @db.Uuid
+  type       TemporaryResidenceType
+  startDate  DateTime               @map("start_date") @db.Date
+  endDate    DateTime?              @map("end_date") @db.Date
+  address    String                 @db.VarChar(255)
+  reason     String                 @db.Text
+  status     String                 @default("ACTIVE") @db.VarChar(20) // ACTIVE | EXPIRED | CANCELLED
+  createdAt  DateTime               @default(now()) @map("created_at")
+  updatedAt  DateTime               @updatedAt @map("updated_at")
 
-  resident Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  resident Resident @relation(fields: [residentId], references: [id], onDelete: Restrict)
 
-  @@index([residentId, type, isActive])
+  @@index([residentId, status])
+  @@index([type, status])
   @@map("temporary_residences")
 }
 
-// ==========================================
-// 3. NHÓM TÀI CHÍNH V1 (6 BẢNG)
-// ==========================================
+// ============================================================================
+// NHÓM 3: KHOẢN THU, KỲ THU, HÓA ĐƠN & THU PHÍ (5 BẢNG - v1.0)
+// ============================================================================
 
 model FeeType {
-  id          String      @id @default(cuid())
-  code        String      @unique
-  name        String
-  category    FeeCategory
-  isMandatory Boolean     @default(true)
-  isPerM2     Boolean     @default(false)
-  description String?
-  isActive    Boolean     @default(true)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id                String               @id @default(uuid()) @db.Uuid
+  code              String               @unique @db.VarChar(50) // SERVICE_FEE, MANAGEMENT_FEE, QUY_NGUOI_NGHEO...
+  name              String               @db.VarChar(150)
+  category          FeeCategory
+  calculationMethod FeeCalculationMethod @map("calculation_method")
+  unitPrice         Int                  @default(0) @map("unit_price") // VND nguyên đồng
+  unit              String?              @db.VarChar(40)
+  isActive          Boolean              @default(true) @map("is_active")
+  description       String?              @db.Text
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
 
-  feeRates     FeeRate[]
   invoiceItems InvoiceItem[]
+  payments     Payment[] // Dùng trực tiếp cho khoản đóng góp VOLUNTARY
 
+  @@index([category, isActive])
   @@map("fee_types")
 }
 
-model FeeRate {
-  id            String    @id @default(cuid())
-  feeTypeId     String
-  unitPrice     Decimal   @db.Decimal(12, 2)
-  unit          String    @default("VND/m2")
-  effectiveFrom DateTime
-  effectiveTo   DateTime?
-  note          String?
-  createdAt     DateTime  @default(now())
-
-  feeType FeeType @relation(fields: [feeTypeId], references: [id], onDelete: Cascade)
-
-  @@index([feeTypeId, effectiveFrom])
-  @@map("fee_rates")
-}
-
 model BillingPeriod {
-  id        String              @id @default(cuid())
-  code      String              @unique
-  name      String
-  month     Int
+  id        String              @id @default(uuid()) @db.Uuid
+  code      String              @unique @db.VarChar(20) // VD: 2026-10
+  name      String              @db.VarChar(120)
   year      Int
-  isVoluntary Boolean           @default(false)
-  status    BillingPeriodStatus @default(DRAFT)
-  dueDate   DateTime?
-  closedAt  DateTime?
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  month     Int
+  dueDate   DateTime            @map("due_date") @db.Date
+  status    BillingPeriodStatus @default(OPEN)
+  createdAt DateTime            @default(now()) @map("created_at")
+  updatedAt DateTime            @updatedAt @map("updated_at")
 
   invoices     Invoice[]
   utilityBills UtilityBill[]
 
-  @@unique([month, year, isVoluntary, code])
+  @@unique([year, month])
   @@map("billing_periods")
 }
 
 model Invoice {
-  id              String        @id @default(cuid())
-  invoiceNumber   String        @unique
-  billingPeriodId String
-  householdId     String
-  totalAmount     Decimal       @db.Decimal(14, 2) @default(0)
-  paidAmount      Decimal       @db.Decimal(14, 2) @default(0)
+  id              String        @id @default(uuid()) @db.Uuid
+  invoiceCode     String        @unique @map("invoice_code") @db.VarChar(40)
+  billingPeriodId String        @map("billing_period_id") @db.Uuid
+  householdId     String        @map("household_id") @db.Uuid
+  totalAmount     Int           @default(0) @map("total_amount")
+  paidAmount      Int           @default(0) @map("paid_amount")
   status          InvoiceStatus @default(UNPAID)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  dueDate         DateTime      @map("due_date") @db.Date
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
 
   billingPeriod BillingPeriod @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
   household     Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
@@ -334,95 +326,98 @@ model Invoice {
 
   @@unique([billingPeriodId, householdId])
   @@index([householdId, status])
+  @@index([billingPeriodId, status])
   @@map("invoices")
 }
 
 model InvoiceItem {
-  id          String   @id @default(cuid())
-  invoiceId   String
-  feeTypeId   String
-  description String
-  quantity    Decimal  @db.Decimal(10, 2) @default(1)
-  unitPrice   Decimal  @db.Decimal(12, 2)
-  amount      Decimal  @db.Decimal(14, 2)
-  createdAt   DateTime @default(now())
+  id        String  @id @default(uuid()) @db.Uuid
+  invoiceId String  @map("invoice_id") @db.Uuid
+  feeTypeId String  @map("fee_type_id") @db.Uuid
+  feeName   String  @map("fee_name") @db.VarChar(150) // Snapshot tên phí lúc lập hóa đơn
+  quantity  Float                                     // m2, số xe, hoặc 1
+  unitPrice Int     @map("unit_price")                // Snapshot đơn giá lúc lập hóa đơn
+  amount    Int
+  note      String? @db.Text
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   feeType FeeType @relation(fields: [feeTypeId], references: [id], onDelete: Restrict)
 
   @@index([invoiceId])
+  @@index([feeTypeId])
   @@map("invoice_items")
 }
 
 model Payment {
-  id             String        @id @default(cuid())
-  receiptNumber  String        @unique
-  idempotencyKey String        @unique
-  invoiceId      String?
-  householdId    String
-  amount         Decimal       @db.Decimal(14, 2)
+  id             String        @id @default(uuid()) @db.Uuid
+  receiptCode    String        @unique @map("receipt_code") @db.VarChar(40)
+  idempotencyKey String        @unique @map("idempotency_key") @db.VarChar(100)
+  householdId    String        @map("household_id") @db.Uuid
+  invoiceId      String?       @map("invoice_id") @db.Uuid  // XOR với feeTypeId: thu hóa đơn tháng
+  feeTypeId      String?       @map("fee_type_id") @db.Uuid // XOR với invoiceId: góp quỹ VOLUNTARY
+  payerName      String        @map("payer_name") @db.VarChar(120)
+  amount         Int
   method         PaymentMethod @default(CASH)
+  paymentDate    DateTime      @default(now()) @map("payment_date")
   status         PaymentStatus @default(COMPLETED)
-  paidAt         DateTime      @default(now())
-  recordedById   String
-  voidedAt       DateTime?
-  voidedById     String?
-  voidReason     String?
-  note           String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  voidReason     String?       @map("void_reason") @db.Text
+  voidedAt       DateTime?     @map("voided_at")
+  collectedById  String        @map("collected_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
 
-  invoice    Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  household  Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
-  recordedBy User      @relation("RecordedByUser", fields: [recordedById], references: [id], onDelete: Restrict)
-  voidedBy   User?     @relation("VoidedByUser", fields: [voidedById], references: [id], onDelete: SetNull)
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  invoice     Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  feeType     FeeType?  @relation(fields: [feeTypeId], references: [id], onDelete: Restrict)
+  collectedBy User      @relation(fields: [collectedById], references: [id], onDelete: Restrict)
 
-  @@index([householdId, paidAt])
+  @@index([householdId, paymentDate])
+  @@index([invoiceId])
+  @@index([feeTypeId])
   @@index([status])
+  @@index([collectedById])
   @@map("payments")
 }
 
-// ==========================================
-// 4. NHÓM MỞ RỘNG V2.0 (2 BẢNG)
-// ==========================================
+// ============================================================================
+// NHÓM 4: MỞ RỘNG v2.0 — PHƯƠNG TIỆN & THU HỘ ĐIỆN-NƯỚC-INTERNET (2 BẢNG)
+// ============================================================================
 
 model Vehicle {
-  id             String      @id @default(cuid())
-  householdId    String
-  licensePlate   String      @unique
-  type           VehicleType
-  brand          String?
-  color          String?
-  registeredDate DateTime    @default(now())
-  unregisteredAt DateTime?
-  isActive       Boolean     @default(true)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id             String      @id @default(uuid()) @db.Uuid
+  householdId    String      @map("household_id") @db.Uuid
+  licensePlate   String      @map("license_plate") @db.VarChar(20)
+  vehicleType    VehicleType @map("vehicle_type")
+  isActive       Boolean     @default(true) @map("is_active") // Ngừng gửi xe chuyển false
+  registeredAt   DateTime    @map("registered_at") @db.Date
+  unregisteredAt DateTime?   @map("unregistered_at") @db.Date
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
 
   household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
 
   @@index([householdId, isActive])
+  @@index([licensePlate])
   @@map("vehicles")
 }
 
 model UtilityBill {
-  id              String      @id @default(cuid())
-  billingPeriodId String
-  householdId     String
-  type            UtilityType
-  previousReading Decimal?    @db.Decimal(12, 2)
-  currentReading  Decimal?    @db.Decimal(12, 2)
-  usage           Decimal?    @db.Decimal(12, 2)
-  amount          Decimal     @db.Decimal(14, 2)
-  providerName    String?
-  importedAt      DateTime    @default(now())
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  id              String      @id @default(uuid()) @db.Uuid
+  billingPeriodId String      @map("billing_period_id") @db.Uuid
+  apartmentId     String      @map("apartment_id") @db.Uuid
+  utilityType     UtilityType @map("utility_type")
+  oldIndex        Float?      @map("old_index")
+  newIndex        Float?      @map("new_index")
+  amount          Int
+  status          String      @default("IMPORTED") @db.VarChar(20) // IMPORTED | BILLED | PAID
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
 
   billingPeriod BillingPeriod @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
-  household     Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  apartment     Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
 
-  @@unique([billingPeriodId, householdId, type])
-  @@index([householdId, billingPeriodId])
+  @@unique([billingPeriodId, apartmentId, utilityType])
+  @@index([billingPeriodId, utilityType])
+  @@index([apartmentId])
   @@map("utility_bills")
 }
