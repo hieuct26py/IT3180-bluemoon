@@ -3,12 +3,11 @@ const bcrypt = require('bcryptjs');
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('Seeding BlueMoon database...');
-
-  const passwordHash = await bcrypt.hash('BlueMoon@2026', 10);
-
-  // 1. Seed Users (3 RBAC roles)
+/**
+ * Seed 3 tài khoản BQT đại diện cho 3 vai trò RBAC (mật khẩu mặc định: BlueMoon@2026).
+ * Dùng upsert theo username để chạy lặp lại nhiều lần không phát sinh lỗi trùng.
+ */
+async function seedUsers(passwordHash) {
   const users = [
     {
       username: 'admin',
@@ -33,67 +32,66 @@ async function main() {
     },
   ];
 
-  for (const u of users) {
+  for (const user of users) {
     await prisma.user.upsert({
-      where: { username: u.username },
+      where: { username: user.username },
       update: {},
       create: {
-        ...u,
+        ...user,
         passwordHash,
+        status: 'ACTIVE',
       },
     });
   }
 
-  // 2. Seed Apartments, Households & Head Residents
-  const apt101 = await prisma.apartment.upsert({
-    where: { code: 'K101' },
-    update: {},
-    create: {
-      code: 'K101',
-      floor: 1,
-      areaSqm: 120.0,
-      type: 'KIOSK',
-      status: 'OCCUPIED',
-    },
-  });
+  return users.length;
+}
 
-  const apt601 = await prisma.apartment.upsert({
-    where: { code: '601' },
-    update: {},
-    create: {
-      code: '601',
-      floor: 6,
-      areaSqm: 75.5,
-      type: 'RESIDENTIAL',
-      status: 'OCCUPIED',
-    },
-  });
+/**
+ * Seed dữ liệu nền v1.0 cho Căn hộ, Hộ khẩu và Nhân khẩu (không chứa PII thật).
+ * Phủ đủ loại căn hộ (KIOSK, RESIDENTIAL, PENTHOUSE) và trạng thái (OCCUPIED, VACANT).
+ */
+async function seedApartmentsAndHouseholds() {
+  const apartmentSeeds = [
+    { code: 'K101', floor: 1, areaSqm: 120.0, type: 'KIOSK', status: 'OCCUPIED' },
+    { code: '601', floor: 6, areaSqm: 75.5, type: 'RESIDENTIAL', status: 'OCCUPIED' },
+    { code: '602', floor: 6, areaSqm: 75.5, type: 'RESIDENTIAL', status: 'VACANT' },
+    { code: 'P3001', floor: 30, areaSqm: 185.0, type: 'PENTHOUSE', status: 'OCCUPIED' },
+  ];
 
-  const hh1 = await prisma.household.upsert({
-    where: { householdCode: 'HK-601' },
-    update: {},
-    create: {
+  const apartmentsByCode = {};
+  for (const apt of apartmentSeeds) {
+    apartmentsByCode[apt.code] = await prisma.apartment.upsert({
+      where: { code: apt.code },
+      update: {},
+      create: apt,
+    });
+  }
+
+  const householdSeeds = [
+    { householdCode: 'HK-K101', apartmentCode: 'K101', moveInDate: new Date('2026-01-01') },
+    { householdCode: 'HK-601', apartmentCode: '601', moveInDate: new Date('2026-01-01') },
+    { householdCode: 'HK-P3001', apartmentCode: 'P3001', moveInDate: new Date('2026-01-01') },
+  ];
+
+  const householdsByCode = {};
+  for (const hh of householdSeeds) {
+    householdsByCode[hh.householdCode] = await prisma.household.upsert({
+      where: { householdCode: hh.householdCode },
+      update: {},
+      create: {
+        householdCode: hh.householdCode,
+        apartmentId: apartmentsByCode[hh.apartmentCode].id,
+        status: 'ACTIVE',
+        moveInDate: hh.moveInDate,
+      },
+    });
+  }
+
+  const residentSeeds = [
+    {
       householdCode: 'HK-601',
-      apartmentId: apt601.id,
-      moveInDate: new Date('2026-01-01'),
-    },
-  });
-
-  const hh2 = await prisma.household.upsert({
-    where: { householdCode: 'HK-K101' },
-    update: {},
-    create: {
-      householdCode: 'HK-K101',
-      apartmentId: apt101.id,
-      moveInDate: new Date('2026-01-01'),
-    },
-  });
-
-  const head1 = await prisma.resident.upsert({
-    where: { cccd: '001090000001' },
-    update: {},
-    create: {
-      householdId: hh1.id,
+      isHead: true,
       fullName: 'Nguyễn Văn An',
       cccd: '001090000001',
       dateOfBirth: new Date('1990-05-15'),
@@ -102,13 +100,20 @@ async function main() {
       relationshipToHead: 'Chủ hộ',
       residencyStatus: 'PERMANENT',
     },
-  });
-
-  const head2 = await prisma.resident.upsert({
-    where: { cccd: '001092000002' },
-    update: {},
-    create: {
-      householdId: hh2.id,
+    {
+      householdCode: 'HK-601',
+      isHead: false,
+      fullName: 'Lê Thị Dung',
+      cccd: '001094000004',
+      dateOfBirth: new Date('1994-03-10'),
+      gender: 'FEMALE',
+      phone: '0911111112',
+      relationshipToHead: 'Vợ',
+      residencyStatus: 'PERMANENT',
+    },
+    {
+      householdCode: 'HK-K101',
+      isHead: true,
       fullName: 'Trần Thị Bình',
       cccd: '001092000002',
       dateOfBirth: new Date('1992-08-20'),
@@ -117,27 +122,55 @@ async function main() {
       relationshipToHead: 'Chủ hộ',
       residencyStatus: 'PERMANENT',
     },
-  });
+    {
+      householdCode: 'HK-P3001',
+      isHead: true,
+      fullName: 'Phạm Minh Cường',
+      cccd: '001085000003',
+      dateOfBirth: new Date('1985-11-25'),
+      gender: 'MALE',
+      phone: '0933333333',
+      relationshipToHead: 'Chủ hộ',
+      residencyStatus: 'PERMANENT',
+    },
+  ];
 
-  if (!hh1.headResidentId) {
-    await prisma.household.update({
-      where: { id: hh1.id },
-      data: { headResidentId: head1.id },
+  for (const item of residentSeeds) {
+    const { householdCode, isHead, ...residentData } = item;
+    const household = householdsByCode[householdCode];
+
+    const resident = await prisma.resident.upsert({
+      where: { cccd: residentData.cccd },
+      update: {},
+      create: {
+        ...residentData,
+        householdId: household.id,
+        isActive: true,
+      },
     });
+
+    if (isHead && household.headResidentId !== resident.id) {
+      await prisma.household.update({
+        where: { id: household.id },
+        data: { headResidentId: resident.id },
+      });
+    }
   }
 
-  if (!hh2.headResidentId) {
-    await prisma.household.update({
-      where: { id: hh2.id },
-      data: { headResidentId: head2.id },
-    });
-  }
+  return {
+    apartments: apartmentSeeds.length,
+    households: householdSeeds.length,
+    residents: residentSeeds.length,
+  };
+}
 
-  // 3. Seed FeeTypes (unitPrice & unit tích hợp trực tiếp, quỹ tự nguyện category = VOLUNTARY)
-  await prisma.feeType.upsert({
-    where: { code: 'SERVICE_FEE' },
-    update: {},
-    create: {
+/**
+ * Seed 5 khoản thu nền v1.0 (MANDATORY, PARKING, VOLUNTARY).
+ * Đơn giá (unitPrice, unit) được tích hợp trực tiếp vào FeeType theo thiết kế 15 bảng.
+ */
+async function seedFeeTypes() {
+  const feeTypes = [
+    {
       code: 'SERVICE_FEE',
       name: 'Phí dịch vụ chung cư',
       category: 'MANDATORY',
@@ -146,12 +179,7 @@ async function main() {
       unit: 'VND/m2',
       description: 'Phí vệ sinh, bảo dưỡng khu vực chung, an ninh (2.500 - 16.500đ/m2)',
     },
-  });
-
-  await prisma.feeType.upsert({
-    where: { code: 'MANAGEMENT_FEE' },
-    update: {},
-    create: {
+    {
       code: 'MANAGEMENT_FEE',
       name: 'Phí quản lý chung cư',
       category: 'MANDATORY',
@@ -160,12 +188,7 @@ async function main() {
       unit: 'VND/m2',
       description: 'Phí quản lý vận hành tòa nhà BlueMoon (>= 7.000đ/m2)',
     },
-  });
-
-  await prisma.feeType.upsert({
-    where: { code: 'PARKING_MOTORBIKE' },
-    update: {},
-    create: {
+    {
       code: 'PARKING_MOTORBIKE',
       name: 'Phí gửi xe máy',
       category: 'PARKING',
@@ -174,12 +197,7 @@ async function main() {
       unit: 'VND/xe/tháng',
       description: 'Phí gửi xe máy hàng tháng',
     },
-  });
-
-  await prisma.feeType.upsert({
-    where: { code: 'PARKING_CAR' },
-    update: {},
-    create: {
+    {
       code: 'PARKING_CAR',
       name: 'Phí gửi ô tô',
       category: 'PARKING',
@@ -188,12 +206,7 @@ async function main() {
       unit: 'VND/xe/tháng',
       description: 'Phí gửi ô tô hàng tháng',
     },
-  });
-
-  await prisma.feeType.upsert({
-    where: { code: 'VOLUNTARY_POOR_FUND' },
-    update: {},
-    create: {
+    {
       code: 'VOLUNTARY_POOR_FUND',
       name: 'Quỹ vì người nghèo',
       category: 'VOLUNTARY',
@@ -202,29 +215,41 @@ async function main() {
       unit: 'VND',
       description: 'Đóng góp tự nguyện theo đợt',
     },
-  });
+  ];
 
-  // 4. Seed Sample Vehicle (v2.0)
-  const existingVehicle = await prisma.vehicle.findFirst({
-    where: { householdId: hh1.id, licensePlate: '29A1-12345' },
-  });
-  if (!existingVehicle) {
-    await prisma.vehicle.create({
-      data: {
-        householdId: hh1.id,
-        licensePlate: '29A1-12345',
-        vehicleType: 'MOTORBIKE',
-        registeredAt: new Date('2026-01-01'),
+  for (const feeType of feeTypes) {
+    await prisma.feeType.upsert({
+      where: { code: feeType.code },
+      update: {},
+      create: {
+        ...feeType,
+        isActive: true,
       },
     });
   }
 
-  console.log('Seed completed successfully.');
+  return feeTypes.length;
+}
+
+async function main() {
+  console.log('Seeding BlueMoon v1.0 baseline data...');
+
+  const passwordHash = await bcrypt.hash('BlueMoon@2026', 10);
+  const userCount = await seedUsers(passwordHash);
+  const residencyCounts = await seedApartmentsAndHouseholds();
+  const feeTypeCount = await seedFeeTypes();
+
+  // Ghi chú: Dữ liệu mẫu mở rộng v2.0 (Vehicle, UtilityBill) sẽ được bổ sung ở Sprint 2.
+  console.log(
+    `Seed v1.0 completed: ${userCount} users, ${residencyCounts.apartments} apartments, ` +
+      `${residencyCounts.households} households, ${residencyCounts.residents} residents, ` +
+      `${feeTypeCount} feeTypes.`
+  );
 }
 
 main()
-  .catch((e) => {
-    console.error('Seed failed:', e);
+  .catch((error) => {
+    console.error('Seed failed:', error);
     process.exit(1);
   })
   .finally(async () => {

@@ -1,3 +1,20 @@
+// ============================================================================
+// BLUEMOON APARTMENT MANAGEMENT SYSTEM — PRISMA SCHEMA (15 BẢNG 3NF + 15 ENUMS)
+// ============================================================================
+// Quy ước thiết kế đã khóa từ Tuần 1 (tránh breaking change ở Sprint 2):
+// - Nhóm 1 — Hệ thống & Xác thực (3 bảng): User, RefreshToken, AuditLog
+//     + Dual-Token Auth: Refresh Token băm SHA-256 (tokenHash) + cờ thu hồi isRevoked
+//     + Soft-Disable tài khoản: chuyển status = DISABLED (không xóa cứng) + passwordChangedAt
+// - Nhóm 2 — Căn hộ, Hộ khẩu & Nhân khẩu v1 (5 bảng):
+//     + Apartment, Household, Resident, ResidentHistory, TemporaryResidence
+// - Nhóm 3 — Khoản thu, Kỳ thu, Hóa đơn & Thu phí v1 (5 bảng):
+//     + FeeType (tích hợp trực tiếp unitPrice & unit; quỹ tự nguyện có category = VOLUNTARY)
+//     + BillingPeriod, Invoice, InvoiceItem (snapshot feeName & unitPrice lúc lập hóa đơn)
+//     + Payment (ràng buộc XOR: invoiceId cho hóa đơn tháng HOẶC feeTypeId cho quỹ tự nguyện)
+// - Nhóm 4 — Mở rộng v2.0 (2 bảng khóa sớm):
+//     + Vehicle (gửi xe theo hộ khẩu), UtilityBill (thu hộ Điện - Nước - Internet theo căn hộ)
+// ============================================================================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -103,6 +120,7 @@ enum UtilityType {
 // NHÓM 1: HỆ THỐNG, DUAL-TOKEN AUTH & AUDIT LOG (3 BẢNG)
 // ============================================================================
 
+/// Tài khoản Ban Quản Trị (ADMIN / ACCOUNTANT / STAFF), hỗ trợ Soft-Disable qua status.
 model User {
   id                String     @id @default(uuid()) @db.Uuid
   username          String     @unique @db.VarChar(50)
@@ -125,6 +143,7 @@ model User {
   @@map("users")
 }
 
+/// Lưu Refresh Token dạng băm SHA-256 (64 ký tự hex) phục vụ Dual-Token rotation & thu hồi phiên.
 model RefreshToken {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -140,6 +159,7 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
+/// Nhật ký kiểm toán các thao tác nhạy cảm (đổi đơn giá, vô hiệu hóa user, hủy phiếu thu...).
 model AuditLog {
   id         String   @id @default(uuid()) @db.Uuid
   actorId    String?  @map("actor_id") @db.Uuid
@@ -161,6 +181,7 @@ model AuditLog {
 // NHÓM 2: CĂN HỘ, HỘ KHẨU & NHÂN KHẨU (5 BẢNG - v1.0)
 // ============================================================================
 
+/// Thông tin căn hộ / ki-ốt trong chung cư BlueMoon, dùng diện tích (areaSqm) để tính phí.
 model Apartment {
   id        String          @id @default(uuid()) @db.Uuid
   code      String          @unique @db.VarChar(20) // VD: K101, 1205, P3001
@@ -178,6 +199,7 @@ model Apartment {
   @@map("apartments")
 }
 
+/// Hộ khẩu đang cư trú hoặc đã chuyển đi, liên kết 1-N tới căn hộ và trỏ chủ hộ (headResidentId).
 model Household {
   id             String          @id @default(uuid()) @db.Uuid
   householdCode  String          @unique @map("household_code") @db.VarChar(30)
@@ -202,6 +224,7 @@ model Household {
   @@map("households")
 }
 
+/// Nhân khẩu thuộc hộ khẩu, quản lý trạng thái cư trú (thường trú, tạm trú, tạm vắng, đã chuyển đi).
 model Resident {
   id                 String          @id @default(uuid()) @db.Uuid
   householdId        String          @map("household_id") @db.Uuid
@@ -226,6 +249,7 @@ model Resident {
   @@map("residents")
 }
 
+/// Lịch sử biến động nhân khẩu/hộ khẩu (nhập khẩu, tách hộ, đổi chủ hộ, chuyển đi).
 model ResidentHistory {
   id           String   @id @default(uuid()) @db.Uuid
   residentId   String   @map("resident_id") @db.Uuid
@@ -246,6 +270,7 @@ model ResidentHistory {
   @@map("resident_histories")
 }
 
+/// Hồ sơ đăng ký tạm trú hoặc tạm vắng của nhân khẩu theo thời hạn.
 model TemporaryResidence {
   id         String                 @id @default(uuid()) @db.Uuid
   residentId String                 @map("resident_id") @db.Uuid
@@ -269,6 +294,7 @@ model TemporaryResidence {
 // NHÓM 3: KHOẢN THU, KỲ THU, HÓA ĐƠN & THU PHÍ (5 BẢNG - v1.0)
 // ============================================================================
 
+/// Danh mục khoản thu (bắt buộc, gửi xe, thu hộ, đóng góp tự nguyện) kèm đơn giá cấu hình trực tiếp.
 model FeeType {
   id                String               @id @default(uuid()) @db.Uuid
   code              String               @unique @db.VarChar(50) // SERVICE_FEE, MANAGEMENT_FEE, QUY_NGUOI_NGHEO...
@@ -289,6 +315,7 @@ model FeeType {
   @@map("fee_types")
 }
 
+/// Kỳ thu phí theo tháng/năm (mỗi cặp year + month là duy nhất).
 model BillingPeriod {
   id        String              @id @default(uuid()) @db.Uuid
   code      String              @unique @db.VarChar(20) // VD: 2026-10
@@ -307,6 +334,7 @@ model BillingPeriod {
   @@map("billing_periods")
 }
 
+/// Hóa đơn tổng hợp theo hộ khẩu trong một kỳ thu (mỗi cặp billingPeriodId + householdId là duy nhất).
 model Invoice {
   id              String        @id @default(uuid()) @db.Uuid
   invoiceCode     String        @unique @map("invoice_code") @db.VarChar(40)
@@ -330,13 +358,14 @@ model Invoice {
   @@map("invoices")
 }
 
+/// Chi tiết từng dòng phí của hóa đơn, lưu snapshot feeName và unitPrice để không lệch khi đổi giá.
 model InvoiceItem {
   id        String  @id @default(uuid()) @db.Uuid
   invoiceId String  @map("invoice_id") @db.Uuid
   feeTypeId String  @map("fee_type_id") @db.Uuid
   feeName   String  @map("fee_name") @db.VarChar(150) // Snapshot tên phí lúc lập hóa đơn
-  quantity  Float                                     // m2, số xe, hoặc 1
-  unitPrice Int     @map("unit_price")                // Snapshot đơn giá lúc lập hóa đơn
+  quantity  Float // m2, số xe, hoặc 1
+  unitPrice Int     @map("unit_price") // Snapshot đơn giá lúc lập hóa đơn
   amount    Int
   note      String? @db.Text
 
@@ -348,12 +377,13 @@ model InvoiceItem {
   @@map("invoice_items")
 }
 
+/// Phiếu thu tiền hỗ trợ idempotencyKey và hủy phiếu mềm (VOIDED); dùng XOR invoiceId / feeTypeId.
 model Payment {
   id             String        @id @default(uuid()) @db.Uuid
   receiptCode    String        @unique @map("receipt_code") @db.VarChar(40)
   idempotencyKey String        @unique @map("idempotency_key") @db.VarChar(100)
   householdId    String        @map("household_id") @db.Uuid
-  invoiceId      String?       @map("invoice_id") @db.Uuid  // XOR với feeTypeId: thu hóa đơn tháng
+  invoiceId      String?       @map("invoice_id") @db.Uuid // XOR với feeTypeId: thu hóa đơn tháng
   feeTypeId      String?       @map("fee_type_id") @db.Uuid // XOR với invoiceId: góp quỹ VOLUNTARY
   payerName      String        @map("payer_name") @db.VarChar(120)
   amount         Int
@@ -383,6 +413,7 @@ model Payment {
 // NHÓM 4: MỞ RỘNG v2.0 — PHƯƠNG TIỆN & THU HỘ ĐIỆN-NƯỚC-INTERNET (2 BẢNG)
 // ============================================================================
 
+/// Phương tiện gửi xe đăng ký theo hộ khẩu (v2.0), hỗ trợ ngừng gửi xe mềm qua isActive.
 model Vehicle {
   id             String      @id @default(uuid()) @db.Uuid
   householdId    String      @map("household_id") @db.Uuid
@@ -401,6 +432,7 @@ model Vehicle {
   @@map("vehicles")
 }
 
+/// Chỉ số và số tiền thu hộ Điện / Nước / Internet theo căn hộ và kỳ thu (v2.0).
 model UtilityBill {
   id              String      @id @default(uuid()) @db.Uuid
   billingPeriodId String      @map("billing_period_id") @db.Uuid
