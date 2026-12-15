@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "lint": "eslint src tests",
+    "lint:fix": "eslint src tests --fix",
+    "format:check": "prettier --check \"src/**/*.js\"",
     "test": "jest --passWithNoTests",
     "test:unit": "jest tests/unit --passWithNoTests",
     "test:it": "jest tests/integration --passWithNoTests",
@@ -29,8 +32,11 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.0",
     "jest": "^29.7.0",
     "nodemon": "^3.1.9",
+    "prettier": "^3.4.2",
     "prisma": "^5.22.0",
     "supertest": "^7.0.0"
   }

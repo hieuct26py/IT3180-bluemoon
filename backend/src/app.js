@@ -5,7 +5,7 @@ const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
-const { errorHandler } = require('./middlewares/errorHandler');
+const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
 const { AuditLogObserver } = require('./events/observers/AuditLogObserver');
 
@@ -35,6 +35,7 @@ function createApp() {
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authLimiter, authRoutes);
 
+  app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
 }
