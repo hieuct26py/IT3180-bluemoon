@@ -2,34 +2,650 @@ openapi: 3.0.3
 info:
   title: BlueMoon Apartment Management API
   version: 1.0.0
-  description: RESTful API Contract cho hệ thống quản lý thu phí và cư dân chung cư BlueMoon (IT3180).
+  description: |
+    RESTful API Contract cho hệ thống quản lý thu phí và cư dân chung cư BlueMoon (IT3180).
+
+    **Trạng thái:** Đợt 1 — Auth, Tài khoản BQT & Audit Log (FR-01 đến FR-04, 11 API).
+
+    **Quy ước chung**
+    - Mọi phản hồi JSON có dạng `{ success, data, meta, error }`.
+    - Tên trường dùng `camelCase`, ID là UUID, thời gian theo ISO 8601 (UTC).
+    - API danh sách trả mảng trong `data`, thông tin phân trang trong `meta`.
+    - Xác thực bằng cookie HttpOnly, client phải gửi kèm credentials.
+    - `x-roles` liệt kê các vai trò được phép gọi API.
 servers:
   - url: http://localhost:4000/api
     description: Local Development Server
+tags:
+  - name: Health
+    description: Kiểm tra trạng thái server
+  - name: Auth
+    description: Đăng nhập, phiên làm việc và mật khẩu
+  - name: Users
+    description: Hồ sơ cá nhân và tài khoản BQT
+  - name: Audit Logs
+    description: Nhật ký kiểm toán
+security:
+  - accessCookie: []
+
 paths:
   /health:
     get:
-      summary: Health check
+      tags: [Health]
+      operationId: getHealth
+      summary: Kiểm tra trạng thái server
+      security: []
       responses:
         '200':
-          description: Service is healthy
+          description: Server đang hoạt động
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [status, service, timestamp]
+                        properties:
+                          status: { type: string, example: ok }
+                          service: { type: string, example: bluemoon-backend }
+                          timestamp: { type: string, format: date-time }
+
   /auth/login:
     post:
+      tags: [Auth]
+      operationId: login
       summary: Đăng nhập tài khoản BQT
+      description: |
+        FR-01. Thành công thì đặt 2 cookie HttpOnly `accessToken` và `refreshToken`.
+        Sai tài khoản, sai mật khẩu và tài khoản bị khóa đều trả cùng một lỗi
+        `INVALID_CREDENTIALS` để không lộ tài khoản nào đang tồn tại.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          headers:
+            Set-Cookie:
+              description: Cookie `accessToken` và `refreshToken` (HttpOnly)
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: Thông tin đăng nhập không đúng hoặc tài khoản bị khóa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Sai tên đăng nhập hoặc mật khẩu
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Đăng xuất
+      description: FR-01. Thu hồi refresh token hiện tại và xóa cookie. Luôn trả 200, kể cả khi phiên đã hết hạn.
+      security: []
+      responses:
+        '200':
+          description: Đã đăng xuất
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [loggedOut]
+                        properties:
+                          loggedOut: { type: boolean, example: true }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: Làm mới phiên đăng nhập
+      description: |
+        FR-01. Không có body, đọc cookie `refreshToken`. Thành công thì cấp cặp token mới
+        và thu hồi refresh token cũ. Nếu API này trả 401, client chuyển về trang đăng nhập.
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Đã cấp phiên mới
+          headers:
+            Set-Cookie:
+              description: Cookie `accessToken` và `refreshToken` mới (HttpOnly)
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Lấy thông tin người đang đăng nhập
+      description: FR-02. Frontend gọi khi tải trang để khôi phục phiên.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      responses:
+        '200':
+          description: Thông tin người dùng hiện tại
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/change-password:
+    patch:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Đổi mật khẩu
+      description: |
+        FR-02. Cập nhật `passwordChangedAt`, thu hồi mọi phiên và xóa cookie.
+        Client chuyển về trang đăng nhập sau khi thành công.
+        Sai mật khẩu hiện tại trả 400 (không phải 401) để client không tự động refresh phiên.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '200':
+          description: Đã đổi mật khẩu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [passwordChanged]
+                        properties:
+                          passwordChanged: { type: boolean, example: true }
+        '400':
+          description: Dữ liệu không hợp lệ (`VALIDATION_ERROR`) hoặc sai mật khẩu hiện tại (`INVALID_CURRENT_PASSWORD`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: INVALID_CURRENT_PASSWORD
+                  message: Mật khẩu hiện tại không đúng
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /users/profile:
+    patch:
+      tags: [Users]
+      operationId: updateProfile
+      summary: Cập nhật hồ sơ cá nhân
+      description: FR-02. Chỉ sửa hồ sơ của chính mình, gửi ít nhất một trường.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileRequest' }
+      responses:
+        '200':
+          description: Hồ sơ sau khi cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: Danh sách tài khoản BQT
+      description: FR-03. Sắp xếp theo `createdAt` mới nhất trước.
+      x-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo tên đăng nhập, họ tên hoặc email
+          schema: { type: string, maxLength: 100 }
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/UserRole' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/UserStatus' }
+      responses:
+        '200':
+          description: Danh sách tài khoản
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Cấp tài khoản BQT mới
+      description: FR-03. Tài khoản mới có `status = ACTIVE`. Ghi Audit Log `ACCOUNT_CREATED`.
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUserRequest' }
+      responses:
+        '201':
+          description: Đã tạo tài khoản
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /users/{id}/role:
+    patch:
+      tags: [Users]
+      operationId: updateUserRole
+      summary: Đổi vai trò tài khoản
+      description: FR-03. ADMIN không được đổi vai trò của chính mình. Ghi Audit Log `ACCOUNT_ROLE_UPDATED`.
+      x-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [username, password]
+              required: [role]
               properties:
-                username:
-                  type: string
-                password:
-                  type: string
+                role: { $ref: '#/components/schemas/UserRole' }
       responses:
         '200':
-          description: Đăng nhập thành công (set HttpOnly Cookie)
-        '401':
-          description: Sai thông tin đăng nhập
+          description: Tài khoản sau khi đổi vai trò
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /users/{id}/status:
+    patch:
+      tags: [Users]
+      operationId: updateUserStatus
+      summary: Khóa hoặc mở khóa tài khoản
+      description: |
+        FR-03. Khi chuyển sang `DISABLED`, mọi phiên của tài khoản bị thu hồi và access token
+        còn hạn bị chặn ngay ở request kế tiếp. ADMIN không được tự khóa chính mình.
+        Ghi Audit Log `ACCOUNT_STATUS_CHANGED`.
+      x-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/UserStatus' }
+      responses:
+        '200':
+          description: Tài khoản sau khi đổi trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /audit-logs:
+    get:
+      tags: [Audit Logs]
+      operationId: listAuditLogs
+      summary: Tra cứu nhật ký kiểm toán
+      description: FR-04. Sắp xếp theo `createdAt` mới nhất trước.
+      x-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: actorId
+          in: query
+          description: ID người thực hiện
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          description: Mã hành động
+          schema: { type: string, maxLength: 80, example: ACCOUNT_CREATED }
+        - name: entityType
+          in: query
+          description: Loại đối tượng bị tác động
+          schema: { type: string, maxLength: 50, example: User }
+        - name: from
+          in: query
+          description: Từ thời điểm (bao gồm)
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: Đến thời điểm (bao gồm), không được trước `from`
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Danh sách nhật ký
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AuditLog' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: accessToken
+      description: JWT, hết hạn sau 15 phút
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: Refresh token, hết hạn sau 7 ngày
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    UserRole:
+      type: string
+      enum: [ADMIN, ACCOUNTANT, STAFF]
+    UserStatus:
+      type: string
+      enum: [ACTIVE, DISABLED]
+    User:
+      type: object
+      description: Không bao giờ chứa `passwordHash`.
+      required: [id, username, fullName, email, phone, role, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string, maxLength: 50, example: accountant }
+        fullName: { type: string, maxLength: 120, example: Kế Toán BQT }
+        email: { type: string, format: email, nullable: true, example: accountant@bluemoon.local }
+        phone: { type: string, nullable: true, example: '0900000002' }
+        role: { $ref: '#/components/schemas/UserRole' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AuditLog:
+      type: object
+      required: [id, action, entityType, entityId, detail, actor, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, example: ACCOUNT_STATUS_CHANGED }
+        entityType: { type: string, example: User }
+        entityId: { type: string, nullable: true }
+        detail:
+          type: object
+          nullable: true
+          description: Dữ liệu kèm theo, khác nhau theo từng `action`
+          additionalProperties: true
+        actor:
+          type: object
+          nullable: true
+          description: Người thực hiện, `null` nếu do hệ thống
+          required: [id, username, fullName]
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            fullName: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, example: admin }
+        password: { type: string, minLength: 1, format: password }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, format: password }
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: Phải khác mật khẩu hiện tại
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      properties:
+        fullName: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 255, nullable: true }
+        phone: { $ref: '#/components/schemas/PhoneInput' }
+    CreateUserRequest:
+      type: object
+      required: [username, password, fullName, role]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9._-]+$'
+        password: { type: string, format: password, minLength: 8, maxLength: 72 }
+        fullName: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 255, nullable: true }
+        phone: { $ref: '#/components/schemas/PhoneInput' }
+        role: { $ref: '#/components/schemas/UserRole' }
+    PhoneInput:
+      type: string
+      nullable: true
+      pattern: '^0\d{9}$'
+      example: '0900000002'
+
+    SuccessEnvelope:
+      type: object
+      required: [success, data, meta, error]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: {}
+        meta: { type: object, nullable: true }
+        error: { type: object, nullable: true, example: null }
+    PaginatedEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            meta: { $ref: '#/components/schemas/PaginationMeta' }
+    PaginationMeta:
+      type: object
+      required: [total, page, limit, totalPages]
+      properties:
+        total: { type: integer, minimum: 0, example: 45 }
+        page: { type: integer, minimum: 1, example: 1 }
+        limit: { type: integer, minimum: 1, example: 20 }
+        totalPages: { type: integer, minimum: 0, example: 3 }
+    UserResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [user]
+              properties:
+                user: { $ref: '#/components/schemas/User' }
+    ErrorResponse:
+      type: object
+      required: [success, data, meta, error]
+      properties:
+        success: { type: boolean, enum: [false] }
+        data: { type: object, nullable: true, example: null }
+        meta: { type: object, nullable: true, example: null }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: object
+              description: Với `VALIDATION_ERROR` là kết quả `ZodError.flatten()`
+              additionalProperties: true
+
+  responses:
+    ValidationError:
+      description: Dữ liệu đầu vào không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: VALIDATION_ERROR
+              message: Dữ liệu đầu vào không hợp lệ
+              details:
+                formErrors: []
+                fieldErrors:
+                  fullName: [Trường này là bắt buộc]
+    Unauthorized:
+      description: |
+        Chưa đăng nhập (`UNAUTHORIZED`), phiên không hợp lệ hoặc hết hạn (`INVALID_TOKEN`),
+        hoặc tài khoản đã bị khóa (`ACCOUNT_DISABLED`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: UNAUTHORIZED
+              message: Vui lòng đăng nhập để tiếp tục
+    Forbidden:
+      description: Vai trò không có quyền thực hiện
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: FORBIDDEN
+              message: Bạn không có quyền thực hiện thao tác này
+    NotFound:
+      description: Không tìm thấy dữ liệu
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: NOT_FOUND
+              message: Không tìm thấy dữ liệu yêu cầu hoặc bản ghi đã bị xóa.
+    DuplicateEntry:
+      description: Trùng giá trị duy nhất (tên đăng nhập hoặc email)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: DUPLICATE_ENTRY
+              message: Dữ liệu 'email' đã tồn tại trong hệ thống.
+    Conflict:
+      description: Vi phạm quy tắc nghiệp vụ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: CONFLICT
+              message: Không thể thực hiện thao tác này trên chính tài khoản của bạn
+    TooManyRequests:
+      description: Gọi quá số lần cho phép
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: TOO_MANY_REQUESTS
+              message: Bạn thao tác quá nhiều lần, vui lòng thử lại sau
