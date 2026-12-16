@@ -22,6 +22,12 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npx prisma generate
+      - run: npm run prisma:validate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bluemoon?schema=public
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/bluemoon?schema=public
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm run test:unit
 
   frontend:
