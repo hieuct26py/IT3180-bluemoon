@@ -44,11 +44,32 @@ function createFeeTypeController(feeTypeService = new FeeTypeService()) {
     }
   };
 
+  const listVoluntaryCampaigns = async (req, res, next) => {
+    try {
+      const { items, meta } = await feeTypeService.listVoluntaryCampaigns(req.query);
+      return sendSuccess(res, items, 200, meta);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const createVoluntaryCampaign = async (req, res, next) => {
+    try {
+      const actorUserId = req.user?.sub || req.user?.userId || null;
+      const result = await feeTypeService.createVoluntaryCampaign(req.body, actorUserId);
+      return sendSuccess(res, result, 201);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   return {
     listFeeTypes,
     createFeeType,
     updateFeeType,
     deleteFeeType,
+    listVoluntaryCampaigns,
+    createVoluntaryCampaign,
   };
 }
 

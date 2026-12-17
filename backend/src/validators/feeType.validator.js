@@ -109,6 +109,47 @@ const updateFeeTypeBodySchema = z
     'Cần cung cấp ít nhất một trường để cập nhật khoản thu'
   );
 
+const listVoluntaryCampaignsQuerySchema = z.object({
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(DEFAULT_PAGE)),
+  limit: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT)
+  ),
+  search: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+  isActive: z.preprocess(parseOptionalBoolean, z.boolean().optional()),
+});
+
+const createVoluntaryCampaignBodySchema = z.object({
+  code: z
+    .string({ required_error: 'Mã đợt đóng góp là bắt buộc' })
+    .trim()
+    .min(2, 'Mã đợt đóng góp tối thiểu 2 ký tự')
+    .max(50, 'Mã đợt đóng góp tối đa 50 ký tự')
+    .transform((value) => value.toUpperCase())
+    .refine(
+      (value) => /^[A-Z0-9_-]+$/.test(value),
+      'Mã đợt đóng góp chỉ được chứa chữ in hoa, số, dấu gạch dưới hoặc gạch ngang'
+    ),
+  name: z
+    .string({ required_error: 'Tên đợt đóng góp là bắt buộc' })
+    .trim()
+    .min(1, 'Tên đợt đóng góp không được để trống')
+    .max(150, 'Tên đợt đóng góp tối đa 150 ký tự'),
+  unitPrice: z
+    .number({ invalid_type_error: 'Mức đóng gợi ý phải là số nguyên' })
+    .int('Mức đóng gợi ý phải là số nguyên VND')
+    .min(0, 'Mức đóng gợi ý không được âm')
+    .default(0),
+  unit: z
+    .preprocess(emptyToUndefined, z.string().trim().max(40, 'Đơn vị tối đa 40 ký tự').optional())
+    .default('VND'),
+  isActive: z.boolean().default(true),
+  description: z
+    .preprocess(emptyToUndefined, z.string().trim().max(1000).optional())
+    .nullable()
+    .optional(),
+});
+
 module.exports = {
   FEE_CATEGORIES,
   FEE_CALCULATION_METHODS,
@@ -116,4 +157,6 @@ module.exports = {
   listFeeTypesQuerySchema,
   createFeeTypeBodySchema,
   updateFeeTypeBodySchema,
+  listVoluntaryCampaignsQuerySchema,
+  createVoluntaryCampaignBodySchema,
 };

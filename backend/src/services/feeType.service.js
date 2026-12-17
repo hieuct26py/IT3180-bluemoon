@@ -174,6 +174,53 @@ class FeeTypeService {
 
     return { feeType };
   }
+
+  async listVoluntaryCampaigns(filters = {}) {
+    return this.listFeeTypes({
+      ...filters,
+      category: 'VOLUNTARY',
+      calculationMethod: 'VOLUNTARY',
+    });
+  }
+
+  async createVoluntaryCampaign(payload, actorUserId = null) {
+    const normalizedCode = String(payload.code).trim().toUpperCase();
+    const existing = await this.feeRepository.findByCode(normalizedCode);
+
+    if (existing) {
+      throw new AppError(
+        409,
+        'DUPLICATE_ENTRY',
+        `Mã đợt đóng góp '${normalizedCode}' đã tồn tại trong hệ thống.`
+      );
+    }
+
+    const campaign = await this.feeRepository.create({
+      code: normalizedCode,
+      name: String(payload.name).trim(),
+      category: 'VOLUNTARY',
+      calculationMethod: 'VOLUNTARY',
+      unitPrice: payload.unitPrice ?? 0,
+      unit: payload.unit ?? 'VND',
+      isActive: payload.isActive ?? true,
+      description: payload.description ?? null,
+    });
+
+    await this.eventBus.publish(
+      DOMAIN_EVENTS.FEE_PRICE_UPDATED,
+      'FeeType',
+      {
+        action: 'VOLUNTARY_CAMPAIGN_CREATED',
+        code: campaign.code,
+        name: campaign.name,
+        category: campaign.category,
+        suggestedUnitPrice: campaign.unitPrice,
+      },
+      { entityId: campaign.id, actorUserId }
+    );
+
+    return { campaign };
+  }
 }
 
 module.exports = { FeeTypeService };
