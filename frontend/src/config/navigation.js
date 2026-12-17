@@ -1,0 +1,124 @@
+import {
+  Building,
+  Car,
+  ClipboardList,
+  FileSpreadsheet,
+  FileUp,
+  History,
+  Home,
+  LayoutDashboard,
+  ParkingSquare,
+  Scale,
+  SearchCheck,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+
+export const ROLES = {
+  ADMIN: 'ADMIN',
+  ACCOUNTANT: 'ACCOUNTANT',
+  STAFF: 'STAFF',
+};
+
+const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
+
+export const NAV_GROUPS = [
+  {
+    group: 'Tổng quan',
+    items: [
+      {
+        label: 'Dashboard KPI',
+        to: '/',
+        icon: LayoutDashboard,
+        allowedRoles: ALL_ROLES,
+      },
+    ],
+  },
+  {
+    group: 'Cư dân & Căn hộ',
+    items: [
+      {
+        label: 'Căn hộ',
+        to: '/apartments',
+        icon: Building,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Hộ khẩu',
+        to: '/households',
+        icon: Home,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Nhân khẩu',
+        to: '/residents',
+        icon: Users,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Biến động nhân khẩu',
+        to: '/residents/history',
+        icon: History,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Tạm trú / Tạm vắng',
+        to: '/temporary-residences',
+        icon: ClipboardList,
+        allowedRoles: [ROLES.ADMIN, ROLES.STAFF],
+      },
+    ],
+  },
+  {
+    group: 'Thống kê & Báo cáo',
+    items: [
+      {
+        label: 'Tra cứu công nợ',
+        to: '/debt-lookup',
+        icon: SearchCheck,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Xuất báo cáo',
+        to: '/reports/export',
+        icon: FileSpreadsheet,
+        allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT],
+      },
+      {
+        label: 'Xuất cơ quan chức năng',
+        to: '/reports/authority',
+        icon: ShieldCheck,
+        allowedRoles: [ROLES.ADMIN, ROLES.STAFF],
+      },
+    ],
+  },
+  {
+    group: 'Dịch vụ mở rộng (v2.0)',
+    items: [
+      {
+        label: 'Phương tiện gửi xe',
+        to: '/vehicles',
+        icon: Car,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Tổng hợp phí gửi xe',
+        to: '/parking-fees',
+        icon: ParkingSquare,
+        allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT],
+      },
+      {
+        label: 'Import thu hộ dịch vụ',
+        to: '/utilities/import',
+        icon: FileUp,
+        allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT],
+      },
+      {
+        label: 'Đối soát thu hộ',
+        to: '/utilities/reconciliation',
+        icon: Scale,
+        allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT],
+      },
+    ],
+  },
+];
