@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { ROLES } from './config/navigation';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ResidentListPage } from './pages/ResidentListPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -53,15 +54,7 @@ export function App() {
               />
             )}
           />
-          <Route
-            path="/residents"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Nhân khẩu"
-                description="Danh sách nhân khẩu đang cư trú và thông tin định danh."
-              />
-            )}
-          />
+          <Route path="/residents" element={renderProtectedPage(<ResidentListPage />)} />
           <Route
             path="/residents/history"
             element={renderProtectedPage(
