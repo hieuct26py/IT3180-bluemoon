@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCcw, Search, Users } from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Search, UserMinus, Users } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { ROLES } from '../config/navigation';
 import { residentService } from '../services/residentService';
+import { ResidentFormModal } from '../components/residents/ResidentFormModal';
 
 const RESIDENCY_STATUS_META = {
   PERMANENT: {
@@ -41,12 +44,17 @@ function formatDate(value) {
 }
 
 export function ResidentListPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === ROLES.ADMIN || user?.role === ROLES.STAFF;
+
   const [residents, setResidents] = useState([]);
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [modalState, setModalState] = useState({ isOpen: false, mode: 'create', resident: null });
 
   const loadResidents = useCallback(async () => {
     setLoading(true);
@@ -82,7 +90,26 @@ export function ResidentListPage() {
     setFilters(INITIAL_FILTERS);
   };
 
+  const openModal = (mode, resident = null) => {
+    setModalState({ isOpen: true, mode, resident });
+  };
+
+  const closeModal = () => {
+    setModalState((prev) => ({ ...prev, isOpen: false }));
+  };
+
+  const handleModalSuccess = async (actionMode) => {
+    const messages = {
+      create: 'Đã thêm nhân khẩu mới thành công.',
+      edit: 'Đã cập nhật thông tin nhân khẩu.',
+      delete: 'Đã ghi nhận biến động chuyển đi / khai tử.',
+    };
+    setNotice(messages[actionMode] || 'Thao tác thành công.');
+    await loadResidents();
+  };
+
   const totalPages = Math.max(1, meta.totalPages || 1);
+  const tableColSpan = canManage ? 8 : 7;
 
   return (
     <div className="space-y-6">
@@ -96,6 +123,16 @@ export function ResidentListPage() {
             Danh sách cư dân chung cư BlueMoon ({meta.total || residents.length} nhân khẩu)
           </p>
         </div>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => openModal('create')}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Thêm nhân khẩu</span>
+          </button>
+        )}
       </div>
 
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -145,6 +182,19 @@ export function ResidentListPage() {
         </button>
       </div>
 
+      {notice && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice('')}
+            className="text-xs font-semibold underline cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
           <span>{error}</span>
@@ -170,18 +220,19 @@ export function ResidentListPage() {
                 <th className="px-4 py-3 font-semibold">Hộ khẩu / Căn hộ</th>
                 <th className="px-4 py-3 font-semibold">Quan hệ</th>
                 <th className="px-4 py-3 font-semibold">Cư trú</th>
+                {canManage && <th className="px-4 py-3 font-semibold text-right">Thao tác</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Đang tải danh sách nhân khẩu...
                   </td>
                 </tr>
               ) : residents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Không tìm thấy nhân khẩu nào phù hợp bộ lọc.
                   </td>
                 </tr>
@@ -238,6 +289,34 @@ export function ResidentListPage() {
                           {statusMeta.label}
                         </span>
                       </td>
+                      {canManage && (
+                        <td className="px-4 py-3 text-right">
+                          {resident.isActive === false ? (
+                            <span className="text-xs text-slate-400">Không hoạt động</span>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={`Sửa ${resident.fullName}`}
+                                onClick={() => openModal('edit', resident)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 rounded-md hover:bg-slate-200 cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                <span>Sửa</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Chuyển đi ${resident.fullName}`}
+                                onClick={() => openModal('delete', resident)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 rounded-md hover:bg-red-100 cursor-pointer"
+                              >
+                                <UserMinus className="h-3.5 w-3.5" />
+                                <span>Chuyển đi</span>
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -270,6 +349,14 @@ export function ResidentListPage() {
           </div>
         </div>
       </div>
+
+      <ResidentFormModal
+        isOpen={modalState.isOpen}
+        mode={modalState.mode}
+        resident={modalState.resident}
+        onClose={closeModal}
+        onSuccess={handleModalSuccess}
+      />
     </div>
   );
 }

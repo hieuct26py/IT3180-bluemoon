@@ -67,8 +67,8 @@ export const residentService = {
     return unwrapResponse(res);
   },
 
-  async deleteResident(id) {
-    const res = await apiClient.delete(`/residents/${id}`);
+  async deleteResident(id, params) {
+    const res = await apiClient.delete(`/residents/${id}`, { params: cleanParams(params) });
     return unwrapResponse(res);
   },
 
