@@ -7,10 +7,22 @@
  * Tài khoản thử: admin, accountant, staff (mật khẩu BlueMoon@2026).
  * Tài khoản bị khóa: staff.disabled.
  */
+import { apartmentHandlers } from './handlers/apartments';
 import { auditLogHandlers } from './handlers/auditLogs';
 import { authHandlers } from './handlers/auth';
+import { householdHandlers } from './handlers/households';
+import { residentHandlers } from './handlers/residents';
+import { temporaryResidenceHandlers } from './handlers/temporaryResidences';
 import { userHandlers } from './handlers/users';
 
 export { resetMockState } from './state';
 
-export const handlers = [...authHandlers, ...userHandlers, ...auditLogHandlers];
+export const handlers = [
+  ...authHandlers,
+  ...userHandlers,
+  ...auditLogHandlers,
+  ...apartmentHandlers,
+  ...householdHandlers,
+  ...residentHandlers,
+  ...temporaryResidenceHandlers,
+];

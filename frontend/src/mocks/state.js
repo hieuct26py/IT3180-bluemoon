@@ -1,16 +1,35 @@
 import usersSeed from './data/users.json';
 import auditLogsSeed from './data/auditLogs.json';
+import apartmentsSeed from './data/apartments.json';
+import householdsSeed from './data/households.json';
+import residentsSeed from './data/residents.json';
+import residentHistoriesSeed from './data/residentHistories.json';
+import temporaryResidencesSeed from './data/temporaryResidences.json';
 import { fail } from './utils';
 
 const MOCK_PASSWORD = 'BlueMoon@2026';
 const SESSION_KEY = 'bluemoon.mock.userId';
 
 /** Dữ liệu giả trong bộ nhớ, trở về ban đầu khi tải lại trang. */
-export const db = { users: [], auditLogs: [], passwords: new Map() };
+export const db = {
+  users: [],
+  passwords: new Map(),
+  auditLogs: [],
+  apartments: [],
+  households: [],
+  residents: [],
+  residentHistories: [],
+  temporaryResidences: [],
+};
 
 function loadSeed() {
   db.users = structuredClone(usersSeed);
   db.auditLogs = structuredClone(auditLogsSeed);
+  db.apartments = structuredClone(apartmentsSeed);
+  db.households = structuredClone(householdsSeed);
+  db.residents = structuredClone(residentsSeed);
+  db.residentHistories = structuredClone(residentHistoriesSeed);
+  db.temporaryResidences = structuredClone(temporaryResidencesSeed);
   db.passwords = new Map(db.users.map((user) => [user.id, MOCK_PASSWORD]));
 }
 
