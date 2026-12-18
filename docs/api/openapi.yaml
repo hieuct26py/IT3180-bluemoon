@@ -565,7 +565,10 @@ paths:
       description: |
         FR-06. Gửi `status = MOVED_OUT` kèm `moveOutDate` để cho cả hộ chuyển đi. Khi đó mọi nhân khẩu
         của hộ chuyển sang `MOVED_OUT` và có bản ghi biến động, căn hộ về `VACANT` nếu không còn hộ nào.
-        Hộ đã chuyển đi không sửa được nữa (409).
+        Hộ đã chuyển đi không sửa được và không chuyển lại `ACTIVE` được (409), quay về thì tạo hộ mới.
+
+        Gửi `apartmentId` để chuyển hộ sang căn khác, ví dụ khi chọn nhầm căn lúc tạo hộ. Căn mới chuyển
+        sang `OCCUPIED`, căn cũ về `VACANT` nếu không còn hộ nào. Không gửi cùng `status`.
       x-roles: [ADMIN, STAFF]
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -580,7 +583,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/HouseholdResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1319,6 +1322,7 @@ components:
       minProperties: 1
       properties:
         householdCode: { type: string, minLength: 1, maxLength: 30 }
+        apartmentId: { type: string, format: uuid, description: Căn hộ mới của hộ }
         moveInDate: { type: string, format: date }
         status: { type: string, enum: [MOVED_OUT] }
         moveOutDate:

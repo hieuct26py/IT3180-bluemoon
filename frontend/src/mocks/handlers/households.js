@@ -40,6 +40,13 @@ const CODE_ERROR = ['Mã hộ phải từ 1 đến 30 ký tự'];
 const DATE_ERROR = ['Ngày không hợp lệ'];
 const codeTaken = (code, exceptId) =>
   db.households.some((item) => item.householdCode === code && item.id !== exceptId);
+// Căn hộ về VACANT khi không còn hộ ACTIVE nào ở.
+const releaseApartmentIfEmpty = (apartmentId) => {
+  const occupied = db.households.some(
+    (item) => item.apartmentId === apartmentId && item.status === 'ACTIVE'
+  );
+  if (!occupied) touch(findApartment(apartmentId), { status: 'VACANT' });
+};
 
 export const householdHandlers = [
   http.get(api('/households'), ({ request }) => {
@@ -108,8 +115,9 @@ export const householdHandlers = [
     const { user, error } = authorize('ADMIN', 'STAFF');
     if (error) return error;
 
-    const { householdCode, moveInDate, status, moveOutDate } = await readBody(request);
-    if ([householdCode, moveInDate, status, moveOutDate].every((value) => value === undefined)) {
+    const { householdCode, apartmentId, moveInDate, status, moveOutDate } = await readBody(request);
+    const fields = [householdCode, apartmentId, moveInDate, status, moveOutDate];
+    if (fields.every((value) => value === undefined)) {
       return validationError({}, ['Cần gửi ít nhất một trường để cập nhật']);
     }
     const household = findHousehold(params.id);
@@ -119,6 +127,12 @@ export const householdHandlers = [
     const errors = {};
     if (householdCode !== undefined && !isText(householdCode, 30)) {
       errors.householdCode = CODE_ERROR;
+    }
+    if (apartmentId !== undefined && !apartmentId) {
+      errors.apartmentId = ['Vui lòng chọn căn hộ'];
+    }
+    if (apartmentId !== undefined && status !== undefined) {
+      errors.apartmentId = ['Không đổi căn hộ cùng lúc với chuyển đi'];
     }
     if (moveInDate !== undefined && !isDate(moveInDate)) errors.moveInDate = DATE_ERROR;
     if (status !== undefined && status !== 'MOVED_OUT') {
@@ -133,20 +147,31 @@ export const householdHandlers = [
     if (!isEmpty(errors)) return validationError(errors);
     if (household.status === 'MOVED_OUT') return conflict('Hộ đã chuyển đi, không thể cập nhật');
     if (householdCode && codeTaken(householdCode, household.id)) return duplicate('householdCode');
+    if (apartmentId && !findApartment(apartmentId)) {
+      return invalidReference('Căn hộ không tồn tại');
+    }
 
+    const oldApartmentId = household.apartmentId;
     touch(household, {
       householdCode: householdCode ?? household.householdCode,
+      apartmentId: apartmentId ?? oldApartmentId,
       moveInDate: newMoveInDate,
     });
+    if (apartmentId && apartmentId !== oldApartmentId) {
+      touch(findApartment(apartmentId), { status: 'OCCUPIED' });
+      releaseApartmentIfEmpty(oldApartmentId);
+      addAuditLog(user, 'RESIDENCY_CHANGED', 'Household', household.id, {
+        changeType: 'CHANGE_APARTMENT',
+        fromApartmentId: oldApartmentId,
+        toApartmentId: apartmentId,
+      });
+    }
     if (status === 'MOVED_OUT') {
       for (const member of membersOf(household.id)) {
         deactivateResident(user, member, 'MOVE_OUT', moveOutDate, 'Cả hộ chuyển đi');
       }
       touch(household, { status, moveOutDate });
-      const stillOccupied = db.households.some(
-        (item) => item.apartmentId === household.apartmentId && item.status === 'ACTIVE'
-      );
-      if (!stillOccupied) touch(findApartment(household.apartmentId), { status: 'VACANT' });
+      releaseApartmentIfEmpty(household.apartmentId);
       addAuditLog(user, 'RESIDENCY_CHANGED', 'Household', household.id, {
         changeType: 'MOVE_OUT',
       });
