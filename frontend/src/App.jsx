@@ -6,6 +6,7 @@ import { ROLES } from './config/navigation';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ResidentListPage } from './pages/ResidentListPage';
+import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -57,12 +58,7 @@ export function App() {
           <Route path="/residents" element={renderProtectedPage(<ResidentListPage />)} />
           <Route
             path="/residents/history"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Lịch sử Biến động Nhân khẩu"
-                description="Theo dõi chuyển đến, chuyển đi, tách hộ và đổi chủ hộ."
-              />
-            )}
+            element={renderProtectedPage(<ResidentHistoryPage />)}
           />
           <Route
             path="/temporary-residences"
