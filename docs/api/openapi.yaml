@@ -5,11 +5,13 @@ info:
   description: |
     RESTful API Contract cho hệ thống quản lý thu phí và cư dân chung cư BlueMoon (IT3180).
 
-    **Trạng thái:** Đợt 1 — Auth, Tài khoản BQT & Audit Log (FR-01 đến FR-04, 11 API).
+    **Trạng thái:** Đợt 1 và 2 — Auth, Tài khoản, Audit Log, Căn hộ, Hộ khẩu, Nhân khẩu,
+    Tạm trú/Tạm vắng (FR-01 đến FR-11, 28 API).
 
     **Quy ước chung**
     - Mọi phản hồi JSON có dạng `{ success, data, meta, error }`.
     - Tên trường dùng `camelCase`, ID là UUID, thời gian theo ISO 8601 (UTC).
+    - Trường chỉ có ngày (`format: date`) dùng dạng `YYYY-MM-DD`, không kèm giờ.
     - API danh sách trả mảng trong `data`, thông tin phân trang trong `meta`.
     - Xác thực bằng cookie HttpOnly, client phải gửi kèm credentials.
     - `x-roles` liệt kê các vai trò được phép gọi API.
@@ -25,6 +27,14 @@ tags:
     description: Hồ sơ cá nhân và tài khoản BQT
   - name: Audit Logs
     description: Nhật ký kiểm toán
+  - name: Apartments
+    description: Căn hộ
+  - name: Households
+    description: Hộ khẩu, tách hộ và đổi chủ hộ
+  - name: Residents
+    description: Nhân khẩu, biến động và xuất dữ liệu cư trú
+  - name: Temporary Residences
+    description: Tạm trú và tạm vắng
 security:
   - accessCookie: []
 
@@ -33,7 +43,7 @@ paths:
     get:
       tags: [Health]
       operationId: getHealth
-      summary: Kiểm tra trạng thái server
+      summary: Kiểm tra trạng thái server và kết nối database
       security: []
       responses:
         '200':
@@ -47,11 +57,25 @@ paths:
                     properties:
                       data:
                         type: object
-                        required: [status, service, timestamp]
+                        required: [status, service, database, uptimeSeconds, timestamp]
                         properties:
                           status: { type: string, example: ok }
                           service: { type: string, example: bluemoon-backend }
+                          database: { type: string, example: up }
+                          uptimeSeconds: { type: integer, minimum: 0, example: 120 }
                           timestamp: { type: string, format: date-time }
+        '503':
+          description: Chưa kết nối được database
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Kết nối cơ sở dữ liệu chưa sẵn sàng
 
   /auth/login:
     post:
@@ -391,6 +415,548 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /apartments:
+    get:
+      tags: [Apartments]
+      operationId: listApartments
+      summary: Danh sách căn hộ
+      description: FR-05. Sắp xếp theo `floor`, rồi `code`.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo mã căn hộ
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/Floor'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/ApartmentType' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ApartmentStatus' }
+      responses:
+        '200':
+          description: Danh sách căn hộ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Apartment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Apartments]
+      operationId: createApartment
+      summary: Thêm căn hộ
+      description: FR-05. Căn hộ mới luôn có `status = VACANT`, trạng thái tự đổi theo hộ đang ở.
+      x-roles: [ADMIN, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateApartmentRequest' }
+      responses:
+        '201':
+          description: Đã thêm căn hộ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [apartment]
+                        properties:
+                          apartment: { $ref: '#/components/schemas/Apartment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /households:
+    get:
+      tags: [Households]
+      operationId: listHouseholds
+      summary: Danh sách hộ khẩu
+      description: FR-06. Sắp xếp theo `householdCode`.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo mã hộ, mã căn hộ hoặc tên chủ hộ
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/Floor'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/HouseholdStatus' }
+      responses:
+        '200':
+          description: Danh sách hộ khẩu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Household' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Households]
+      operationId: createHousehold
+      summary: Tạo hộ khẩu
+      description: |
+        FR-06. Tạo hộ và chủ hộ trong cùng một transaction, nên không có hộ thiếu chủ hộ.
+        Căn hộ chuyển sang `OCCUPIED`, chủ hộ có bản ghi biến động `MOVE_IN`.
+        Một căn hộ có thể có nhiều hộ `ACTIVE`.
+      x-roles: [ADMIN, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateHouseholdRequest' }
+      responses:
+        '201':
+          description: Đã tạo hộ khẩu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HouseholdResponse' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /households/{id}:
+    get:
+      tags: [Households]
+      operationId: getHousehold
+      summary: Chi tiết hộ khẩu
+      description: FR-06. `residents` chỉ gồm nhân khẩu đang thuộc hộ (`isActive = true`).
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Thông tin hộ và các thành viên
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HouseholdResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Households]
+      operationId: updateHousehold
+      summary: Cập nhật hộ khẩu hoặc cho hộ chuyển đi
+      description: |
+        FR-06. Gửi `status = MOVED_OUT` kèm `moveOutDate` để cho cả hộ chuyển đi. Khi đó mọi nhân khẩu
+        của hộ chuyển sang `MOVED_OUT` và có bản ghi biến động, căn hộ về `VACANT` nếu không còn hộ nào.
+        Hộ đã chuyển đi không sửa được và không chuyển lại `ACTIVE` được (409), quay về thì tạo hộ mới.
+
+        Gửi `apartmentId` để chuyển hộ sang căn khác, ví dụ khi chọn nhầm căn lúc tạo hộ. Căn mới chuyển
+        sang `OCCUPIED`, căn cũ về `VACANT` nếu không còn hộ nào. Không gửi cùng `status`.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateHouseholdRequest' }
+      responses:
+        '200':
+          description: Hộ khẩu sau khi cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HouseholdResponse' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DuplicateOrConflict' }
+
+  /households/{id}/split:
+    post:
+      tags: [Households]
+      operationId: splitHousehold
+      summary: Tách hộ khẩu
+      description: |
+        FR-07. Chuyển các nhân khẩu trong `residentIds` sang một hộ mới. Chủ hộ hiện tại không được
+        nằm trong danh sách (409), cần đổi chủ hộ trước. Mỗi người chuyển đi có bản ghi biến động `SPLIT`.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SplitHouseholdRequest' }
+      responses:
+        '201':
+          description: Đã tách hộ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [sourceHousehold, newHousehold]
+                        properties:
+                          sourceHousehold: { $ref: '#/components/schemas/HouseholdDetail' }
+                          newHousehold: { $ref: '#/components/schemas/HouseholdDetail' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DuplicateOrConflict' }
+
+  /households/{id}/change-head:
+    patch:
+      tags: [Households]
+      operationId: changeHouseholdHead
+      summary: Đổi chủ hộ
+      description: |
+        FR-08. Chủ hộ mới phải đang thuộc hộ này và khác chủ hộ hiện tại.
+        Ghi bản ghi biến động `CHANGE_HEAD` cho chủ hộ mới.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeHeadRequest' }
+      responses:
+        '200':
+          description: Hộ khẩu sau khi đổi chủ hộ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HouseholdResponse' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /residents:
+    get:
+      tags: [Residents]
+      operationId: listResidents
+      summary: Danh sách nhân khẩu
+      description: FR-09. Sắp xếp theo `fullName`.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo họ tên, CCCD hoặc số điện thoại
+          schema: { type: string, maxLength: 100 }
+        - name: householdId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: residencyStatus
+          in: query
+          schema: { $ref: '#/components/schemas/ResidencyStatus' }
+        - name: isActive
+          in: query
+          description: Gửi `false` để xem người đã chuyển đi
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Danh sách nhân khẩu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Resident' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Residents]
+      operationId: createResident
+      summary: Thêm nhân khẩu vào hộ
+      description: |
+        FR-09. Nhân khẩu mới có `residencyStatus = PERMANENT`. Người ở tạm thì thêm vào hộ trước,
+        sau đó khai báo qua `POST /temporary-residences`. Ghi bản ghi biến động theo `changeType`.
+      x-roles: [ADMIN, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateResidentRequest' }
+      responses:
+        '201':
+          description: Đã thêm nhân khẩu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResidentResponse' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /residents/{id}:
+    patch:
+      tags: [Residents]
+      operationId: updateResident
+      summary: Sửa thông tin nhân khẩu
+      description: |
+        FR-09. Gửi ít nhất một trường. Đổi `relationshipToHead` sẽ ghi biến động `UPDATE_RELATIONSHIP`.
+        Không sửa được quan hệ của chủ hộ và người đã chuyển đi (409).
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateResidentRequest' }
+      responses:
+        '200':
+          description: Nhân khẩu sau khi cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResidentResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DuplicateOrConflict' }
+    delete:
+      tags: [Residents]
+      operationId: removeResident
+      summary: Cho nhân khẩu chuyển đi hoặc khai tử
+      description: |
+        FR-09. Không xóa bản ghi, chỉ chuyển `isActive = false` và `residencyStatus = MOVED_OUT`.
+        Khai báo tạm trú/tạm vắng đang hiệu lực của người này chuyển sang `EXPIRED`.
+        Từ chối (409) nếu là chủ hộ, cần đổi chủ hộ trước.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: changeType
+          in: query
+          schema: { type: string, enum: [MOVE_OUT, DEATH], default: MOVE_OUT }
+        - name: changeDate
+          in: query
+          description: Mặc định là hôm nay
+          schema: { type: string, format: date }
+        - name: note
+          in: query
+          schema: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Nhân khẩu sau khi chuyển trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResidentResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /residents/history:
+    get:
+      tags: [Residents]
+      operationId: listResidentHistory
+      summary: Lịch sử biến động nhân khẩu
+      description: FR-09. Sắp xếp theo `changeDate` mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: residentId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: householdId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: changeType
+          in: query
+          schema: { $ref: '#/components/schemas/ResidentChangeType' }
+        - name: from
+          in: query
+          description: Từ ngày (bao gồm)
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Đến ngày (bao gồm), không được trước `from`
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Danh sách biến động
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/ResidentHistory' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /residents/authority-export:
+    get:
+      tags: [Residents]
+      operationId: exportForAuthority
+      summary: Xuất dữ liệu cư trú cho cơ quan chức năng
+      description: |
+        FR-11. Gồm hộ `ACTIVE`, nhân khẩu đang cư trú và khai báo tạm trú/tạm vắng đang hiệu lực.
+        `format=json` trả dữ liệu để xem trước, `xlsx` và `csv` trả file tải về.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, xlsx, csv], default: json }
+        - $ref: '#/components/parameters/Floor'
+        - name: householdId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: residencyStatus
+          in: query
+          description: Chỉ lấy nhân khẩu có trạng thái này
+          schema: { type: string, enum: [PERMANENT, TEMPORARY_RESIDENT, TEMPORARY_ABSENT] }
+      responses:
+        '200':
+          description: Dữ liệu xem trước hoặc file tải về
+          headers:
+            Content-Disposition:
+              description: Tên file, chỉ có khi `format` là `xlsx` hoặc `csv`
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AuthorityExport' }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            text/csv:
+              schema: { type: string, description: UTF-8 có BOM }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /temporary-residences:
+    get:
+      tags: [Temporary Residences]
+      operationId: listTemporaryResidences
+      summary: Danh sách tạm trú, tạm vắng
+      description: FR-10. Sắp xếp theo `startDate` mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo tên nhân khẩu hoặc mã căn hộ
+          schema: { type: string, maxLength: 100 }
+        - name: residentId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/TemporaryResidenceType' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/TemporaryResidenceStatus' }
+      responses:
+        '200':
+          description: Danh sách khai báo
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/TemporaryResidence' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Temporary Residences]
+      operationId: createTemporaryResidence
+      summary: Khai báo tạm trú hoặc tạm vắng
+      description: |
+        FR-10. Đổi `Resident.residencyStatus` sang `TEMPORARY_RESIDENT` hoặc `TEMPORARY_ABSENT`.
+        Mỗi người chỉ có một khai báo `ACTIVE` (409).
+      x-roles: [ADMIN, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTemporaryResidenceRequest' }
+      responses:
+        '201':
+          description: Đã khai báo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryResidenceResponse' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /temporary-residences/{id}:
+    patch:
+      tags: [Temporary Residences]
+      operationId: updateTemporaryResidence
+      summary: Gia hạn, sửa hoặc kết thúc khai báo
+      description: |
+        FR-10. Gia hạn bằng cách gửi `endDate` mới. Kết thúc bằng `status` là `EXPIRED` hoặc `CANCELLED`.
+        Khi kết thúc tạm vắng, nhân khẩu trở lại `PERMANENT`. Khi kết thúc tạm trú, nhân khẩu giữ
+        `TEMPORARY_RESIDENT` cho đến khi khai báo lại hoặc chuyển đi.
+        Khai báo đã kết thúc không sửa được nữa (409).
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTemporaryResidenceRequest' }
+      responses:
+        '200':
+          description: Khai báo sau khi cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryResidenceResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     accessCookie:
@@ -413,6 +979,15 @@ components:
       name: limit
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Floor:
+      name: floor
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 30 }
     UserId:
       name: id
       in: path
@@ -508,6 +1083,353 @@ components:
       pattern: '^0\d{9}$'
       example: '0900000002'
 
+    ApartmentType:
+      type: string
+      enum: [KIOSK, PODIUM, RESIDENTIAL, PENTHOUSE]
+    ApartmentStatus:
+      type: string
+      enum: [VACANT, OCCUPIED]
+    HouseholdStatus:
+      type: string
+      enum: [ACTIVE, MOVED_OUT]
+    ResidencyStatus:
+      type: string
+      enum: [PERMANENT, TEMPORARY_RESIDENT, TEMPORARY_ABSENT, MOVED_OUT]
+    Gender:
+      type: string
+      enum: [MALE, FEMALE, OTHER]
+    ResidentChangeType:
+      type: string
+      enum: [MOVE_IN, BIRTH, MOVE_OUT, DEATH, SPLIT, CHANGE_HEAD, UPDATE_RELATIONSHIP]
+    TemporaryResidenceType:
+      type: string
+      enum: [TEMPORARY_RESIDENCE, TEMPORARY_ABSENCE]
+    TemporaryResidenceStatus:
+      type: string
+      enum: [ACTIVE, EXPIRED, CANCELLED]
+
+    Apartment:
+      type: object
+      required: [id, code, floor, areaSqm, type, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, maxLength: 20, example: '601' }
+        floor: { type: integer, minimum: 1, maximum: 30, example: 6 }
+        areaSqm: { type: number, example: 75.5 }
+        type: { $ref: '#/components/schemas/ApartmentType' }
+        status: { $ref: '#/components/schemas/ApartmentStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Household:
+      type: object
+      required:
+        - id
+        - householdCode
+        - status
+        - moveInDate
+        - moveOutDate
+        - apartment
+        - headResident
+        - memberCount
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        householdCode: { type: string, maxLength: 30, example: HK-601 }
+        status: { $ref: '#/components/schemas/HouseholdStatus' }
+        moveInDate: { type: string, format: date }
+        moveOutDate: { type: string, format: date, nullable: true }
+        apartment:
+          type: object
+          required: [id, code, floor, areaSqm]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            floor: { type: integer }
+            areaSqm: { type: number }
+        headResident:
+          type: object
+          nullable: true
+          required: [id, fullName, phone]
+          properties:
+            id: { type: string, format: uuid }
+            fullName: { type: string }
+            phone: { type: string, nullable: true }
+        memberCount: { type: integer, minimum: 0, description: Số nhân khẩu đang thuộc hộ }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    HouseholdDetail:
+      allOf:
+        - $ref: '#/components/schemas/Household'
+        - type: object
+          required: [residents]
+          properties:
+            residents:
+              type: array
+              items: { $ref: '#/components/schemas/Resident' }
+    Resident:
+      type: object
+      required:
+        - id
+        - fullName
+        - cccd
+        - dateOfBirth
+        - gender
+        - phone
+        - relationshipToHead
+        - residencyStatus
+        - isActive
+        - isHead
+        - household
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string, maxLength: 120 }
+        cccd: { type: string, nullable: true, example: '001090000001' }
+        dateOfBirth: { type: string, format: date }
+        gender: { $ref: '#/components/schemas/Gender' }
+        phone: { type: string, nullable: true }
+        relationshipToHead: { type: string, maxLength: 50, example: Vợ }
+        residencyStatus: { $ref: '#/components/schemas/ResidencyStatus' }
+        isActive: { type: boolean }
+        isHead: { type: boolean, description: Có phải chủ hộ không }
+        household:
+          type: object
+          required: [id, householdCode, apartmentCode]
+          properties:
+            id: { type: string, format: uuid }
+            householdCode: { type: string }
+            apartmentCode: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ResidentHistory:
+      type: object
+      required: [id, changeType, changeDate, note, resident, household, recordedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        changeType: { $ref: '#/components/schemas/ResidentChangeType' }
+        changeDate: { type: string, format: date }
+        note: { type: string, nullable: true }
+        resident:
+          type: object
+          required: [id, fullName]
+          properties:
+            id: { type: string, format: uuid }
+            fullName: { type: string }
+        household:
+          type: object
+          required: [id, householdCode]
+          properties:
+            id: { type: string, format: uuid }
+            householdCode: { type: string }
+        recordedBy:
+          type: object
+          nullable: true
+          required: [id, fullName]
+          properties:
+            id: { type: string, format: uuid }
+            fullName: { type: string }
+        createdAt: { type: string, format: date-time }
+    TemporaryResidence:
+      type: object
+      required:
+        [id, type, startDate, endDate, address, reason, status, resident, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/TemporaryResidenceType' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true }
+        address:
+          type: string
+          maxLength: 255
+          description: Tạm trú là địa chỉ thường trú, tạm vắng là nơi đến
+        reason: { type: string }
+        status: { $ref: '#/components/schemas/TemporaryResidenceStatus' }
+        resident:
+          type: object
+          required: [id, fullName, cccd, householdCode, apartmentCode]
+          properties:
+            id: { type: string, format: uuid }
+            fullName: { type: string }
+            cccd: { type: string, nullable: true }
+            householdCode: { type: string }
+            apartmentCode: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AuthorityExport:
+      type: object
+      required: [generatedAt, households, temporaryResidences]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        households:
+          type: array
+          items: { $ref: '#/components/schemas/HouseholdDetail' }
+        temporaryResidences:
+          type: array
+          items: { $ref: '#/components/schemas/TemporaryResidence' }
+
+    CccdInput:
+      type: string
+      nullable: true
+      pattern: '^\d{9,12}$'
+      description: CCCD 12 số hoặc CMND cũ 9 số
+      example: '001090000001'
+    RelationshipInput:
+      type: string
+      minLength: 1
+      maxLength: 50
+      description: Không dùng giá trị `Chủ hộ`, muốn đổi chủ hộ thì gọi API riêng
+      example: Vợ
+    RelationshipUpdates:
+      type: array
+      description: |
+        Quan hệ của từng thành viên với chủ hộ mới. Người không có trong danh sách
+        được đặt là `Thành viên`, chủ hộ mới luôn là `Chủ hộ`.
+      items:
+        type: object
+        required: [residentId, relationshipToHead]
+        properties:
+          residentId: { type: string, format: uuid }
+          relationshipToHead: { $ref: '#/components/schemas/RelationshipInput' }
+    CreateApartmentRequest:
+      type: object
+      required: [code, floor, areaSqm, type]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        floor: { type: integer, minimum: 1, maximum: 30 }
+        areaSqm: { type: number, minimum: 0, exclusiveMinimum: true }
+        type: { $ref: '#/components/schemas/ApartmentType' }
+    CreateHouseholdRequest:
+      type: object
+      required: [householdCode, apartmentId, moveInDate, headResident]
+      properties:
+        householdCode: { type: string, minLength: 1, maxLength: 30 }
+        apartmentId: { type: string, format: uuid }
+        moveInDate: { type: string, format: date }
+        headResident:
+          type: object
+          description: Thông tin chủ hộ
+          required: [fullName, dateOfBirth, gender]
+          properties:
+            fullName: { type: string, minLength: 1, maxLength: 120 }
+            cccd: { $ref: '#/components/schemas/CccdInput' }
+            dateOfBirth: { type: string, format: date }
+            gender: { $ref: '#/components/schemas/Gender' }
+            phone: { $ref: '#/components/schemas/PhoneInput' }
+    UpdateHouseholdRequest:
+      type: object
+      minProperties: 1
+      properties:
+        householdCode: { type: string, minLength: 1, maxLength: 30 }
+        apartmentId: { type: string, format: uuid, description: Căn hộ mới của hộ }
+        moveInDate: { type: string, format: date }
+        status: { type: string, enum: [MOVED_OUT] }
+        moveOutDate:
+          type: string
+          format: date
+          description: Bắt buộc và chỉ được gửi khi `status = MOVED_OUT`, không trước `moveInDate`
+    SplitHouseholdRequest:
+      type: object
+      required: [householdCode, apartmentId, residentIds, newHeadResidentId, splitDate]
+      properties:
+        householdCode: { type: string, minLength: 1, maxLength: 30, description: Mã của hộ mới }
+        apartmentId: { type: string, format: uuid, description: Căn hộ của hộ mới }
+        residentIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        newHeadResidentId:
+          type: string
+          format: uuid
+          description: Phải nằm trong `residentIds`
+        splitDate: { type: string, format: date }
+        relationships: { $ref: '#/components/schemas/RelationshipUpdates' }
+    ChangeHeadRequest:
+      type: object
+      required: [newHeadResidentId]
+      properties:
+        newHeadResidentId: { type: string, format: uuid }
+        relationships: { $ref: '#/components/schemas/RelationshipUpdates' }
+    CreateResidentRequest:
+      type: object
+      required: [householdId, fullName, dateOfBirth, gender, relationshipToHead]
+      properties:
+        householdId: { type: string, format: uuid, description: Hộ phải đang `ACTIVE` }
+        fullName: { type: string, minLength: 1, maxLength: 120 }
+        cccd: { $ref: '#/components/schemas/CccdInput' }
+        dateOfBirth: { type: string, format: date }
+        gender: { $ref: '#/components/schemas/Gender' }
+        phone: { $ref: '#/components/schemas/PhoneInput' }
+        relationshipToHead: { $ref: '#/components/schemas/RelationshipInput' }
+        changeType: { type: string, enum: [MOVE_IN, BIRTH], default: MOVE_IN }
+        changeDate: { type: string, format: date, description: Mặc định là hôm nay }
+        note: { type: string, maxLength: 500, nullable: true }
+    UpdateResidentRequest:
+      type: object
+      minProperties: 1
+      properties:
+        fullName: { type: string, minLength: 1, maxLength: 120 }
+        cccd: { $ref: '#/components/schemas/CccdInput' }
+        dateOfBirth: { type: string, format: date }
+        gender: { $ref: '#/components/schemas/Gender' }
+        phone: { $ref: '#/components/schemas/PhoneInput' }
+        relationshipToHead: { $ref: '#/components/schemas/RelationshipInput' }
+    CreateTemporaryResidenceRequest:
+      type: object
+      required: [residentId, type, startDate, address, reason]
+      properties:
+        residentId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/TemporaryResidenceType' }
+        startDate: { type: string, format: date }
+        endDate:
+          type: string
+          format: date
+          nullable: true
+          description: Không trước `startDate`, bỏ trống nếu chưa rõ thời hạn
+        address: { type: string, minLength: 1, maxLength: 255 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    UpdateTemporaryResidenceRequest:
+      type: object
+      minProperties: 1
+      properties:
+        endDate: { type: string, format: date, nullable: true }
+        address: { type: string, minLength: 1, maxLength: 255 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        status: { type: string, enum: [EXPIRED, CANCELLED] }
+
+    HouseholdResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [household]
+              properties:
+                household: { $ref: '#/components/schemas/HouseholdDetail' }
+    ResidentResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [resident]
+              properties:
+                resident: { $ref: '#/components/schemas/Resident' }
+    TemporaryResidenceResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [temporaryResidence]
+              properties:
+                temporaryResidence: { $ref: '#/components/schemas/TemporaryResidence' }
+
     SuccessEnvelope:
       type: object
       required: [success, data, meta, error]
@@ -575,6 +1497,20 @@ components:
                 formErrors: []
                 fieldErrors:
                   fullName: [Trường này là bắt buộc]
+    InvalidInput:
+      description: |
+        Dữ liệu không hợp lệ (`VALIDATION_ERROR`) hoặc ID tham chiếu trong body không dùng được
+        (`INVALID_REFERENCE`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: INVALID_REFERENCE
+              message: Dữ liệu tham chiếu không hợp lệ hoặc không tồn tại.
     Unauthorized:
       description: |
         Chưa đăng nhập (`UNAUTHORIZED`), phiên không hợp lệ hoặc hết hạn (`INVALID_TOKEN`),
@@ -614,7 +1550,7 @@ components:
               code: NOT_FOUND
               message: Không tìm thấy dữ liệu yêu cầu hoặc bản ghi đã bị xóa.
     DuplicateEntry:
-      description: Trùng giá trị duy nhất (tên đăng nhập hoặc email)
+      description: Trùng giá trị duy nhất
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -637,6 +1573,18 @@ components:
             error:
               code: CONFLICT
               message: Không thể thực hiện thao tác này trên chính tài khoản của bạn
+    DuplicateOrConflict:
+      description: Trùng giá trị duy nhất (`DUPLICATE_ENTRY`) hoặc vi phạm quy tắc nghiệp vụ (`CONFLICT`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: CONFLICT
+              message: Cần đổi chủ hộ trước khi thực hiện thao tác này
     TooManyRequests:
       description: Gọi quá số lần cho phép
       content:

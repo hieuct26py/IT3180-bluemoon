@@ -1,31 +1,36 @@
 import { http } from 'msw';
 import { addAuditLog, authorize, db } from '../state';
-import { api, fail, ok, paginate, readBody, validationError } from '../utils';
+import {
+  api,
+  conflict,
+  duplicate,
+  isEmpty,
+  isPhone,
+  isText,
+  matches,
+  notFound,
+  ok,
+  paginate,
+  readBody,
+  touch,
+  validationError,
+} from '../utils';
 
 const ROLES = ['ADMIN', 'ACCOUNTANT', 'STAFF'];
 const STATUSES = ['ACTIVE', 'DISABLED'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^0\d{9}$/;
 const USERNAME = /^[a-zA-Z0-9._-]{3,50}$/;
 
-const isEmpty = (object) => Object.keys(object).length === 0;
-const touch = (user, changes) =>
-  Object.assign(user, changes, { updatedAt: new Date().toISOString() });
-const duplicate = (field) =>
-  fail(409, 'DUPLICATE_ENTRY', `Dữ liệu '${field}' đã tồn tại trong hệ thống.`);
 const emailTaken = (email, exceptId) =>
   Boolean(email) && db.users.some((user) => user.email === email && user.id !== exceptId);
 
 function checkContact({ fullName, email, phone }) {
   const errors = {};
-  if (
-    fullName !== undefined &&
-    (typeof fullName !== 'string' || !fullName.trim() || fullName.length > 120)
-  ) {
+  if (fullName !== undefined && !isText(fullName, 120)) {
     errors.fullName = ['Họ tên phải từ 1 đến 120 ký tự'];
   }
   if (email != null && !EMAIL.test(email)) errors.email = ['Email không hợp lệ'];
-  if (phone != null && !PHONE.test(phone)) {
+  if (phone != null && !isPhone(phone)) {
     errors.phone = ['Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0'];
   }
   return errors;
@@ -42,11 +47,9 @@ function updateFieldHandler(path, field, allowed, action, buildDetail) {
       return validationError({ [field]: [`Giá trị phải là một trong: ${allowed.join(', ')}`] });
     }
     const target = db.users.find((user) => user.id === params.id);
-    if (!target) {
-      return fail(404, 'NOT_FOUND', 'Không tìm thấy dữ liệu yêu cầu hoặc bản ghi đã bị xóa.');
-    }
+    if (!target) return notFound();
     if (target.id === actor.id) {
-      return fail(409, 'CONFLICT', 'Không thể thực hiện thao tác này trên chính tài khoản của bạn');
+      return conflict('Không thể thực hiện thao tác này trên chính tài khoản của bạn');
     }
 
     const detail = buildDetail(target[field], value);
@@ -80,7 +83,6 @@ export const userHandlers = [
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role');
     const status = searchParams.get('status');
-    const search = (searchParams.get('search') ?? '').trim().toLowerCase();
     const errors = {};
     if (role && !ROLES.includes(role)) errors.role = ['Vai trò không hợp lệ'];
     if (status && !STATUSES.includes(status)) errors.status = ['Trạng thái không hợp lệ'];
@@ -91,9 +93,7 @@ export const userHandlers = [
         (user) =>
           (!role || user.role === role) &&
           (!status || user.status === status) &&
-          [user.username, user.fullName, user.email ?? ''].some((text) =>
-            text.toLowerCase().includes(search)
-          )
+          matches(searchParams.get('search'), user.username, user.fullName, user.email)
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return paginate(items, searchParams);

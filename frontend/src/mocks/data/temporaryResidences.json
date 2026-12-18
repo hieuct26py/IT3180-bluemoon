@@ -1,0 +1,62 @@
+[
+  {
+    "id": "00000000-0000-4000-a005-000000000001",
+    "residentId": "00000000-0000-4000-a003-000000000004",
+    "type": "TEMPORARY_RESIDENCE",
+    "startDate": "2026-10-01",
+    "endDate": "2027-03-31",
+    "address": "Địa chỉ thường trú mẫu A",
+    "reason": "Ở cùng gia đình anh trai",
+    "status": "ACTIVE",
+    "createdAt": "2026-12-01T02:00:00.000Z",
+    "updatedAt": "2026-12-01T02:00:00.000Z"
+  },
+  {
+    "id": "00000000-0000-4000-a005-000000000002",
+    "residentId": "00000000-0000-4000-a003-000000000008",
+    "type": "TEMPORARY_ABSENCE",
+    "startDate": "2026-11-15",
+    "endDate": "2027-01-15",
+    "address": "Nơi đến mẫu B",
+    "reason": "Đi công tác",
+    "status": "ACTIVE",
+    "createdAt": "2026-12-01T02:00:00.000Z",
+    "updatedAt": "2026-12-01T02:00:00.000Z"
+  },
+  {
+    "id": "00000000-0000-4000-a005-000000000003",
+    "residentId": "00000000-0000-4000-a003-000000000010",
+    "type": "TEMPORARY_ABSENCE",
+    "startDate": "2026-12-01",
+    "endDate": null,
+    "address": "Nơi đến mẫu C",
+    "reason": "Chăm sóc người thân",
+    "status": "ACTIVE",
+    "createdAt": "2026-12-01T02:00:00.000Z",
+    "updatedAt": "2026-12-01T02:00:00.000Z"
+  },
+  {
+    "id": "00000000-0000-4000-a005-000000000004",
+    "residentId": "00000000-0000-4000-a003-000000000006",
+    "type": "TEMPORARY_ABSENCE",
+    "startDate": "2026-05-01",
+    "endDate": "2026-06-30",
+    "address": "Nơi đến mẫu D",
+    "reason": "Du lịch dài ngày",
+    "status": "EXPIRED",
+    "createdAt": "2026-12-01T02:00:00.000Z",
+    "updatedAt": "2026-12-01T02:00:00.000Z"
+  },
+  {
+    "id": "00000000-0000-4000-a005-000000000005",
+    "residentId": "00000000-0000-4000-a003-000000000002",
+    "type": "TEMPORARY_ABSENCE",
+    "startDate": "2026-08-01",
+    "endDate": "2026-09-01",
+    "address": "Nơi đến mẫu E",
+    "reason": "Khai báo nhầm",
+    "status": "CANCELLED",
+    "createdAt": "2026-12-01T02:00:00.000Z",
+    "updatedAt": "2026-12-01T02:00:00.000Z"
+  }
+]
