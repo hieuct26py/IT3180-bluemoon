@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CreditCard, Home, Users } from 'lucide-react';
+import { ArrowLeft, CreditCard, GitBranch, Home, UserCheck, Users } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { ROLES } from '../config/navigation';
 import { residentService } from '../services/residentService';
+import { ChangeHeadModal, SplitHouseholdModal } from '../components/residents/HouseholdModals';
 
 const HOUSEHOLD_STATUS_META = {
   ACTIVE: { label: 'Đang cư trú', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -41,8 +44,10 @@ function formatCurrency(value) {
   return `${Number(value || 0).toLocaleString('vi-VN')} đ`;
 }
 
-export function HouseholdDetailPage({ actionButtons = null, onHouseholdLoaded = null }) {
+export function HouseholdDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const canManage = user?.role === ROLES.ADMIN || user?.role === ROLES.STAFF;
 
   const [household, setHousehold] = useState(null);
   const [payments, setPayments] = useState([]);
@@ -50,6 +55,9 @@ export function HouseholdDetailPage({ actionButtons = null, onHouseholdLoaded = 
   const [activeTab, setActiveTab] = useState('members');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [changeHeadOpen, setChangeHeadOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitSuccessInfo, setSplitSuccessInfo] = useState(null);
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -58,9 +66,6 @@ export function HouseholdDetailPage({ actionButtons = null, onHouseholdLoaded = 
       const detailRes = await residentService.getHouseholdById(id);
       const loadedHousehold = detailRes.data?.household ?? detailRes.data;
       setHousehold(loadedHousehold || null);
-      if (onHouseholdLoaded && loadedHousehold) {
-        onHouseholdLoaded(loadedHousehold);
-      }
 
       try {
         const paymentRes = await residentService.getHouseholdPaymentHistory(id);
@@ -75,7 +80,7 @@ export function HouseholdDetailPage({ actionButtons = null, onHouseholdLoaded = 
     } finally {
       setLoading(false);
     }
-  }, [id, onHouseholdLoaded]);
+  }, [id]);
 
   useEffect(() => {
     void loadDetail();
@@ -136,8 +141,41 @@ export function HouseholdDetailPage({ actionButtons = null, onHouseholdLoaded = 
           </div>
         </div>
 
-        {actionButtons ? actionButtons({ household, reload: loadDetail }) : null}
+        {canManage && household.status === 'ACTIVE' && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setChangeHeadOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+            >
+              <UserCheck className="h-4 w-4 text-blue-600" />
+              <span>Đổi chủ hộ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSplitOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer"
+            >
+              <GitBranch className="h-4 w-4" />
+              <span>Tách hộ</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {splitSuccessInfo && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+          <span>
+            Đã tách thành công hộ mới <strong>{splitSuccessInfo.householdCode}</strong>.
+          </span>
+          <Link
+            to={`/households/${splitSuccessInfo.id}`}
+            className="font-semibold underline hover:text-emerald-950"
+          >
+            Xem hộ mới
+          </Link>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -320,6 +358,22 @@ export function HouseholdDetailPage({ actionButtons = null, onHouseholdLoaded = 
           </div>
         )}
       </div>
+      <ChangeHeadModal
+        isOpen={changeHeadOpen}
+        household={household}
+        onClose={() => setChangeHeadOpen(false)}
+        onSuccess={loadDetail}
+      />
+
+      <SplitHouseholdModal
+        isOpen={splitOpen}
+        household={household}
+        onClose={() => setSplitOpen(false)}
+        onSuccess={async (newHousehold) => {
+          if (newHousehold) setSplitSuccessInfo(newHousehold);
+          await loadDetail();
+        }}
+      />
     </div>
   );
 }
