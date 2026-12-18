@@ -6,6 +6,7 @@ const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const userRoutes = require('./routes/user.routes');
 const apartmentRoutes = require('./routes/apartment.routes');
+const householdRoutes = require('./routes/household.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
 const { AuditLogObserver } = require('./events/observers/AuditLogObserver');
@@ -30,6 +31,7 @@ function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/apartments', apartmentRoutes);
+  app.use('/api/households', householdRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
