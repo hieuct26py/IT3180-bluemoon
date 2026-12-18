@@ -1230,7 +1230,8 @@ components:
         createdAt: { type: string, format: date-time }
     TemporaryResidence:
       type: object
-      required: [id, type, startDate, endDate, address, reason, status, resident, createdAt, updatedAt]
+      required:
+        [id, type, startDate, endDate, address, reason, status, resident, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/TemporaryResidenceType' }
@@ -1268,7 +1269,8 @@ components:
     CccdInput:
       type: string
       nullable: true
-      pattern: '^\d{12}$'
+      pattern: '^\d{9,12}$'
+      description: CCCD 12 số hoặc CMND cũ 9 số
       example: '001090000001'
     RelationshipInput:
       type: string
@@ -1297,12 +1299,12 @@ components:
         type: { $ref: '#/components/schemas/ApartmentType' }
     CreateHouseholdRequest:
       type: object
-      required: [householdCode, apartmentId, moveInDate, head]
+      required: [householdCode, apartmentId, moveInDate, headResident]
       properties:
         householdCode: { type: string, minLength: 1, maxLength: 30 }
         apartmentId: { type: string, format: uuid }
         moveInDate: { type: string, format: date }
-        head:
+        headResident:
           type: object
           description: Thông tin chủ hộ
           required: [fullName, dateOfBirth, gender]

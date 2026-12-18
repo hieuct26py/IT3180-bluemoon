@@ -59,7 +59,7 @@ export function checkPerson(person, required = []) {
   };
   const { fullName, cccd, dateOfBirth, gender, phone, relationshipToHead } = person;
   check('fullName', isText(fullName, 120), 'Họ tên phải từ 1 đến 120 ký tự');
-  check('cccd', cccd === null || /^\d{12}$/.test(cccd), 'CCCD phải gồm 12 chữ số');
+  check('cccd', cccd === null || /^\d{9,12}$/.test(cccd), 'CCCD phải gồm từ 9 đến 12 chữ số');
   check('dateOfBirth', isDate(dateOfBirth), 'Ngày sinh không hợp lệ');
   check('gender', ['MALE', 'FEMALE', 'OTHER'].includes(gender), 'Giới tính không hợp lệ');
   check(

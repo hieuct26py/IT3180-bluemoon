@@ -76,14 +76,14 @@ export const householdHandlers = [
     if (error) return error;
 
     const body = await readBody(request);
-    const { householdCode, apartmentId, moveInDate, head } = body;
+    const { householdCode, apartmentId, moveInDate, headResident: head } = body;
     const errors = {};
     if (!isText(householdCode, 30)) errors.householdCode = CODE_ERROR;
     if (!apartmentId) errors.apartmentId = ['Vui lòng chọn căn hộ'];
     if (!isDate(moveInDate)) errors.moveInDate = DATE_ERROR;
     // Giống ZodError.flatten(): lỗi của object lồng nhau gom vào trường cha.
     const headErrors = checkPerson(head ?? {}, ['fullName', 'dateOfBirth', 'gender']);
-    if (!isEmpty(headErrors)) errors.head = Object.values(headErrors).flat();
+    if (!isEmpty(headErrors)) errors.headResident = Object.values(headErrors).flat();
     if (!isEmpty(errors)) return validationError(errors);
     if (!findApartment(apartmentId)) return invalidReference('Căn hộ không tồn tại');
     if (codeTaken(householdCode)) return duplicate('householdCode');
