@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { ROLES } from './config/navigation';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ApartmentListPage } from './pages/ApartmentListPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -26,15 +27,7 @@ export function App() {
           <Route path="/" element={renderProtectedPage(<DashboardPage />)} />
 
           {/* Residents & Households (v1.0) */}
-          <Route
-            path="/apartments"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Căn hộ"
-                description="Danh mục căn hộ 30 tầng, diện tích và trạng thái sử dụng."
-              />
-            )}
-          />
+          <Route path="/apartments" element={renderProtectedPage(<ApartmentListPage />)} />
           <Route
             path="/households"
             element={renderProtectedPage(
