@@ -1,76 +1,55 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { z } = require('zod');
-const { prisma } = require('../lib/prisma');
-const { sendSuccess } = require('../lib/response');
-const { AppError } = require('../middlewares/errorHandler');
-const { authenticate } = require('../middlewares/authMiddleware');
+const rateLimit = require('express-rate-limit');
+const { login, logout, refresh, me, changePassword } = require('../controllers/auth.controller');
+const { authenticate, verifyActiveUser } = require('../middlewares/authMiddleware');
+const { validateRequest } = require('../middlewares/validateRequest');
+const { loginBodySchema, changePasswordBodySchema } = require('../validators/auth.validator');
 
 const router = express.Router();
 
-const loginSchema = z.object({
-  username: z.string().min(1),
-  password: z.string().min(1),
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    data: null,
+    meta: null,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Bạn đã gửi quá nhiều yêu cầu xác thực, vui lòng thử lại sau ít phút.',
+    },
+  },
 });
 
-router.post('/login', async (req, res, next) => {
-  try {
-    const { username, password } = loginSchema.parse(req.body);
-    const user = await prisma.user.findUnique({ where: { username } });
-
-    if (!user || user.status !== 'ACTIVE') {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Tài khoản không tồn tại hoặc đã bị khóa');
-    }
-
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Sai tên đăng nhập hoặc mật khẩu');
-    }
-
-    const accessSecret = process.env.JWT_ACCESS_SECRET || 'dev-access-secret';
-    const accessToken = jwt.sign(
-      { userId: user.id, username: user.username, role: user.role },
-      accessSecret,
-      { expiresIn: '15m' }
-    );
-
-    res.cookie('accessToken', accessToken, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 15 * 60 * 1000,
-    });
-
-    return sendSuccess(res, {
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-      },
-    });
-  } catch (err) {
-    return next(err);
-  }
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    data: null,
+    meta: null,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Bạn đã gửi quá nhiều yêu cầu làm mới phiên, vui lòng thử lại sau ít phút.',
+    },
+  },
 });
 
-router.post('/logout', (_req, res) => {
-  res.clearCookie('accessToken');
-  return sendSuccess(res, { loggedOut: true });
-});
-
-router.get('/me', authenticate, async (req, res, next) => {
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.userId },
-      select: { id: true, username: true, fullName: true, email: true, role: true, status: true },
-    });
-    return sendSuccess(res, { user });
-  } catch (err) {
-    return next(err);
-  }
-});
+router.post('/login', authLimiter, validateRequest({ body: loginBodySchema }), login);
+router.post('/logout', logout);
+router.post('/refresh', refreshLimiter, refresh);
+router.get('/me', authenticate, verifyActiveUser, me);
+router.patch(
+  '/change-password',
+  authLimiter,
+  authenticate,
+  verifyActiveUser,
+  validateRequest({ body: changePasswordBodySchema }),
+  changePassword
+);
 
 module.exports = router;
