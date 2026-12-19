@@ -4,14 +4,15 @@
   "private": true,
   "description": "Hệ thống Quản lý Thu phí và Cư dân Chung cư BlueMoon (IT3180 - NMCNPM)",
   "scripts": {
-    "dev": "concurrently -n BE,FE -c cyan,magenta \"npm run dev:be\" \"npm run dev:fe\"",
+    "dev": "concurrently --kill-others-on-fail -n BE,FE -c cyan,magenta \"npm run dev:be\" \"npm run dev:fe\"",
     "dev:be": "npm --prefix backend run dev",
     "dev:fe": "npm --prefix frontend run dev",
+    "install:all": "npm install && npm --prefix backend install && npm --prefix frontend install",
     "build:fe": "npm --prefix frontend run build",
     "test:be": "npm --prefix backend test",
     "test:fe": "npm --prefix frontend test"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^9.1.2"
   }
 }

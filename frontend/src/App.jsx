@@ -9,6 +9,7 @@ import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
+import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
@@ -41,13 +42,7 @@ export function App() {
           />
           <Route
             path="/temporary-residences"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Tạm trú / Tạm vắng"
-                description="Đăng ký, gia hạn và kết thúc tạm trú, tạm vắng."
-              />,
-              [ROLES.ADMIN, ROLES.STAFF]
-            )}
+            element={renderProtectedPage(<TemporaryResidencePage />)}
           />
 
           {/* Lookup & Reports (v1.0) */}

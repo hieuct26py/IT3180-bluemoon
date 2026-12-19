@@ -65,7 +65,7 @@ export const NAV_GROUPS = [
         label: 'Tạm trú / Tạm vắng',
         to: '/temporary-residences',
         icon: ClipboardList,
-        allowedRoles: [ROLES.ADMIN, ROLES.STAFF],
+        allowedRoles: ALL_ROLES,
       },
     ],
   },

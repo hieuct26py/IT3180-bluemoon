@@ -33,7 +33,7 @@ describe('Layout navigation by role', () => {
     renderLayoutWithRole('ACCOUNTANT');
     expect(screen.getByText('Xuất báo cáo')).toBeInTheDocument();
     expect(screen.getByText('Import thu hộ dịch vụ')).toBeInTheDocument();
-    expect(screen.queryByText('Tạm trú / Tạm vắng')).not.toBeInTheDocument();
+    expect(screen.getByText('Tạm trú / Tạm vắng')).toBeInTheDocument();
     expect(screen.queryByText('Xuất cơ quan chức năng')).not.toBeInTheDocument();
   });
 
