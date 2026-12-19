@@ -8,6 +8,21 @@ export const apiClient = axios.create({
   },
 });
 
+// Preserve the form's key on retries, including the replay after a cookie refresh.
+apiClient.interceptors.request.use(
+  (config) => {
+    const key = config.headers.get('Idempotency-Key');
+    if (typeof key !== 'string' || !key.trim()) {
+      config.headers.set('Idempotency-Key', crypto.randomUUID(), true);
+    }
+    return config;
+  },
+  undefined,
+  {
+    runWhen: ({ method, url }) => method === 'post' && /^\/?payments\/?(?:[?#]|$)/.test(url),
+  }
+);
+
 // Refresh cookies rotate, so concurrent requests must share one refresh.
 let refreshRequest;
 const sessionEndpoints = ['/auth/login', '/auth/logout', '/auth/refresh'];
