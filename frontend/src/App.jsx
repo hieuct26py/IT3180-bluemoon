@@ -53,7 +53,7 @@ export function App() {
           />
           <Route
             path="/temporary-residences"
-            element={renderProtectedPage(<TemporaryResidencePage />, [ROLES.ADMIN, ROLES.STAFF])}
+            element={renderProtectedPage(<TemporaryResidencePage />)}
           />
 
           {/* Lookup & Reports (v1.0) */}

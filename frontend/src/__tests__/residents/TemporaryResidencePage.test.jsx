@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TemporaryResidencePage } from '../../pages/TemporaryResidencePage';
+import { App } from '../../App';
 import * as AuthContext from '../../context/AuthContext';
 import { residentService } from '../../services/residentService';
 
@@ -353,6 +354,65 @@ describe('TemporaryResidencePage', () => {
       expect(screen.getByLabelText('Ngày bắt đầu')).toHaveValue('2026-12-20');
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('App route permissions for /temporary-residences', () => {
+  const renderAppAtTempResidences = (user) => {
+    vi.spyOn(AuthContext, 'AuthProvider').mockImplementation(({ children }) => children);
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user,
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+    window.history.pushState({}, '', '/temporary-residences');
+    return render(<App />);
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('allows ACCOUNTANT to view /temporary-residences via App router without mutation buttons', async () => {
+    const getSpy = vi.spyOn(residentService, 'getTemporaryResidences').mockResolvedValue({
+      data: [ACTIVE_RECORD],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    try {
+      renderAppAtTempResidences({ fullName: 'Kế toán B', role: 'ACCOUNTANT' });
+
+      expect(await screen.findByText('Quản lý Tạm trú / Tạm vắng')).toBeInTheDocument();
+      expect(await screen.findByText('Nguyễn Văn Bảo')).toBeInTheDocument();
+      expect(getSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('link', { name: 'Tạm trú / Tạm vắng' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Đăng ký khai báo/i })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Gia hạn Nguyễn Văn Bảo')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Kết thúc Nguyễn Văn Bảo')).not.toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
+  it('allows STAFF to view and manage /temporary-residences via App router', async () => {
+    const getSpy = vi.spyOn(residentService, 'getTemporaryResidences').mockResolvedValue({
+      data: [ACTIVE_RECORD],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    try {
+      renderAppAtTempResidences({ fullName: 'Cán bộ A', role: 'STAFF' });
+
+      expect(await screen.findByText('Quản lý Tạm trú / Tạm vắng')).toBeInTheDocument();
+      expect(await screen.findByText('Nguyễn Văn Bảo')).toBeInTheDocument();
+      expect(getSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: /Đăng ký khai báo/i })).toBeInTheDocument();
+      expect(screen.getByLabelText('Gia hạn Nguyễn Văn Bảo')).toBeInTheDocument();
+      expect(screen.getByLabelText('Kết thúc Nguyễn Văn Bảo')).toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, '', '/');
     }
   });
 });
