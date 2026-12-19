@@ -5,8 +5,11 @@ const cookieParser = require('cookie-parser');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const userRoutes = require('./routes/user.routes');
+const auditLogRoutes = require('./routes/auditLog.routes');
 const apartmentRoutes = require('./routes/apartment.routes');
 const householdRoutes = require('./routes/household.routes');
+const feeTypeRoutes = require('./routes/feeType.routes');
+const voluntaryCampaignRoutes = require('./routes/voluntaryCampaign.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
 const { AuditLogObserver } = require('./events/observers/AuditLogObserver');
@@ -30,8 +33,11 @@ function createApp() {
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
+  app.use('/api/audit-logs', auditLogRoutes);
   app.use('/api/apartments', apartmentRoutes);
   app.use('/api/households', householdRoutes);
+  app.use('/api/fee-types', feeTypeRoutes);
+  app.use('/api/voluntary-campaigns', voluntaryCampaignRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

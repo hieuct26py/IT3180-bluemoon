@@ -5,6 +5,8 @@ import { Layout } from './components/Layout';
 import { ROLES } from './config/navigation';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ApartmentListPage } from './pages/ApartmentListPage';
+import { HouseholdListPage } from './pages/HouseholdListPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
@@ -28,24 +30,8 @@ export function App() {
           <Route path="/" element={renderProtectedPage(<DashboardPage />)} />
 
           {/* Residents & Households (v1.0) */}
-          <Route
-            path="/apartments"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Căn hộ"
-                description="Danh mục căn hộ 30 tầng, diện tích và trạng thái sử dụng."
-              />
-            )}
-          />
-          <Route
-            path="/households"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Hộ khẩu"
-                description="Hồ sơ hộ gia đình gắn với căn hộ và chủ hộ."
-              />
-            )}
-          />
+          <Route path="/apartments" element={renderProtectedPage(<ApartmentListPage />)} />
+          <Route path="/households" element={renderProtectedPage(<HouseholdListPage />)} />
           <Route
             path="/households/:id"
             element={renderProtectedPage(
