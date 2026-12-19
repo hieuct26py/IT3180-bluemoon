@@ -9,12 +9,17 @@ const apartmentRoutes = require('./routes/apartment.routes');
 const householdRoutes = require('./routes/household.routes');
 const feeTypeRoutes = require('./routes/feeType.routes');
 const voluntaryCampaignRoutes = require('./routes/voluntaryCampaign.routes');
+const billingPeriodRoutes = require('./routes/billingPeriod.routes');
+const invoiceRoutes = require('./routes/invoice.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
 const { AuditLogObserver } = require('./events/observers/AuditLogObserver');
+const { InvoiceStatusObserver } = require('./events/observers/InvoiceStatusObserver');
 
 // Register domain observers once at startup
-DomainEventBus.getInstance().subscribe(new AuditLogObserver());
+const eventBus = DomainEventBus.getInstance();
+eventBus.subscribe(new AuditLogObserver());
+eventBus.subscribe(new InvoiceStatusObserver());
 
 function createApp() {
   const app = express();
@@ -36,6 +41,8 @@ function createApp() {
   app.use('/api/households', householdRoutes);
   app.use('/api/fee-types', feeTypeRoutes);
   app.use('/api/voluntary-campaigns', voluntaryCampaignRoutes);
+  app.use('/api/billing-periods', billingPeriodRoutes);
+  app.use('/api/invoices', invoiceRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
