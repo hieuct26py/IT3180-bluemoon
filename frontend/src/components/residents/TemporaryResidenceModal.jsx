@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { residentService } from '../../services/residentService';
+import { getTodayInVietnam } from '../../utils/date';
 
 const TYPE_OPTIONS = [
   { value: 'TEMPORARY_RESIDENCE', label: 'Tạm trú (TEMPORARY_RESIDENCE)' },
@@ -12,17 +13,32 @@ const END_STATUS_OPTIONS = [
   { value: 'CANCELLED', label: 'Hủy khai báo (CANCELLED)' },
 ];
 
-function todayString() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function toDateInput(value) {
   if (!value) return '';
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     return value.slice(0, 10);
   }
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? '' : getTodayInVietnam(date);
+}
+
+async function fetchAllActiveResidents(isCancelled) {
+  const firstPage = await residentService.getResidents({ isActive: 'true', page: 1, limit: 100 });
+  if (isCancelled()) return [];
+
+  const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
+  const totalPages = Math.max(1, Number(firstPage?.meta?.totalPages) || 1);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    if (isCancelled()) return [];
+    const nextPage = await residentService.getResidents({ isActive: 'true', page, limit: 100 });
+    if (isCancelled()) return [];
+    if (Array.isArray(nextPage?.data)) {
+      collected.push(...nextPage.data);
+    }
+  }
+
+  return collected;
 }
 
 function extractApiError(err, fallback) {
@@ -66,7 +82,7 @@ function buildInitialForm(mode, record) {
   return {
     residentId: '',
     type: 'TEMPORARY_RESIDENCE',
-    startDate: todayString(),
+    startDate: getTodayInVietnam(),
     endDate: '',
     address: '',
     reason: '',
@@ -102,11 +118,9 @@ export function TemporaryResidenceModal({
 
     let cancelled = false;
     setLoadingResidents(true);
-    residentService
-      .getResidents({ isActive: 'true', limit: 100 })
-      .then((res) => {
+    fetchAllActiveResidents(() => cancelled)
+      .then((list) => {
         if (cancelled) return;
-        const list = Array.isArray(res.data) ? res.data : [];
         setResidents(list);
         setForm((prev) => ({
           ...prev,

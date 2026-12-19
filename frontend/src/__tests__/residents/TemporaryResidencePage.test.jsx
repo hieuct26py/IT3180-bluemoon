@@ -243,4 +243,116 @@ describe('TemporaryResidencePage', () => {
       })
     );
   });
+
+  it('ignores stale out-of-order responses when search changes rapidly', async () => {
+    const createDeferred = () => {
+      let resolve;
+      const promise = new Promise((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    };
+
+    const initialDeferred = createDeferred();
+    const searchADeferred = createDeferred();
+    const searchBaoDeferred = createDeferred();
+
+    vi.spyOn(residentService, 'getTemporaryResidences').mockImplementation((params) => {
+      if (params.search === 'A') return searchADeferred.promise;
+      if (params.search === 'Bảo') return searchBaoDeferred.promise;
+      return initialDeferred.promise;
+    });
+
+    render(<TemporaryResidencePage />);
+    initialDeferred.resolve({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    const input = screen.getByLabelText('Tìm khai báo');
+    fireEvent.change(input, { target: { value: 'A' } });
+    fireEvent.change(input, { target: { value: 'Bảo' } });
+
+    searchBaoDeferred.resolve({
+      data: [ACTIVE_RECORD],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    expect(await screen.findByText('Nguyễn Văn Bảo')).toBeInTheDocument();
+
+    searchADeferred.resolve({
+      data: [EXPIRED_RECORD],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Nguyễn Văn Bảo')).toBeInTheDocument();
+      expect(screen.queryByText('Trần Minh Quân')).not.toBeInTheDocument();
+    });
+  });
+
+  it('loads all active resident pages when totalPages exceeds 1', async () => {
+    vi.spyOn(residentService, 'getTemporaryResidences').mockResolvedValue({
+      data: [ACTIVE_RECORD],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    const residentsSpy = vi
+      .spyOn(residentService, 'getResidents')
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 'res-1',
+            fullName: 'Cư dân trang 1',
+            household: { apartmentCode: '101' },
+          },
+        ],
+        meta: { total: 101, page: 1, limit: 100, totalPages: 2 },
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 'res-101',
+            fullName: 'Cư dân trang 2',
+            household: { apartmentCode: '1101' },
+          },
+        ],
+        meta: { total: 101, page: 2, limit: 100, totalPages: 2 },
+      });
+
+    render(<TemporaryResidencePage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Đăng ký khai báo/i }));
+
+    expect(await screen.findByText(/Cư dân trang 2 — Căn 1101/)).toBeInTheDocument();
+    expect(residentsSpy).toHaveBeenNthCalledWith(1, { isActive: 'true', page: 1, limit: 100 });
+    expect(residentsSpy).toHaveBeenNthCalledWith(2, { isActive: 'true', page: 2, limit: 100 });
+  });
+
+  it('defaults startDate using Vietnam timezone (UTC+7) around midnight UTC', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T17:30:00.000Z')); // 2026-12-20 00:30 UTC+7
+
+    try {
+      vi.spyOn(residentService, 'getTemporaryResidences').mockResolvedValue({
+        data: [ACTIVE_RECORD],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      });
+      vi.spyOn(residentService, 'getResidents').mockResolvedValue({
+        data: [
+          {
+            id: 'res-4',
+            fullName: 'Nguyễn Văn Bảo',
+            household: { apartmentCode: '601' },
+          },
+        ],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      });
+
+      render(<TemporaryResidencePage />);
+      fireEvent.click(await screen.findByRole('button', { name: /Đăng ký khai báo/i }));
+      await screen.findByText(/Nguyễn Văn Bảo — Căn 601/);
+
+      expect(screen.getByLabelText('Ngày bắt đầu')).toHaveValue('2026-12-20');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

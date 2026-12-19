@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarClock, ClipboardList, Plus, RotateCcw, Search, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
@@ -55,8 +55,10 @@ export function TemporaryResidencePage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [modalState, setModalState] = useState({ isOpen: false, mode: 'create', record: null });
+  const requestIdRef = useRef(0);
 
   const loadRecords = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -65,21 +67,28 @@ export function TemporaryResidencePage() {
         page,
         limit: 20,
       });
+      if (requestId !== requestIdRef.current) return;
       setRecords(Array.isArray(res.data) ? res.data : []);
       if (res.meta) {
         setMeta(res.meta);
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(
         err?.response?.data?.error?.message || 'Không thể tải danh sách tạm trú / tạm vắng.'
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters, page]);
 
   useEffect(() => {
     void loadRecords();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadRecords]);
 
   const handleFilterChange = (field, value) => {
