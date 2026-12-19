@@ -14,9 +14,12 @@ const invoiceRoutes = require('./routes/invoice.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
 const { AuditLogObserver } = require('./events/observers/AuditLogObserver');
+const { InvoiceStatusObserver } = require('./events/observers/InvoiceStatusObserver');
 
 // Register domain observers once at startup
-DomainEventBus.getInstance().subscribe(new AuditLogObserver());
+const eventBus = DomainEventBus.getInstance();
+eventBus.subscribe(new AuditLogObserver());
+eventBus.subscribe(new InvoiceStatusObserver());
 
 function createApp() {
   const app = express();
