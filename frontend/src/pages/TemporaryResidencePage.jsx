@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardList, RotateCcw, Search } from 'lucide-react';
+import { CalendarClock, ClipboardList, Plus, RotateCcw, Search, XCircle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { ROLES } from '../config/navigation';
 import { residentService } from '../services/residentService';
+import { TemporaryResidenceModal } from '../components/residents/TemporaryResidenceModal';
 
 const TYPE_META = {
   TEMPORARY_RESIDENCE: {
@@ -41,12 +44,17 @@ function formatDate(value) {
 }
 
 export function TemporaryResidencePage() {
+  const { user } = useAuth();
+  const canManage = user?.role === ROLES.ADMIN || user?.role === ROLES.STAFF;
+
   const [records, setRecords] = useState([]);
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [modalState, setModalState] = useState({ isOpen: false, mode: 'create', record: null });
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -84,7 +92,26 @@ export function TemporaryResidencePage() {
     setFilters(INITIAL_FILTERS);
   };
 
+  const openModal = (mode, record = null) => {
+    setModalState({ isOpen: true, mode, record });
+  };
+
+  const closeModal = () => {
+    setModalState((prev) => ({ ...prev, isOpen: false }));
+  };
+
+  const handleModalSuccess = async (actionMode) => {
+    const messages = {
+      create: 'Đã đăng ký khai báo tạm trú / tạm vắng thành công.',
+      renew: 'Đã gia hạn thời gian khai báo thành công.',
+      status: 'Đã cập nhật trạng thái kết thúc khai báo.',
+    };
+    setNotice(messages[actionMode] || 'Thao tác thành công.');
+    await loadRecords();
+  };
+
   const totalPages = Math.max(1, meta.totalPages || 1);
+  const tableColSpan = canManage ? 8 : 7;
 
   return (
     <div className="space-y-6">
@@ -98,6 +125,16 @@ export function TemporaryResidencePage() {
             Theo dõi khai báo tạm trú, tạm vắng của cư dân ({meta.total || records.length} hồ sơ)
           </p>
         </div>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => openModal('create')}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Đăng ký khai báo</span>
+          </button>
+        )}
       </div>
 
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -151,6 +188,19 @@ export function TemporaryResidencePage() {
         </button>
       </div>
 
+      {notice && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice('')}
+            className="text-xs font-semibold underline cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -179,18 +229,19 @@ export function TemporaryResidencePage() {
                 <th className="px-4 py-3 font-semibold">Địa chỉ</th>
                 <th className="px-4 py-3 font-semibold">Lý do</th>
                 <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                {canManage && <th className="px-4 py-3 font-semibold text-right">Thao tác</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Đang tải danh sách tạm trú / tạm vắng...
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Không tìm thấy hồ sơ tạm trú / tạm vắng nào phù hợp bộ lọc.
                   </td>
                 </tr>
@@ -243,6 +294,34 @@ export function TemporaryResidencePage() {
                           {statusMeta.label}
                         </span>
                       </td>
+                      {canManage && (
+                        <td className="px-4 py-3 text-right">
+                          {item.status === 'ACTIVE' ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={`Gia hạn ${item.resident?.fullName || item.id}`}
+                                onClick={() => openModal('renew', item)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 rounded-md hover:bg-blue-100 cursor-pointer"
+                              >
+                                <CalendarClock className="h-3.5 w-3.5" />
+                                <span>Gia hạn</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Kết thúc ${item.resident?.fullName || item.id}`}
+                                onClick={() => openModal('status', item)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 rounded-md hover:bg-red-100 cursor-pointer"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>Kết thúc</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">Đã kết thúc</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -275,6 +354,14 @@ export function TemporaryResidencePage() {
           </div>
         </div>
       </div>
+
+      <TemporaryResidenceModal
+        isOpen={modalState.isOpen}
+        mode={modalState.mode}
+        record={modalState.record}
+        onClose={closeModal}
+        onSuccess={handleModalSuccess}
+      />
     </div>
   );
 }
