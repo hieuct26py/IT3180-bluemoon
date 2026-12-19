@@ -285,3 +285,18 @@ erDiagram
    - Phiếu thu gắn `invoice_id` (thu hóa đơn tháng) **HOẶC** `fee_type_id` (đóng góp quỹ tự nguyện `VOLUNTARY`), tránh trùng lặp giao dịch nhờ `idempotency_key` (`UNIQUE`) và hỗ trợ hủy phiếu mềm (`status = VOIDED`, `void_reason`, `voided_at`).
 4. **Khóa sớm 2 bảng v2.0 (`vehicles`, `utility_bills`):**
    - Tích hợp sẵn vào baseline migration `20261215105454_init` từ Tuần 1 để TV2 và TV3 phát triển song song mà không gặp breaking change schema ở Sprint 2.
+
+## 5. Rà soát đồng bộ DB v1.0 & Ma trận Index truy vấn
+
+- **Kết quả kiểm tra đồng bộ (`npx prisma validate` & `npx prisma migrate status`):** Toàn bộ 15 bảng và 15 enums trong `backend/prisma/schema.prisma` khớp hoàn toàn với baseline migration `20261215105454_init`, không phát sinh drift sau khi tích hợp các module v1.0 của TV1 (Auth, Users, Audit Logs), TV2 (Apartments, Households) và TV3 (Fee Strategies).
+
+| Bảng | Truy vấn nóng v1.0 | Index đang áp dụng |
+| :--- | :--- | :--- |
+| `users` | Đăng nhập, lọc danh sách BQT theo vai trò & trạng thái | `username` (`UNIQUE`), `email` (`UNIQUE`), `@@index([role, status])` |
+| `refresh_tokens` | Xác minh hash khi refresh, thu hồi phiên của user | `token_hash` (`UNIQUE`), `@@index([userId, isRevoked])`, `@@index([expiresAt])` |
+| `audit_logs` | `GET /api/audit-logs` lọc `actorId`, `action`, `entityType`, khoảng `createdAt` | `@@index([actorId, createdAt])`, `@@index([entityType, entityId])`, `@@index([action, createdAt])` |
+| `apartments` | Lọc căn hộ theo tầng & trạng thái trống/đang ở | `code` (`UNIQUE`), `@@index([floor, status])` |
+| `households` | Tra cứu hộ khẩu theo căn hộ, trạng thái & chủ hộ | `household_code` (`UNIQUE`), `@@index([apartmentId, status])`, `@@index([headResidentId])` |
+| `residents` | Tìm kiếm theo tên, lọc nhân khẩu đang ở theo hộ | `cccd` (`UNIQUE`), `@@index([householdId, isActive])`, `@@index([fullName])` |
+| `fee_types` | Lọc khoản thu đang hiệu lực theo `category` (`MANDATORY`, `VOLUNTARY`...) | `code` (`UNIQUE`), `@@index([category, isActive])` |
+| `invoices` & `payments` | Tra cứu công nợ theo kỳ thu/hộ, chống thu trùng qua `idempotencyKey` | `@@unique([billingPeriodId, householdId])`, `@@index([householdId, status])`, `idempotency_key` (`UNIQUE`), `@@index([householdId, paymentDate])` |
