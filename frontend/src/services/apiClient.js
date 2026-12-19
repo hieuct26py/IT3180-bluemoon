@@ -7,3 +7,22 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// Refresh cookies rotate, so concurrent requests must share one refresh.
+let refreshRequest;
+const sessionEndpoints = ['/auth/login', '/auth/logout', '/auth/refresh'];
+
+apiClient.interceptors.response.use(undefined, async (error) => {
+  const { config, response } = error;
+  if (!config || response?.status !== 401 || config.retried ||
+      sessionEndpoints.includes(config.url)) {
+    throw error;
+  }
+
+  config.retried = true;
+  refreshRequest ??= apiClient.post('/auth/refresh').finally(() => {
+    refreshRequest = undefined;
+  });
+  await refreshRequest;
+  return apiClient.request(config);
+});

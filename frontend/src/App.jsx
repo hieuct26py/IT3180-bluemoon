@@ -8,6 +8,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
+import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -31,15 +32,7 @@ export function App() {
           {/* Residents & Households (v1.0) */}
           <Route path="/apartments" element={renderProtectedPage(<ApartmentListPage />)} />
           <Route path="/households" element={renderProtectedPage(<HouseholdListPage />)} />
-          <Route
-            path="/households/:id"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Chi tiết Hộ khẩu"
-                description="Thông tin thành viên, tách hộ, đổi chủ hộ và lịch sử nộp phí."
-              />
-            )}
-          />
+          <Route path="/households/:id" element={renderProtectedPage(<HouseholdDetailPage />)} />
           <Route
             path="/residents"
             element={renderProtectedPage(
