@@ -121,7 +121,7 @@ describe('HouseholdDetailPage', () => {
     await waitFor(() =>
       expect(changeHeadSpy).toHaveBeenCalledWith('hh-1', {
         newHeadResidentId: 'res-2',
-        relationships: { 'res-1': 'Thành viên' },
+        relationships: [{ residentId: 'res-1', relationshipToHead: 'Thành viên' }],
       })
     );
   });
@@ -162,6 +162,7 @@ describe('HouseholdDetailPage', () => {
           apartmentId: 'apt-602',
           residentIds: ['res-2'],
           newHeadResidentId: 'res-2',
+          relationships: [],
         })
       )
     );

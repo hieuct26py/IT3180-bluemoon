@@ -29,18 +29,23 @@ export function ChangeHeadModal({ isOpen, household, onClose, onSuccess }) {
       return;
     }
 
-    const relationships = {};
-    for (const member of activeMembers) {
-      if (member.id === newHeadId) continue;
-      if (member.id === household.headResidentId) {
-        relationships[member.id] = formerHeadRelation.trim() || 'Thành viên';
-      } else {
-        relationships[member.id] =
-          member.relationshipToHead && member.relationshipToHead !== 'Chủ hộ'
-            ? member.relationshipToHead
-            : 'Thành viên';
-      }
+    const cleanedFormerRelation = formerHeadRelation.trim() || 'Thành viên';
+    if (cleanedFormerRelation === 'Chủ hộ') {
+      setError('Quan hệ mới của chủ hộ cũ không thể là "Chủ hộ".');
+      return;
     }
+
+    const relationships = activeMembers
+      .filter((member) => member.id !== newHeadId)
+      .map((member) => ({
+        residentId: member.id,
+        relationshipToHead:
+          member.id === household.headResidentId
+            ? cleanedFormerRelation
+            : member.relationshipToHead && member.relationshipToHead !== 'Chủ hộ'
+              ? member.relationshipToHead
+              : 'Thành viên',
+      }));
 
     setSubmitting(true);
     try {
@@ -222,12 +227,12 @@ export function SplitHouseholdModal({ isOpen, household, onClose, onSuccess }) {
       return;
     }
 
-    const relationships = {};
-    for (const id of selectedIds) {
-      if (id !== newHeadId) {
-        relationships[id] = 'Thành viên';
-      }
-    }
+    const relationships = selectedIds
+      .filter((id) => id !== newHeadId)
+      .map((residentId) => ({
+        residentId,
+        relationshipToHead: 'Thành viên',
+      }));
 
     setSubmitting(true);
     try {
