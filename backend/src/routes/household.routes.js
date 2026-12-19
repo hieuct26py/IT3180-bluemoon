@@ -6,6 +6,8 @@ const {
   listHouseholdsQuerySchema,
   createHouseholdBodySchema,
   updateHouseholdBodySchema,
+  splitHouseholdBodySchema,
+  changeHeadBodySchema,
 } = require('../validators/household.validator');
 const defaultController = require('../controllers/household.controller');
 
@@ -47,6 +49,20 @@ function createHouseholdRoutes({
     requireRole('ADMIN', 'STAFF'),
     validateRequest({ params: householdIdParamsSchema, body: updateHouseholdBodySchema }),
     householdController.updateHousehold
+  );
+
+  router.post(
+    '/:id/split',
+    requireRole('ADMIN', 'STAFF'),
+    validateRequest({ params: householdIdParamsSchema, body: splitHouseholdBodySchema }),
+    householdController.splitHousehold
+  );
+
+  router.patch(
+    '/:id/change-head',
+    requireRole('ADMIN', 'STAFF'),
+    validateRequest({ params: householdIdParamsSchema, body: changeHeadBodySchema }),
+    householdController.changeHouseholdHead
   );
 
   return router;
