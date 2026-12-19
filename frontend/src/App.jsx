@@ -7,6 +7,8 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
+import { ResidentListPage } from './pages/ResidentListPage';
+import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
@@ -33,23 +35,10 @@ export function App() {
           <Route path="/apartments" element={renderProtectedPage(<ApartmentListPage />)} />
           <Route path="/households" element={renderProtectedPage(<HouseholdListPage />)} />
           <Route path="/households/:id" element={renderProtectedPage(<HouseholdDetailPage />)} />
-          <Route
-            path="/residents"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Nhân khẩu"
-                description="Danh sách nhân khẩu đang cư trú và thông tin định danh."
-              />
-            )}
-          />
+          <Route path="/residents" element={renderProtectedPage(<ResidentListPage />)} />
           <Route
             path="/residents/history"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Lịch sử Biến động Nhân khẩu"
-                description="Theo dõi chuyển đến, chuyển đi, tách hộ và đổi chủ hộ."
-              />
-            )}
+            element={renderProtectedPage(<ResidentHistoryPage />)}
           />
           <Route
             path="/temporary-residences"
