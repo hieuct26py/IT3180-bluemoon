@@ -20,7 +20,7 @@ apiClient.interceptors.response.use(undefined, async (error) => {
   }
 
   config.retried = true;
-  refreshRequest ??= apiClient.post('/auth/refresh').finally(() => {
+  refreshRequest ??= apiClient.post('/auth/refresh', undefined, { timeout: 10000 }).finally(() => {
     refreshRequest = undefined;
   });
   await refreshRequest;

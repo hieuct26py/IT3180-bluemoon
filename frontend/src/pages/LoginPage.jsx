@@ -4,7 +4,7 @@ import { Building2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionStatus } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -73,10 +73,12 @@ export function LoginPage() {
           </div>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || sessionStatus === 'checking'}
             className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium rounded-lg cursor-pointer transition-colors"
           >
-            {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+            {sessionStatus === 'checking'
+              ? 'Đang kiểm tra phiên…'
+              : submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </form>
       </div>
