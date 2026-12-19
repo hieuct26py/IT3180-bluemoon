@@ -106,3 +106,28 @@ export const residentService = {
     await downloadFile('/residents/authority-export', params, `bluemoon-authority-export.${ext}`);
   },
 };
+
+/**
+ * Tải toàn bộ hộ khẩu qua tất cả các trang theo `meta.totalPages`.
+ * @param {Record<string, unknown>} [params]
+ * @param {{ isCancelled?: () => boolean }} [options]
+ * @returns {Promise<Array<any>>}
+ */
+export async function fetchAllHouseholds(params = {}, { isCancelled } = {}) {
+  const firstPage = await residentService.getHouseholds({ ...params, page: 1, limit: 100 });
+  if (isCancelled?.()) return [];
+
+  const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
+  const totalPages = Math.max(1, Number(firstPage?.meta?.totalPages) || 1);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    if (isCancelled?.()) return [];
+    const nextPage = await residentService.getHouseholds({ ...params, page, limit: 100 });
+    if (isCancelled?.()) return [];
+    if (Array.isArray(nextPage?.data)) {
+      collected.push(...nextPage.data);
+    }
+  }
+
+  return collected;
+}

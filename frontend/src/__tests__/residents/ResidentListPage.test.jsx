@@ -247,4 +247,116 @@ describe('ResidentListPage', () => {
       })
     );
   });
+
+  it('ignores stale out-of-order responses when search changes rapidly', async () => {
+    const createDeferred = () => {
+      let resolve;
+      let reject;
+      const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+
+    const initialDeferred = createDeferred();
+    const searchADeferred = createDeferred();
+    const searchAnDeferred = createDeferred();
+
+    vi.spyOn(residentService, 'getResidents').mockImplementation((params) => {
+      if (params.search === 'A') return searchADeferred.promise;
+      if (params.search === 'An') return searchAnDeferred.promise;
+      return initialDeferred.promise;
+    });
+
+    renderPage();
+    initialDeferred.resolve({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    const input = screen.getByLabelText('Tìm nhân khẩu');
+    fireEvent.change(input, { target: { value: 'A' } });
+    fireEvent.change(input, { target: { value: 'An' } });
+
+    searchAnDeferred.resolve({
+      data: [HEAD_RESIDENT],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    expect(await screen.findByText('Nguyễn Văn An')).toBeInTheDocument();
+
+    searchADeferred.resolve({
+      data: [MEMBER_RESIDENT],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Nguyễn Văn An')).toBeInTheDocument();
+      expect(screen.queryByText('Lê Thị Dung')).not.toBeInTheDocument();
+    });
+  });
+
+  it('loads all active household pages when totalPages exceeds 1', async () => {
+    vi.spyOn(residentService, 'getResidents').mockResolvedValue({
+      data: [HEAD_RESIDENT],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    const householdsSpy = vi
+      .spyOn(residentService, 'getHouseholds')
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 'hh-1',
+            householdCode: 'HK-001',
+            apartment: { code: '101' },
+            headResident: { fullName: 'Chủ hộ 1' },
+          },
+        ],
+        meta: { total: 101, page: 1, limit: 100, totalPages: 2 },
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 'hh-101',
+            householdCode: 'HK-101',
+            apartment: { code: '1101' },
+            headResident: { fullName: 'Chủ hộ 101' },
+          },
+        ],
+        meta: { total: 101, page: 2, limit: 100, totalPages: 2 },
+      });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Thêm nhân khẩu/i }));
+
+    expect(await screen.findByText(/HK-101 \(1101\) — Chủ hộ 101/)).toBeInTheDocument();
+    expect(householdsSpy).toHaveBeenNthCalledWith(1, { status: 'ACTIVE', page: 1, limit: 100 });
+    expect(householdsSpy).toHaveBeenNthCalledWith(2, { status: 'ACTIVE', page: 2, limit: 100 });
+  });
+
+  it('defaults changeDate using Vietnam timezone (UTC+7) around midnight UTC', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T17:30:00.000Z')); // 2026-12-20 00:30 UTC+7
+
+    try {
+      vi.spyOn(residentService, 'getResidents').mockResolvedValue({
+        data: [MEMBER_RESIDENT],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      });
+      vi.spyOn(residentService, 'getHouseholds').mockResolvedValue({
+        data: [{ id: 'hh-1', householdCode: 'HK-601', apartment: { code: '601' } }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: /Thêm nhân khẩu/i }));
+      expect(screen.getByLabelText('Ngày biến động')).toHaveValue('2026-12-20');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      fireEvent.click(screen.getByLabelText('Chuyển đi Lê Thị Dung'));
+      expect(screen.getByLabelText('Ngày biến động')).toHaveValue('2026-12-20');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

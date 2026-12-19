@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { residentService } from '../../services/residentService';
+import { getTodayInVietnam } from '../../utils/date';
 
 export function ChangeHeadModal({ isOpen, household, onClose, onSuccess }) {
   const activeMembers = (household?.residents || []).filter((r) => r.isActive !== false);
@@ -159,7 +160,7 @@ export function SplitHouseholdModal({ isOpen, household, onClose, onSuccess }) {
   const [apartments, setApartments] = useState([]);
   const [householdCode, setHouseholdCode] = useState('');
   const [apartmentId, setApartmentId] = useState('');
-  const [splitDate, setSplitDate] = useState(new Date().toISOString().slice(0, 10));
+  const [splitDate, setSplitDate] = useState(() => getTodayInVietnam());
   const [selectedIds, setSelectedIds] = useState([]);
   const [newHeadId, setNewHeadId] = useState('');
   const [error, setError] = useState('');
@@ -169,7 +170,7 @@ export function SplitHouseholdModal({ isOpen, household, onClose, onSuccess }) {
     if (!isOpen) return;
     setHouseholdCode('');
     setApartmentId('');
-    setSplitDate(new Date().toISOString().slice(0, 10));
+    setSplitDate(getTodayInVietnam());
     setSelectedIds([]);
     setNewHeadId('');
     setError('');

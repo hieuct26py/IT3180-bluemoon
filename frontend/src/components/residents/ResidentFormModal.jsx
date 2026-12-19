@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, X } from 'lucide-react';
-import { residentService } from '../../services/residentService';
+import { fetchAllHouseholds, residentService } from '../../services/residentService';
+import { getTodayInVietnam } from '../../utils/date';
 
 const GENDER_OPTIONS = [
   { value: 'MALE', label: 'Nam' },
@@ -19,17 +20,13 @@ const DELETE_CHANGE_TYPES = [
   { value: 'DEATH', label: 'Qua đời / Khai tử (DEATH)' },
 ];
 
-function todayString() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function toDateInput(value) {
   if (!value) return '';
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     return value.slice(0, 10);
   }
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? '' : getTodayInVietnam(date);
 }
 
 function extractApiError(err, fallback) {
@@ -56,7 +53,7 @@ function buildInitialForm(mode, resident) {
       phone: resident.phone || '',
       relationshipToHead: resident.relationshipToHead || '',
       changeType: 'MOVE_IN',
-      changeDate: todayString(),
+      changeDate: getTodayInVietnam(),
       note: '',
     };
   }
@@ -71,7 +68,7 @@ function buildInitialForm(mode, resident) {
       phone: '',
       relationshipToHead: '',
       changeType: 'MOVE_OUT',
-      changeDate: todayString(),
+      changeDate: getTodayInVietnam(),
       note: '',
     };
   }
@@ -85,7 +82,7 @@ function buildInitialForm(mode, resident) {
     phone: '',
     relationshipToHead: '',
     changeType: 'MOVE_IN',
-    changeDate: todayString(),
+    changeDate: getTodayInVietnam(),
     note: '',
   };
 }
@@ -119,11 +116,9 @@ export function ResidentFormModal({
 
     let cancelled = false;
     setLoadingHouseholds(true);
-    residentService
-      .getHouseholds({ status: 'ACTIVE', limit: 100 })
-      .then((res) => {
+    fetchAllHouseholds({ status: 'ACTIVE' }, { isCancelled: () => cancelled })
+      .then((list) => {
         if (cancelled) return;
-        const list = Array.isArray(res.data) ? res.data : [];
         setHouseholds(list);
         setForm((prev) => ({
           ...prev,

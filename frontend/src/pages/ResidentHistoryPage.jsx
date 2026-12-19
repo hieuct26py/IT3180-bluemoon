@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History, RotateCcw } from 'lucide-react';
-import { residentService } from '../services/residentService';
+import { fetchAllHouseholds, residentService } from '../services/residentService';
 
 const CHANGE_TYPE_META = {
   MOVE_IN: {
@@ -55,14 +55,14 @@ export function ResidentHistoryPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
-    residentService
-      .getHouseholds({ limit: 100 })
-      .then((res) => {
+    fetchAllHouseholds({}, { isCancelled: () => cancelled })
+      .then((list) => {
         if (!cancelled) {
-          setHouseholds(Array.isArray(res.data) ? res.data : []);
+          setHouseholds(list);
         }
       })
       .catch(() => {
@@ -77,12 +77,14 @@ export function ResidentHistoryPage() {
 
   const loadHistory = useCallback(async () => {
     if (filters.from && filters.to && filters.to < filters.from) {
+      requestIdRef.current += 1;
       setError('Ngày kết thúc không được trước ngày bắt đầu.');
       setHistories([]);
       setLoading(false);
       return;
     }
 
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -91,19 +93,26 @@ export function ResidentHistoryPage() {
         page,
         limit: 20,
       });
+      if (requestId !== requestIdRef.current) return;
       setHistories(Array.isArray(res.data) ? res.data : []);
       if (res.meta) {
         setMeta(res.meta);
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.response?.data?.error?.message || 'Không thể tải lịch sử biến động nhân khẩu.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters, page]);
 
   useEffect(() => {
     void loadHistory();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadHistory]);
 
   const handleFilterChange = (field, value) => {

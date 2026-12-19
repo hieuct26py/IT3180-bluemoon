@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pencil, Plus, RotateCcw, Search, UserMinus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -55,8 +55,10 @@ export function ResidentListPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [modalState, setModalState] = useState({ isOpen: false, mode: 'create', resident: null });
+  const requestIdRef = useRef(0);
 
   const loadResidents = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -65,19 +67,26 @@ export function ResidentListPage() {
         page,
         limit: 20,
       });
+      if (requestId !== requestIdRef.current) return;
       setResidents(Array.isArray(res.data) ? res.data : []);
       if (res.meta) {
         setMeta(res.meta);
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.response?.data?.error?.message || 'Không thể tải danh sách nhân khẩu.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters, page]);
 
   useEffect(() => {
     void loadResidents();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadResidents]);
 
   const handleFilterChange = (field, value) => {

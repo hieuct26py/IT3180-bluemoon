@@ -133,4 +133,73 @@ describe('ResidentHistoryPage', () => {
     ).toBeInTheDocument();
     expect(historySpy).toHaveBeenCalledTimes(2);
   });
+
+  it('ignores stale out-of-order responses when history filters change rapidly', async () => {
+    const createDeferred = () => {
+      let resolve;
+      const promise = new Promise((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    };
+
+    const initialDeferred = createDeferred();
+    const moveInDeferred = createDeferred();
+    const splitDeferred = createDeferred();
+
+    vi.spyOn(residentService, 'getResidentHistory').mockImplementation((params) => {
+      if (params.changeType === 'MOVE_IN') return moveInDeferred.promise;
+      if (params.changeType === 'SPLIT') return splitDeferred.promise;
+      return initialDeferred.promise;
+    });
+
+    renderPage();
+    initialDeferred.resolve({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    const select = screen.getByLabelText('Lọc loại biến động');
+    fireEvent.change(select, { target: { value: 'MOVE_IN' } });
+    fireEvent.change(select, { target: { value: 'SPLIT' } });
+
+    splitDeferred.resolve({
+      data: [SAMPLE_HISTORIES[1]],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    expect(await screen.findByText('Lê Thị Dung')).toBeInTheDocument();
+
+    moveInDeferred.resolve({
+      data: [SAMPLE_HISTORIES[0]],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Lê Thị Dung')).toBeInTheDocument();
+      expect(screen.queryByText('Nguyễn Văn An')).not.toBeInTheDocument();
+    });
+  });
+
+  it('loads all household pages into the filter select when totalPages exceeds 1', async () => {
+    const householdsSpy = vi
+      .spyOn(residentService, 'getHouseholds')
+      .mockResolvedValueOnce({
+        data: [{ id: 'hh-1', householdCode: 'HK-001', apartment: { code: '101' } }],
+        meta: { total: 101, page: 1, limit: 100, totalPages: 2 },
+      })
+      .mockResolvedValueOnce({
+        data: [{ id: 'hh-101', householdCode: 'HK-101', apartment: { code: '1101' } }],
+        meta: { total: 101, page: 2, limit: 100, totalPages: 2 },
+      });
+    vi.spyOn(residentService, 'getResidentHistory').mockResolvedValue({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole('option', { name: 'HK-101 (1101)' })).toBeInTheDocument();
+    expect(householdsSpy).toHaveBeenNthCalledWith(1, { page: 1, limit: 100 });
+    expect(householdsSpy).toHaveBeenNthCalledWith(2, { page: 2, limit: 100 });
+  });
 });
