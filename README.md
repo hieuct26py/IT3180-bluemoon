@@ -45,8 +45,9 @@ IT3180-bluemoon/
 │       ├── pages/               # LoginPage, DashboardPage, ...
 │       ├── services/            # Axios client (withCredentials)
 │       └── test/                # Vitest setup
-└── docs/
-    └── api/openapi.yaml         # API Contract (OpenAPI 3.0)
+├── docs/
+│   └── api/openapi.yaml         # API Contract (OpenAPI 3.0)
+└── package.json                 # Root scripts (npm run dev chạy đồng thời BE + FE)
 ```
 
 ---
@@ -81,29 +82,36 @@ git clone https://github.com/hieuct26py/IT3180-bluemoon.git
 cd IT3180-bluemoon
 ```
 
-### Bước 2: Cấu hình & Chạy Backend
+### Bước 2: Cài đặt dependencies
+Chạy 1 lệnh tại thư mục gốc để cài đặt đầy đủ cho root (`concurrently`), `backend/` và `frontend/`:
 ```bash
-cd backend
-cp .env.example .env
-# Cập nhật DATABASE_URL, DIRECT_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET trong .env
+npm run install:all
+```
 
-npm install
-npx prisma generate
-npx prisma migrate dev --name init
-npm run prisma:seed
+### Bước 3: Cấu hình môi trường & Khởi tạo Database (PostgreSQL)
+Tạo file `.env` từ mẫu cho cả Backend và Frontend:
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+# Cập nhật DATABASE_URL, DIRECT_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET trong backend/.env
+```
+Khởi tạo Prisma Client, chạy migration và seed dữ liệu mẫu:
+```bash
+npm --prefix backend run prisma:generate
+npm --prefix backend run prisma:migrate
+npm --prefix backend run prisma:seed
+```
+
+### Bước 4: Chạy đồng thời Backend & Frontend (1 lệnh duy nhất)
+Tại thư mục gốc `IT3180-bluemoon/`:
+```bash
 npm run dev
 ```
-Backend mặc định chạy tại `http://localhost:4000` (Health check: `GET /api/health`).
+Lệnh trên sẽ khởi chạy song song:
+- **Backend API:** `http://localhost:4000` (Health check: `GET /api/health`)
+- **Frontend Web:** `http://localhost:5173`
 
-### Bước 3: Cấu hình & Chạy Frontend
-Mở terminal mới tại thư mục gốc:
-```bash
-cd frontend
-cp .env.example .env
-npm install
-npm run dev
-```
-Frontend mặc định chạy tại `http://localhost:5173`.
+*(Tùy chọn chạy riêng lẻ từng phần nếu cần: `npm run dev:be` cho Backend hoặc `npm run dev:fe` cho Frontend.)*
 
 ### Tài khoản mẫu (sau khi chạy `prisma:seed`)
 | Vai trò | Username | Mật khẩu |
