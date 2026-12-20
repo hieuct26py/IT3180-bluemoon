@@ -45,6 +45,14 @@ function formatPercent(value) {
   })}%`;
 }
 
+function parseFiniteNumber(value) {
+  if (value === undefined || value === null || value === '' || typeof value === 'boolean') {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
 function normalizeDashboardStats(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
 
@@ -87,13 +95,21 @@ function normalizeDashboardStats(raw) {
     Math.max(0, totalDue - totalCollected)
   );
 
-  const fallbackRate = totalDue > 0 ? (totalCollected / totalDue) * 100 : 0;
-  const completionRate = toNumber(
+  const explicitCompletionRate = parseFiniteNumber(
     source.completionRate ??
       source.latestPeriodCompletionRate ??
-      source.latestPeriod?.completionRate,
-    fallbackRate
+      source.latestPeriod?.completionRate
   );
+  const latestPeriodDue = parseFiniteNumber(source.latestPeriod?.totalDue);
+  const latestPeriodCollected = parseFiniteNumber(source.latestPeriod?.totalCollected);
+
+  let completionRate = null;
+  if (explicitCompletionRate !== null) {
+    completionRate = explicitCompletionRate;
+  } else if (latestPeriodDue !== null && latestPeriodDue > 0 && latestPeriodCollected !== null) {
+    completionRate = (latestPeriodCollected / latestPeriodDue) * 100;
+  }
+
   const latestPeriodLabel =
     source.latestPeriod?.name ||
     source.latestPeriodName ||
@@ -257,16 +273,21 @@ function KpiCard({ title, value, subtitle, icon: Icon, tone = 'slate' }) {
 }
 
 export function DashboardPage() {
-  const [stats, setStats] = useState(() => normalizeDashboardStats(null));
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [periodStats, setPeriodStats] = useState([]);
+  const [periodLoading, setPeriodLoading] = useState(true);
+  const [periodError, setPeriodError] = useState('');
   const [voluntaryStats, setVoluntaryStats] = useState([]);
-  const [chartsLoading, setChartsLoading] = useState(true);
-  const [chartsError, setChartsError] = useState('');
-  const chartRequestIdRef = useRef(0);
+  const [voluntaryLoading, setVoluntaryLoading] = useState(true);
+  const [voluntaryError, setVoluntaryError] = useState('');
+  const periodRequestIdRef = useRef(0);
+  const voluntaryRequestIdRef = useRef(0);
+
+  const chartsLoading = periodLoading || voluntaryLoading;
 
   const loadDashboardStats = useCallback(async (isCancelled) => {
     setLoading(true);
@@ -287,47 +308,46 @@ export function DashboardPage() {
     }
   }, []);
 
-  const loadChartStats = useCallback(async (year, isCancelled) => {
-    const requestId = ++chartRequestIdRef.current;
-    setChartsLoading(true);
-    setChartsError('');
+  const loadPeriodStats = useCallback(async (year, isCancelled) => {
+    const requestId = ++periodRequestIdRef.current;
+    setPeriodLoading(true);
+    setPeriodError('');
 
     try {
-      const [periodResult, voluntaryResult] = await Promise.allSettled([
-        statsService.getStatsByPeriod({ year }),
-        statsService.getVoluntaryStats({ year }),
-      ]);
-
-      if (isCancelled?.() || requestId !== chartRequestIdRef.current) return;
-
-      const errors = [];
-
-      if (periodResult.status === 'fulfilled') {
-        setPeriodStats(normalizePeriodStats(periodResult.value?.data));
-      } else {
-        setPeriodStats([]);
-        errors.push(
-          periodResult.reason?.response?.data?.error?.message ||
-            'Không thể tải biểu đồ doanh thu theo kỳ thu.'
-        );
-      }
-
-      if (voluntaryResult.status === 'fulfilled') {
-        setVoluntaryStats(normalizeVoluntaryStats(voluntaryResult.value?.data));
-      } else {
-        setVoluntaryStats([]);
-        errors.push(
-          voluntaryResult.reason?.response?.data?.error?.message ||
-            'Không thể tải biểu đồ quỹ tự nguyện.'
-        );
-      }
-
-      if (errors.length > 0) {
-        setChartsError(errors[0]);
-      }
+      const res = await statsService.getStatsByPeriod({ year });
+      if (isCancelled?.() || requestId !== periodRequestIdRef.current) return;
+      setPeriodStats(normalizePeriodStats(res?.data));
+    } catch (err) {
+      if (isCancelled?.() || requestId !== periodRequestIdRef.current) return;
+      setPeriodStats([]);
+      setPeriodError(
+        err?.response?.data?.error?.message || 'Không thể tải biểu đồ doanh thu theo kỳ thu.'
+      );
     } finally {
-      if (!isCancelled?.() && requestId === chartRequestIdRef.current) {
-        setChartsLoading(false);
+      if (!isCancelled?.() && requestId === periodRequestIdRef.current) {
+        setPeriodLoading(false);
+      }
+    }
+  }, []);
+
+  const loadVoluntaryStats = useCallback(async (year, isCancelled) => {
+    const requestId = ++voluntaryRequestIdRef.current;
+    setVoluntaryLoading(true);
+    setVoluntaryError('');
+
+    try {
+      const res = await statsService.getVoluntaryStats({ year });
+      if (isCancelled?.() || requestId !== voluntaryRequestIdRef.current) return;
+      setVoluntaryStats(normalizeVoluntaryStats(res?.data));
+    } catch (err) {
+      if (isCancelled?.() || requestId !== voluntaryRequestIdRef.current) return;
+      setVoluntaryStats([]);
+      setVoluntaryError(
+        err?.response?.data?.error?.message || 'Không thể tải biểu đồ quỹ tự nguyện.'
+      );
+    } finally {
+      if (!isCancelled?.() && requestId === voluntaryRequestIdRef.current) {
+        setVoluntaryLoading(false);
       }
     }
   }, []);
@@ -342,87 +362,98 @@ export function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadChartStats(selectedYear, () => cancelled);
+    void loadPeriodStats(selectedYear, () => cancelled);
+    void loadVoluntaryStats(selectedYear, () => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [loadChartStats, selectedYear]);
+  }, [loadPeriodStats, loadVoluntaryStats, selectedYear]);
 
   const handleRefreshAll = () => {
     void loadDashboardStats();
-    void loadChartStats(selectedYear);
+    void loadPeriodStats(selectedYear);
+    void loadVoluntaryStats(selectedYear);
   };
 
-  const residentCards = [
-    {
-      title: 'Căn hộ đang ở',
-      value: `${formatNumber(stats.occupiedApartments)} / ${formatNumber(stats.totalApartments)}`,
-      subtitle: `Còn trống: ${formatNumber(stats.vacantApartments)} căn hộ`,
-      icon: Building2,
-      tone: 'blue',
-    },
-    {
-      title: 'Hộ khẩu đang cư trú',
-      value: formatNumber(stats.activeHouseholds),
-      subtitle: 'Hồ sơ hộ khẩu trạng thái ACTIVE',
-      icon: Home,
-      tone: 'emerald',
-    },
-    {
-      title: 'Nhân khẩu hoạt động',
-      value: formatNumber(stats.activeResidents),
-      subtitle: 'Nhân khẩu đang cư trú tại chung cư',
-      icon: Users,
-      tone: 'indigo',
-    },
-    {
-      title: 'Phương tiện gửi xe',
-      value: formatNumber(stats.activeVehicles),
-      subtitle: 'Xe máy & ô tô đang đăng ký gửi',
-      icon: Car,
-      tone: 'slate',
-    },
-  ];
+  const residentCards = stats
+    ? [
+        {
+          title: 'Căn hộ đang ở',
+          value: `${formatNumber(stats.occupiedApartments)} / ${formatNumber(stats.totalApartments)}`,
+          subtitle: `Còn trống: ${formatNumber(stats.vacantApartments)} căn hộ`,
+          icon: Building2,
+          tone: 'blue',
+        },
+        {
+          title: 'Hộ khẩu đang cư trú',
+          value: formatNumber(stats.activeHouseholds),
+          subtitle: 'Hồ sơ hộ khẩu trạng thái ACTIVE',
+          icon: Home,
+          tone: 'emerald',
+        },
+        {
+          title: 'Nhân khẩu hoạt động',
+          value: formatNumber(stats.activeResidents),
+          subtitle: 'Nhân khẩu đang cư trú tại chung cư',
+          icon: Users,
+          tone: 'indigo',
+        },
+        {
+          title: 'Phương tiện gửi xe',
+          value: formatNumber(stats.activeVehicles),
+          subtitle: 'Xe máy & ô tô đang đăng ký gửi',
+          icon: Car,
+          tone: 'slate',
+        },
+      ]
+    : [];
 
-  const financialCards = [
-    {
-      title: 'Tổng phải thu',
-      value: formatCurrency(stats.totalDue),
-      subtitle: 'Tổng giá trị hóa đơn đã phát hành',
-      icon: Receipt,
-      tone: 'blue',
-    },
-    {
-      title: 'Tổng đã thu',
-      value: formatCurrency(stats.totalCollected),
-      subtitle: 'Chỉ tính phiếu thu trạng thái COMPLETED',
-      icon: CheckCircle2,
-      tone: 'emerald',
-    },
-    {
-      title: 'Tổng công nợ tồn',
-      value: formatCurrency(stats.totalOutstanding),
-      subtitle: 'Số tiền còn phải thu từ các hộ',
-      icon: AlertCircle,
-      tone: 'rose',
-    },
-    {
-      title: 'Tỷ lệ hoàn thành kỳ gần nhất',
-      value: formatPercent(stats.completionRate),
-      subtitle: stats.latestPeriodLabel
-        ? `Kỳ thu: ${stats.latestPeriodLabel}`
-        : 'Theo kỳ thu phí gần nhất',
-      icon: TrendingUp,
-      tone: 'amber',
-    },
-    {
-      title: 'Tổng quỹ tự nguyện',
-      value: formatCurrency(stats.voluntaryTotal),
-      subtitle: 'Tổng đóng góp các quỹ tự nguyện',
-      icon: HeartHandshake,
-      tone: 'indigo',
-    },
-  ];
+  const financialCards = stats
+    ? [
+        {
+          title: 'Tổng phải thu',
+          value: formatCurrency(stats.totalDue),
+          subtitle: 'Tổng giá trị hóa đơn đã phát hành',
+          icon: Receipt,
+          tone: 'blue',
+        },
+        {
+          title: 'Tổng đã thu',
+          value: formatCurrency(stats.totalCollected),
+          subtitle: 'Chỉ tính phiếu thu trạng thái COMPLETED',
+          icon: CheckCircle2,
+          tone: 'emerald',
+        },
+        {
+          title: 'Tổng công nợ tồn',
+          value: formatCurrency(stats.totalOutstanding),
+          subtitle: 'Số tiền còn phải thu từ các hộ',
+          icon: AlertCircle,
+          tone: 'rose',
+        },
+        {
+          title: 'Tỷ lệ hoàn thành kỳ gần nhất',
+          value: stats.completionRate === null ? '—' : formatPercent(stats.completionRate),
+          subtitle:
+            stats.completionRate === null
+              ? stats.latestPeriodLabel
+                ? `Kỳ thu: ${stats.latestPeriodLabel} (chưa có số liệu)`
+                : 'Chưa có số liệu tỷ lệ hoàn thành'
+              : stats.latestPeriodLabel
+                ? `Kỳ thu: ${stats.latestPeriodLabel}`
+                : 'Theo kỳ thu phí gần nhất',
+          icon: TrendingUp,
+          tone: 'amber',
+        },
+        {
+          title: 'Tổng quỹ tự nguyện',
+          value: formatCurrency(stats.voluntaryTotal),
+          subtitle: 'Tổng đóng góp các quỹ tự nguyện',
+          icon: HeartHandshake,
+          tone: 'indigo',
+        },
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
@@ -479,7 +510,7 @@ export function DashboardPage() {
           </div>
           <p className="text-sm text-slate-500">Đang tải dữ liệu tổng quan...</p>
         </div>
-      ) : (
+      ) : stats ? (
         <div className="space-y-6">
           <section aria-label="Chỉ số cư dân và phương tiện" className="space-y-3">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
@@ -503,7 +534,7 @@ export function DashboardPage() {
             </div>
           </section>
         </div>
-      )}
+      ) : null}
 
       <section aria-label="Biểu đồ thống kê thu phí và quỹ tự nguyện" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -539,25 +570,6 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {chartsError && (
-          <div
-            role="alert"
-            className="bg-red-50 border border-red-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5 text-sm text-red-700">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{chartsError}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadChartStats(selectedYear)}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 cursor-pointer"
-            >
-              Thử lại biểu đồ
-            </button>
-          </div>
-        )}
-
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-4">
@@ -572,9 +584,26 @@ export function DashboardPage() {
               <BarChart3 className="h-5 w-5 text-blue-600 shrink-0" />
             </div>
 
-            {chartsLoading ? (
+            {periodLoading ? (
               <div className="h-72 flex items-center justify-center text-sm text-slate-500">
                 Đang tải biểu đồ kỳ thu...
+              </div>
+            ) : periodError ? (
+              <div
+                role="alert"
+                className="h-72 flex flex-col items-center justify-center gap-3 text-center px-4 bg-red-50/70 border border-red-200 rounded-lg"
+              >
+                <div className="flex items-center gap-2 text-sm text-red-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{periodError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadPeriodStats(selectedYear)}
+                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 cursor-pointer"
+                >
+                  Thử lại biểu đồ kỳ thu
+                </button>
               </div>
             ) : periodStats.length === 0 ? (
               <div className="h-72 flex items-center justify-center text-sm text-slate-500 text-center px-4">
@@ -636,9 +665,26 @@ export function DashboardPage() {
               <HeartHandshake className="h-5 w-5 text-indigo-600 shrink-0" />
             </div>
 
-            {chartsLoading ? (
+            {voluntaryLoading ? (
               <div className="h-72 flex items-center justify-center text-sm text-slate-500">
                 Đang tải biểu đồ quỹ tự nguyện...
+              </div>
+            ) : voluntaryError ? (
+              <div
+                role="alert"
+                className="h-72 flex flex-col items-center justify-center gap-3 text-center px-4 bg-red-50/70 border border-red-200 rounded-lg"
+              >
+                <div className="flex items-center gap-2 text-sm text-red-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{voluntaryError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadVoluntaryStats(selectedYear)}
+                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 cursor-pointer"
+                >
+                  Thử lại biểu đồ quỹ
+                </button>
               </div>
             ) : voluntaryStats.length === 0 ? (
               <div className="h-72 flex items-center justify-center text-sm text-slate-500 text-center px-4">

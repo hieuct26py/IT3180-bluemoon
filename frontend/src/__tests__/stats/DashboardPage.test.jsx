@@ -299,7 +299,13 @@ describe('DashboardPage', () => {
     render(<DashboardPage />);
 
     expect(await screen.findByText('Lỗi tải KPI tổng quan')).toBeInTheDocument();
+    expect(screen.queryByText('Tổng công nợ tồn')).not.toBeInTheDocument();
+    expect(screen.queryByText('0 đ')).not.toBeInTheDocument();
+
     expect(await screen.findByText('Lỗi tải dữ liệu kỳ thu')).toBeInTheDocument();
+    expect(
+      screen.queryByText(`Chưa có dữ liệu kỳ thu cho năm ${CURRENT_YEAR}.`)
+    ).not.toBeInTheDocument();
     // Voluntary chart still renders even when period chart failed
     expect((await screen.findAllByText('Quỹ Vì người nghèo')).length).toBeGreaterThanOrEqual(1);
 
@@ -308,12 +314,116 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('Lỗi tải KPI tổng quan')).not.toBeInTheDocument();
     expect(dashboardSpy).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại biểu đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại biểu đồ kỳ thu' }));
     expect(await screen.findByTestId('period-revenue-chart')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText('Lỗi tải dữ liệu kỳ thu')).not.toBeInTheDocument();
     });
     expect(periodSpy).toHaveBeenCalledTimes(2);
+    expect(voluntarySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps genuine zero KPI values distinct from failed initial load', async () => {
+    vi.spyOn(statsService, 'getDashboardStats').mockResolvedValue({
+      data: {
+        totalApartments: 10,
+        occupiedApartments: 0,
+        vacantApartments: 10,
+        activeHouseholds: 0,
+        activeResidents: 0,
+        activeVehicles: 0,
+        totalDue: 0,
+        totalCollected: 0,
+        totalOutstanding: 0,
+        completionRate: 0,
+        latestPeriod: { name: 'Tháng 12/2026' },
+        voluntaryTotal: 0,
+      },
+    });
+    vi.spyOn(statsService, 'getStatsByPeriod').mockResolvedValue({ data: { periods: [] } });
+    vi.spyOn(statsService, 'getVoluntaryStats').mockResolvedValue({ data: { campaigns: [] } });
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByText('Tổng công nợ tồn')).toBeInTheDocument();
+    expect(screen.getAllByText('0 đ')).toHaveLength(4);
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    expect(screen.getByText('Kỳ thu: Tháng 12/2026')).toBeInTheDocument();
+  });
+
+  it('does not fall back completionRate to all-period totals when missing', async () => {
+    vi.spyOn(statsService, 'getDashboardStats').mockResolvedValue({
+      data: {
+        totalApartments: 20,
+        occupiedApartments: 15,
+        vacantApartments: 5,
+        activeHouseholds: 15,
+        activeResidents: 40,
+        activeVehicles: 10,
+        totalDue: 200,
+        totalCollected: 100,
+        totalOutstanding: 100,
+        latestPeriod: { name: 'Tháng 12' },
+        voluntaryTotal: 0,
+      },
+    });
+    vi.spyOn(statsService, 'getStatsByPeriod').mockResolvedValue({ data: { periods: [] } });
+    vi.spyOn(statsService, 'getVoluntaryStats').mockResolvedValue({ data: { campaigns: [] } });
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByText('Tỷ lệ hoàn thành kỳ gần nhất')).toBeInTheDocument();
+    expect(screen.queryByText('50%')).not.toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('Kỳ thu: Tháng 12 (chưa có số liệu)')).toBeInTheDocument();
+  });
+
+  it('derives missing completionRate only from latestPeriod amounts', async () => {
+    vi.spyOn(statsService, 'getDashboardStats').mockResolvedValue({
+      data: {
+        totalApartments: 20,
+        occupiedApartments: 15,
+        vacantApartments: 5,
+        activeHouseholds: 15,
+        activeResidents: 40,
+        activeVehicles: 10,
+        totalDue: 200,
+        totalCollected: 100,
+        totalOutstanding: 100,
+        latestPeriod: { name: 'Tháng 12', totalDue: 400, totalCollected: 100 },
+        voluntaryTotal: 0,
+      },
+    });
+    vi.spyOn(statsService, 'getStatsByPeriod').mockResolvedValue({ data: { periods: [] } });
+    vi.spyOn(statsService, 'getVoluntaryStats').mockResolvedValue({ data: { campaigns: [] } });
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByText('25%')).toBeInTheDocument();
+    expect(screen.queryByText('50%')).not.toBeInTheDocument();
+    expect(screen.getByText('Kỳ thu: Tháng 12')).toBeInTheDocument();
+  });
+
+  it('shows voluntary chart error without empty message while keeping period chart', async () => {
+    vi.spyOn(statsService, 'getDashboardStats').mockResolvedValue(DASHBOARD_STATS_RESPONSE);
+    vi.spyOn(statsService, 'getStatsByPeriod').mockResolvedValue(PERIOD_STATS_RESPONSE);
+    const voluntarySpy = vi
+      .spyOn(statsService, 'getVoluntaryStats')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi tải dữ liệu quỹ' } } },
+      })
+      .mockResolvedValueOnce(VOLUNTARY_STATS_RESPONSE);
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByTestId('period-revenue-chart')).toBeInTheDocument();
+    expect(await screen.findByText('Lỗi tải dữ liệu quỹ')).toBeInTheDocument();
+    expect(
+      screen.queryByText(`Chưa có dữ liệu đóng góp quỹ tự nguyện cho năm ${CURRENT_YEAR}.`)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại biểu đồ quỹ' }));
+    expect(await screen.findByTestId('voluntary-fund-chart')).toBeInTheDocument();
     expect(voluntarySpy).toHaveBeenCalledTimes(2);
   });
 
