@@ -48,7 +48,7 @@
   - `POST /api/auth/login` kiểm tra mật khẩu bằng `bcryptjs`, cấp Access Token + Refresh Token trong **HttpOnly Secure Cookie** và lưu SHA-256 `tokenHash` vào bảng `refresh_tokens`.
   - Áp dụng `express-rate-limit` cho `/api/auth` để chống brute-force (`429 Too Many Requests` khi vượt ngưỡng).
   - `POST /api/auth/refresh` cấp lại Access Token khi Refresh Token hợp lệ và `isRevoked = false`; `POST /api/auth/logout` thu hồi `RefreshToken` và xóa cookie.
-  - Tài khoản có `status = DISABLED` không thể đăng nhập và bị trả mã lỗi `401 ACCOUNT_DISABLED`.
+  - Sai tên đăng nhập, sai mật khẩu hoặc tài khoản có `status = DISABLED` khi đăng nhập đều trả cùng mã lỗi `401 INVALID_CREDENTIALS` (tránh lộ username tồn tại); `401 ACCOUNT_DISABLED` chỉ trả khi kiểm tra phiên đang hoạt động, `refresh`, `GET /api/auth/me` hoặc `change-password`.
   - Trang `LoginPage.jsx` hiển thị thông báo lỗi rõ ràng, tự động chuyển hướng theo vai trò sau khi đăng nhập thành công.
 
 #### `PBI-02` — Quản lý Hồ sơ cá nhân & Đổi mật khẩu
@@ -56,7 +56,7 @@
 - **Mô tả:** Là người dùng đã đăng nhập, tôi muốn xem thông tin tài khoản, cập nhật hồ sơ cá nhân và tự đổi mật khẩu định kỳ.
 - **Acceptance Criteria (AC):**
   - `GET /api/auth/me` trả thông tin người dùng hiện tại (không trả `passwordHash`).
-  - `PATCH /api/users/profile` cho phép sửa `fullName`, `phone`; validate đầu vào bằng `Zod`.
+  - `PATCH /api/users/profile` cho phép sửa `fullName`, `email`, `phone` (tối thiểu 1 trường); không cho tự đổi `role`, `status` hay `username`; validate đầu vào bằng `Zod`.
   - `PATCH /api/auth/change-password` bắt buộc nhập đúng mật khẩu cũ, cập nhật `passwordChangedAt` và thu hồi các `RefreshToken` cũ để vô hiệu hóa các phiên đăng nhập cũ.
   - Trang `ProfileChangePasswordPage.jsx` kiểm tra khớp mật khẩu mới ở client và hiển thị Toast thông báo thành công/lỗi.
 
@@ -111,7 +111,7 @@
 - **Mô tả:** Là `STAFF`, tôi muốn thêm, sửa, ghi nhận chuyển đi (soft-delete) nhân khẩu và tra cứu toàn bộ lịch sử biến động nhân khẩu của tòa nhà.
 - **Acceptance Criteria (AC):**
   - `POST /api/residents` và `PATCH /api/residents/:id` kiểm tra chống trùng `cccd` (`409`).
-  - `DELETE /api/residents/:id` thực hiện soft-delete (`isActive = false`, `residencyStatus = MOVED_OUT`); từ chối với mã `409 Conflict` nếu nhân khẩu đang là `headResidentId` của hộ (yêu cầu đổi chủ hộ trước).
+  - `DELETE /api/residents/:id` thực hiện soft-delete (`isActive = false`, `residencyStatus = MOVED_OUT`) và chuyển các khai báo tạm trú/tạm vắng đang `ACTIVE` của nhân khẩu sang `EXPIRED`; từ chối với mã `409 Conflict` nếu nhân khẩu đang là `headResidentId` của hộ (yêu cầu đổi chủ hộ trước).
   - Mọi biến động (`MOVE_IN`, `MOVE_OUT`, `SPLIT`, `CHANGE_HEAD`, cập nhật trạng thái cư trú) tự động lưu bản ghi vào `resident_histories` kèm `recordedById`.
   - Hoàn thiện `ResidentListPage.jsx` và `ResidentHistoryPage.jsx` hỗ trợ lọc theo hộ khẩu, loại biến động và khoảng thời gian.
 
@@ -119,7 +119,7 @@
 - **Ánh xạ SRS:** `FR-10`, `FR-11` | **Ưu tiên:** `Should Have` | **Estimate:** `5 pts` | **Phụ trách:** TV2 (BE) / TV5 (FE)
 - **Mô tả:** Là `STAFF`, tôi muốn quản lý khai báo tạm trú/tạm vắng và trích xuất nhanh gói dữ liệu cư trú gửi công an phường/cơ quan chức năng.
 - **Acceptance Criteria (AC):**
-  - `GET/POST/PATCH /api/temporary-residences` phân loại `TEMPORARY_RESIDENCE` / `TEMPORARY_ABSENCE`, kiểm tra `endDate >= startDate`, quản lý trạng thái `ACTIVE` / `EXPIRED` / `CANCELLED` và đồng bộ `Resident.residencyStatus` trong transaction.
+  - `GET/POST/PATCH /api/temporary-residences` (`ACCOUNTANT` chỉ có quyền xem `GET`) phân loại `TEMPORARY_RESIDENCE` / `TEMPORARY_ABSENCE`, kiểm tra `endDate >= startDate`, quản lý trạng thái `ACTIVE` / `EXPIRED` / `CANCELLED` và đồng bộ `Resident.residencyStatus` trong transaction.
   - `GET /api/residents/authority-export` hỗ trợ xem trước JSON hoặc tải file `.xlsx`/`.csv` (UTF-8 BOM) danh sách hộ khẩu, nhân khẩu đang cư trú và hồ sơ tạm trú/tạm vắng theo bộ lọc.
   - Hoàn thiện `TemporaryResidencePage.jsx` và `AuthorityExportPage.jsx`.
 
