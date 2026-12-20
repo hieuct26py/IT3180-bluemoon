@@ -11,6 +11,7 @@ import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
+import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -67,13 +68,7 @@ export function App() {
           />
           <Route
             path="/reports/authority"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Xuất Dữ liệu Cơ quan chức năng"
-                description="Trích xuất danh sách hộ khẩu, nhân khẩu và tạm trú/tạm vắng."
-              />,
-              [ROLES.ADMIN, ROLES.STAFF]
-            )}
+            element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
 
           {/* Extended Services (v2.0) */}
