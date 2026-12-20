@@ -107,14 +107,8 @@ export const residentService = {
   },
 };
 
-/**
- * Tải toàn bộ hộ khẩu qua tất cả các trang theo `meta.totalPages`.
- * @param {Record<string, unknown>} [params]
- * @param {{ isCancelled?: () => boolean }} [options]
- * @returns {Promise<Array<any>>}
- */
-export async function fetchAllHouseholds(params = {}, { isCancelled } = {}) {
-  const firstPage = await residentService.getHouseholds({ ...params, page: 1, limit: 100 });
+async function collectAllPages(fetchPage, params = {}, { isCancelled } = {}) {
+  const firstPage = await fetchPage({ ...params, page: 1, limit: 100 });
   if (isCancelled?.()) return [];
 
   const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
@@ -122,7 +116,7 @@ export async function fetchAllHouseholds(params = {}, { isCancelled } = {}) {
 
   for (let page = 2; page <= totalPages; page += 1) {
     if (isCancelled?.()) return [];
-    const nextPage = await residentService.getHouseholds({ ...params, page, limit: 100 });
+    const nextPage = await fetchPage({ ...params, page, limit: 100 });
     if (isCancelled?.()) return [];
     if (Array.isArray(nextPage?.data)) {
       collected.push(...nextPage.data);
@@ -130,4 +124,24 @@ export async function fetchAllHouseholds(params = {}, { isCancelled } = {}) {
   }
 
   return collected;
+}
+
+/**
+ * Tải toàn bộ căn hộ qua tất cả các trang theo `meta.totalPages`.
+ * @param {Record<string, unknown>} [params]
+ * @param {{ isCancelled?: () => boolean }} [options]
+ * @returns {Promise<Array<any>>}
+ */
+export async function fetchAllApartments(params = {}, options = {}) {
+  return collectAllPages((query) => residentService.getApartments(query), params, options);
+}
+
+/**
+ * Tải toàn bộ hộ khẩu qua tất cả các trang theo `meta.totalPages`.
+ * @param {Record<string, unknown>} [params]
+ * @param {{ isCancelled?: () => boolean }} [options]
+ * @returns {Promise<Array<any>>}
+ */
+export async function fetchAllHouseholds(params = {}, options = {}) {
+  return collectAllPages((query) => residentService.getHouseholds(query), params, options);
 }

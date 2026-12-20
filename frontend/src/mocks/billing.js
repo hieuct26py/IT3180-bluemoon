@@ -93,32 +93,43 @@ export const invoiceDetail = (invoice) => ({
     .map(paymentView),
 });
 
-export function paymentView(record) {
-  const payment = { ...record };
-  delete payment.requestHash; // Chỉ dùng nội bộ để so nội dung khi gửi lại Idempotency-Key
-  const { id, username, fullName } = findUser(payment.collectedById);
-  return { ...payment, collectedBy: { id, username, fullName } };
+export function paymentView(payment) {
+  const { id, username, fullName, role } = findUser(payment.collectedById);
+  return { ...payment, collectedBy: { id, username, fullName, role } };
+}
+
+/** Hộ, hóa đơn và quỹ lồng trong phiếu thu, giống `PAYMENT_DETAIL_INCLUDE` của backend. */
+function paymentHousehold(household) {
+  const apartment = findApartment(household.apartmentId);
+  const head = findResident(household.headResidentId);
+  return {
+    id: household.id,
+    householdCode: household.householdCode,
+    apartment: { id: apartment.id, code: apartment.code, floor: apartment.floor },
+    headResident: head ? { id: head.id, fullName: head.fullName, phone: head.phone ?? null } : null,
+  };
+}
+
+function paymentInvoice(invoice) {
+  const period = findPeriod(invoice.billingPeriodId);
+  return {
+    id: invoice.id,
+    invoiceCode: invoice.invoiceCode,
+    totalAmount: invoice.totalAmount,
+    paidAmount: invoice.paidAmount,
+    status: invoice.status,
+    billingPeriod: { id: period.id, code: period.code, name: period.name },
+  };
 }
 
 export function paymentDetail(payment) {
-  const household = findHousehold(payment.householdId);
   const invoice = payment.invoiceId ? findInvoice(payment.invoiceId) : null;
   const fee = payment.feeTypeId ? findFeeType(payment.feeTypeId) : null;
   return {
     ...paymentView(payment),
-    household: {
-      id: household.id,
-      householdCode: household.householdCode,
-      apartmentCode: findApartment(household.apartmentId).code,
-    },
-    invoice: invoice
-      ? {
-          id: invoice.id,
-          invoiceCode: invoice.invoiceCode,
-          billingPeriodCode: findPeriod(invoice.billingPeriodId).code,
-        }
-      : null,
-    feeType: fee ? { id: fee.id, code: fee.code, name: fee.name } : null,
+    household: paymentHousehold(findHousehold(payment.householdId)),
+    invoice: invoice ? paymentInvoice(invoice) : null,
+    feeType: fee ? { id: fee.id, code: fee.code, name: fee.name, category: fee.category } : null,
   };
 }
 
@@ -150,11 +161,12 @@ export function recalcInvoice(invoice) {
 }
 
 /** Mã phiếu theo tháng nộp: PT-YYYY-MM-001, góp quỹ là PT-YYYY-MM-VOL-001. */
-export function nextReceiptCode(paymentDate, voluntary) {
-  const prefix = `PT-${paymentDate.slice(0, 7)}-${voluntary ? 'VOL-' : ''}`;
-  const used = db.payments
-    .map((item) => item.receiptCode)
-    .filter((code) => code.startsWith(prefix) && /^\d+$/.test(code.slice(prefix.length)))
-    .map((code) => Number(code.slice(prefix.length)));
-  return `${prefix}${String(Math.max(0, ...used) + 1).padStart(3, '0')}`;
+/** Mã phiếu giống backend: `PT-` + năm tháng nộp + 6 ký tự hex ngẫu nhiên. */
+export function nextReceiptCode(paymentDate) {
+  const prefix = `PT-${paymentDate.slice(0, 4)}${paymentDate.slice(5, 7)}-`;
+  let code;
+  do {
+    code = prefix + crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
+  } while (db.payments.some((item) => item.receiptCode === code));
+  return code;
 }
