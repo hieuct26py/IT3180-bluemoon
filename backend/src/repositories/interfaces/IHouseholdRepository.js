@@ -25,6 +25,16 @@ class IHouseholdRepository {
       'IHouseholdRepository.updateWithApartmentSync() must be implemented by subclass'
     );
   }
+
+  async splitHouseholdTransaction(_payload) {
+    throw new Error(
+      'IHouseholdRepository.splitHouseholdTransaction() must be implemented by subclass'
+    );
+  }
+
+  async changeHeadTransaction(_payload) {
+    throw new Error('IHouseholdRepository.changeHeadTransaction() must be implemented by subclass');
+  }
 }
 
 module.exports = { IHouseholdRepository };

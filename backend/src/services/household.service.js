@@ -183,6 +183,135 @@ class HouseholdService {
 
     return { household };
   }
+
+  async splitHousehold(sourceHouseholdId, payload, actorUserId = null) {
+    const source = await this.householdRepository.findById(sourceHouseholdId, {
+      includeDetails: true,
+    });
+    if (!source) {
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hộ khẩu yêu cầu.');
+    }
+
+    if (source.status !== 'ACTIVE') {
+      throw new AppError(409, 'CONFLICT', 'Hộ đã chuyển đi, không thể tách.');
+    }
+
+    const activeMemberIds = (source.residents || [])
+      .filter((resident) => resident.isActive)
+      .map((resident) => resident.id);
+
+    const allBelongToSource = payload.residentIds.every((id) => activeMemberIds.includes(id));
+    if (!allBelongToSource) {
+      throw new AppError(
+        400,
+        'INVALID_REFERENCE',
+        'Có nhân khẩu không thuộc hộ này hoặc đã chuyển đi.'
+      );
+    }
+
+    if (source.headResidentId && payload.residentIds.includes(source.headResidentId)) {
+      throw new AppError(409, 'CONFLICT', 'Cần đổi chủ hộ trước khi tách chủ hộ hiện tại.');
+    }
+
+    const targetApartment = await this.apartmentRepository.findById(payload.apartmentId);
+    if (!targetApartment) {
+      throw new AppError(400, 'INVALID_REFERENCE', 'Căn hộ không tồn tại.');
+    }
+
+    const normalizedCode = String(payload.householdCode).trim().toUpperCase();
+    const existingByCode = await this.householdRepository.findByCode(normalizedCode);
+    if (existingByCode) {
+      throw new AppError(
+        409,
+        'DUPLICATE_ENTRY',
+        `Mã hộ khẩu '${normalizedCode}' đã tồn tại trong hệ thống.`
+      );
+    }
+
+    const { sourceHousehold, newHousehold } =
+      await this.householdRepository.splitHouseholdTransaction({
+        sourceHouseholdId,
+        sourceHouseholdCode: source.householdCode,
+        householdCode: normalizedCode,
+        apartmentId: payload.apartmentId,
+        residentIds: payload.residentIds,
+        newHeadResidentId: payload.newHeadResidentId,
+        splitDate: payload.splitDate,
+        relationships: payload.relationships || [],
+        recordedById: actorUserId,
+      });
+
+    await this.eventBus.publish(
+      DOMAIN_EVENTS.HOUSEHOLD_SPLIT,
+      'Household',
+      {
+        newHouseholdId: newHousehold.id,
+        newHouseholdCode: newHousehold.householdCode,
+        residentCount: payload.residentIds.length,
+      },
+      { entityId: source.id, actorUserId }
+    );
+
+    return { sourceHousehold, newHousehold };
+  }
+
+  async changeHouseholdHead(householdId, payload, actorUserId = null) {
+    const household = await this.householdRepository.findById(householdId, {
+      includeDetails: true,
+    });
+    if (!household) {
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hộ khẩu yêu cầu.');
+    }
+
+    if (household.status !== 'ACTIVE') {
+      throw new AppError(409, 'CONFLICT', 'Hộ đã chuyển đi, không thể đổi chủ hộ.');
+    }
+
+    const activeMemberIds = (household.residents || [])
+      .filter((resident) => resident.isActive)
+      .map((resident) => resident.id);
+
+    if (
+      payload.relationships &&
+      !payload.relationships.every((item) => activeMemberIds.includes(item.residentId))
+    ) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Danh sách quan hệ với chủ hộ không hợp lệ.');
+    }
+
+    if (!activeMemberIds.includes(payload.newHeadResidentId)) {
+      throw new AppError(
+        400,
+        'INVALID_REFERENCE',
+        'Chủ hộ mới không thuộc hộ này hoặc đã chuyển đi.'
+      );
+    }
+
+    if (household.headResidentId === payload.newHeadResidentId) {
+      throw new AppError(409, 'CONFLICT', 'Người này đang là chủ hộ.');
+    }
+
+    const updatedHousehold = await this.householdRepository.changeHeadTransaction({
+      householdId,
+      newHeadResidentId: payload.newHeadResidentId,
+      activeMemberIds,
+      relationships: payload.relationships || [],
+      changeDate: new Date(),
+      recordedById: actorUserId,
+    });
+
+    await this.eventBus.publish(
+      DOMAIN_EVENTS.RESIDENCY_CHANGED,
+      'Household',
+      {
+        changeType: 'CHANGE_HEAD',
+        previousHeadResidentId: household.headResidentId,
+        newHeadResidentId: payload.newHeadResidentId,
+      },
+      { entityId: household.id, actorUserId }
+    );
+
+    return { household: updatedHousehold };
+  }
 }
 
 module.exports = { HouseholdService };
