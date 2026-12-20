@@ -119,7 +119,7 @@
 - **Ánh xạ SRS:** `FR-10`, `FR-11` | **Ưu tiên:** `Should Have` | **Estimate:** `5 pts` | **Phụ trách:** TV2 (BE) / TV5 (FE)
 - **Mô tả:** Là `STAFF`, tôi muốn quản lý khai báo tạm trú/tạm vắng và trích xuất nhanh gói dữ liệu cư trú gửi công an phường/cơ quan chức năng.
 - **Acceptance Criteria (AC):**
-  - `GET/POST/PATCH /api/temporary-residences` (`ACCOUNTANT` chỉ có quyền xem `GET`) phân loại `TEMPORARY_RESIDENCE` / `TEMPORARY_ABSENCE`, kiểm tra `endDate >= startDate`, quản lý trạng thái `ACTIVE` / `EXPIRED` / `CANCELLED` và đồng bộ `Resident.residencyStatus` trong transaction.
+  - `GET, POST /api/temporary-residences` và `PATCH /api/temporary-residences/:id` (`ACCOUNTANT` chỉ có quyền xem `GET`) phân loại `TEMPORARY_RESIDENCE` / `TEMPORARY_ABSENCE`, kiểm tra `endDate >= startDate`, quản lý trạng thái `ACTIVE` / `EXPIRED` / `CANCELLED` và đồng bộ `Resident.residencyStatus` trong transaction.
   - `GET /api/residents/authority-export` hỗ trợ xem trước JSON hoặc tải file `.xlsx`/`.csv` (UTF-8 BOM) danh sách hộ khẩu, nhân khẩu đang cư trú và hồ sơ tạm trú/tạm vắng theo bộ lọc.
   - Hoàn thiện `TemporaryResidencePage.jsx` và `AuthorityExportPage.jsx`.
 
