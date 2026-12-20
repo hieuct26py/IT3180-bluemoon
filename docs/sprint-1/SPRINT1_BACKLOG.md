@@ -168,7 +168,9 @@ Các bảng 3.1 → 3.6 giữ số liệu ngày 18/12. Bảng này ghi các thay
 | S1-10 | 🔄 | Bảng và trạng thái hiển thị ở PR #31, nhóm biểu mẫu gửi sau |
 | S1-12 | 🔄 | PR #30, đang sửa theo góp ý |
 | S1-14 | ✅ | PR #16 |
-| S1-15 | 🔄 | TV6 đã viết contract và mock 23 API. Mở PR sau khi đối chiếu code Thu phí của TV3 |
+| S1-15 | 🔄 | Contract và mock 23 API ở nhánh `docs/api-contract-v1-billing`, chờ TV4 duyệt. Phần Khoản thu, Kỳ thu khớp code của TV3, phần Thu phí là đề xuất |
+| S1-16, S1-17 | 🔄 | Nhánh `test/test-plan-rbac`, mở PR sau S1-15. Ma trận RBAC đã đối chiếu với `requireRole` của mọi route hiện có |
+| S1-18 | 🔄 | Nhánh `test/it-auth-users-audit`, chạy trên database `bluemoon_test` riêng, chờ TV1 duyệt |
 | S1-19 | ⬜ | TV4 có bản nháp màn Thu phí trên máy |
 | S1-22 | 🔄 | `erd.md` cập nhật ở PR #17, có ảnh ERD v2 ở PR #27 |
 | S1-23 | ✅ | PR #17 |
@@ -176,7 +178,8 @@ Các bảng 3.1 → 3.6 giữ số liệu ngày 18/12. Bảng này ghi các thay
 | S1-29 | 🔄 | Đã có trang đăng nhập cơ bản |
 | S1-30 | ✅ | PR #26 |
 | S1-31 → S1-34 | ⬜ | TV4 có bản chạy với Mock trên máy, dự kiến gửi lần lượt từ 21/12 |
-| S1-39 | 🔄 | PR #21 |
+| S1-35 | 🔄 | Cùng nhánh S1-18: 87 ca Integration Test qua. Phát hiện BUG-IT-01: đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị trả 401 (TV1) |
+| S1-39 | ✅ | PR #21, merge ngày 20/12 |
 | S1-40 | 🔄 | PR #22 |
 | S1-41 | 🔄 | PR #29 |
 | S1-42 | ✅ | PR #18 |
