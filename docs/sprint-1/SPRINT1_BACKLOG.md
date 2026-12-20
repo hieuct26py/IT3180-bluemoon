@@ -5,9 +5,9 @@
 | **Người chủ trì** | **TV6** — QA Automation & PM |
 | **Người review** | **TV1** (BE Lead), **TV4** (FE Lead) |
 | **Thời gian** | Tuần 1 → Tuần 4 (bắt đầu: `__/__/2026`, Sprint Review: `__/__/2026`) |
-| **Phạm vi** | 16 PBI (PBI-01 → PBI-16), 40 User Stories (US-01 → US-40), **97 điểm** |
+| **Phạm vi** | 16 PBI (PBI-01 → PBI-16), 45 User Stories (US-01 → US-45), **97 điểm** |
 | **Tài liệu gốc** | `docs/PRODUCT_BACKLOG.md`, `docs/USER_STORIES.md`, `docs/api/openapi.yaml` |
-| **Cập nhật trạng thái** | 18/12/2026 |
+| **Cập nhật trạng thái** | 18/12/2026, thay đổi đến 20/12/2026 ở mục 3.7 |
 
 ---
 
@@ -43,7 +43,7 @@ Sprint 1 được coi là đạt khi:
 | PBI-14 | Hủy phiếu thu sai sót | 5 | US-39, US-40 | TV3 | TV4 | ⬜ |
 | PBI-15 | Dashboard KPI & Biểu đồ | 8 | US-41, US-42 | TV2 | TV5 | ⬜ |
 | PBI-16 | Tra cứu công nợ & Xuất báo cáo | 8 | US-43 → US-45 | TV2 | TV5 | ⬜ |
-| **Tổng** | | **97** | **40 US** | | | |
+| **Tổng** | | **97** | **45 US** | | | |
 
 **Contract:** ✅ đã merge vào `main`, 🔄 đang chờ duyệt PR, ⬜ chưa viết (đợt 3).
 
@@ -75,7 +75,7 @@ Mỗi PBI có 4 loại việc: Backend + Jest Unit Test, Frontend + Vitest, Cont
 | S1-12 | User Stories + Sprint 1 Backlog | TV6 | 1 | 🔄 | Tài liệu này |
 | S1-13 | Contract + Mock đợt 1 (Auth, Tài khoản, Audit Log — 11 API) | TV6 | 1 | ✅ | PR #7 |
 | S1-14 | Contract + Mock đợt 2 (Căn hộ, Hộ khẩu, Nhân khẩu, Tạm trú — 17 API) | TV6 | 1 | 🔄 | Nhánh `docs/api-contract-v1-residents` |
-| S1-15 | Contract + Mock đợt 3 (Khoản thu, Kỳ thu, Thu phí, Thống kê — 22 API) | TV6 | 2 | ⬜ | Thu phí chờ chốt câu hỏi số 1 ở mục 6 |
+| S1-15 | Contract + Mock đợt 3 (Khoản thu, Kỳ thu, Thu phí, Thống kê — 23 API) | TV6 | 2 | ⬜ | Thu phí chờ chốt câu hỏi số 1 ở mục 6 |
 | S1-16 | Postman Collection cho API v1 | TV6 | 2 | ⬜ | |
 | S1-17 | Test Plan + ma trận RBAC (API × vai trò) | TV6 | 2 | ⬜ | |
 | S1-18 | Khung Supertest + Test Fixtures | TV6 | 2 | ⬜ | Dùng database test riêng, không dùng chung database dev |
@@ -95,7 +95,7 @@ Mỗi PBI có 4 loại việc: Backend + Jest Unit Test, Frontend + Vitest, Cont
 | S1-27 | BE Tài khoản: danh sách, cấp mới, đổi vai trò, khóa/mở khóa, sửa hồ sơ + Unit Test | PBI-02, 03 / US-04, 06 → 08 | TV1 | 2 | ✅ | PR #12 |
 | S1-28 | BE `GET /api/audit-logs` + Unit Test | PBI-04 / US-09 | TV1 | 2 | ⬜ | Observer đã có, chưa có route |
 | S1-29 | FE `LoginPage` theo contract, chuyển trang theo vai trò | PBI-01 / US-01 | TV4 | 2 | 🔄 | Đã có trang khung |
-| S1-30 | FE giữ đăng nhập khi F5: gọi `GET /api/auth/me` lúc mở app | PBI-01 / US-02 | TV4 | 2 | ⬜ | Hiện tải lại trang là bị đăng xuất |
+| S1-30 | FE giữ đăng nhập khi F5: gọi `GET /api/auth/me` lúc mở app | PBI-01 / US-02 | TV4 | 2 | ⬜ | |
 | S1-31 | FE `ProfileChangePasswordPage` | PBI-02 / US-04, 05 | TV4 | 2 | ⬜ | |
 | S1-32 | FE `UserManagementPage` | PBI-03 / US-06 → 08 | TV4 | 2 | ⬜ | |
 | S1-33 | FE `AuditLogPage` | PBI-04 / US-09 | TV4 | 2 | ⬜ | |
@@ -156,6 +156,42 @@ Mỗi PBI có 4 loại việc: Backend + Jest Unit Test, Frontend + Vitest, Cont
 | S1-68 | 4 báo cáo kiểm thử Sprint 1: Test Execution, Bug, Evidence, Regression | TV6 | ⬜ |
 | S1-69 | Sprint Review + Retrospective, cập nhật Product Backlog cho Sprint 2 | Cả nhóm | ⬜ |
 
+### 3.7. Cập nhật trạng thái ngày 20/12/2026
+
+Các bảng 3.1 → 3.6 giữ số liệu ngày 18/12. Bảng này ghi các thay đổi đến 20/12, theo PR trên GitHub và góp ý của TV4, TV5 ở PR #30. Phần chỉ mới làm trên máy cá nhân, chưa lên nhánh chung, giữ trạng thái cũ và chỉ ghi chú tiến độ.
+
+| ID | Trạng thái mới | Ghi chú |
+|---|:---:|---|
+| S1-03 | ✅ | Seed có thêm dữ liệu tài chính và dữ liệu v2 (PR #27) |
+| S1-08 | ✅ | Khung, Sidebar theo vai trò, tự refresh và giữ phiên khi F5 (PR #14, #24, #26) |
+| S1-09 | 🔄 | TV4 gửi phần bật MSW tối 20/12. Chỉ tính xong khi chạy được từ bản cài mới |
+| S1-10 | 🔄 | Bảng và trạng thái hiển thị ở PR #31, nhóm biểu mẫu gửi sau |
+| S1-12 | 🔄 | PR #30, đang sửa theo góp ý |
+| S1-14 | ✅ | PR #16 |
+| S1-15 | 🔄 | TV6 đã viết contract và mock 23 API. Mở PR sau khi đối chiếu code Thu phí của TV3 |
+| S1-19 | ⬜ | TV4 có bản nháp màn Thu phí trên máy |
+| S1-22 | 🔄 | `erd.md` cập nhật ở PR #17, có ảnh ERD v2 ở PR #27 |
+| S1-23 | ✅ | PR #17 |
+| S1-28 | ✅ | PR #17 |
+| S1-29 | 🔄 | Đã có trang đăng nhập cơ bản |
+| S1-30 | ✅ | PR #26 |
+| S1-31 → S1-34 | ⬜ | TV4 có bản chạy với Mock trên máy, dự kiến gửi lần lượt từ 21/12 |
+| S1-39 | 🔄 | PR #21 |
+| S1-40 | 🔄 | PR #22 |
+| S1-41 | 🔄 | PR #29 |
+| S1-42 | ✅ | PR #18 |
+| S1-43 | ✅ | PR #18, #20 |
+| S1-44 | ✅ | PR #23 |
+| S1-45 | 🔄 | `TemporaryResidencePage` đã merge (PR #25). `AuthorityExportPage` ở nhánh `feat/fe-dashboard-authority-export` |
+| S1-49 | ✅ | PR #15 |
+| S1-50 | ✅ | PR #19, kèm `InvoiceStatusObserver` |
+| S1-53, S1-54, S1-56 | ⬜ | TV4 dự kiến làm 22–23/12 |
+| S1-55, S1-57 | 🔄 | Hook chống gửi trùng và 12 test đã merge (PR #28), chưa có màn hình. Thử với Backend thật cần chờ S1-51 |
+| S1-59 | 🔄 | Nhánh `feat/be-stats-v1` (Dashboard, theo kỳ, theo quỹ), chưa mở PR |
+| S1-60 | 🔄 | Tra cứu công nợ có ở nhánh `feat/be-stats-v1`, xuất Excel/CSV chưa làm |
+| S1-61 | 🔄 | KPI và biểu đồ ở nhánh `feat/fe-dashboard-authority-export` |
+| S1-62 | ⬜ | |
+
 ---
 
 ## 4. Kế hoạch theo tuần
@@ -177,6 +213,7 @@ Cập nhật mỗi cuối tuần. Một PBI chỉ được tính là xong khi th
 |---|---:|---:|---|
 | Bắt đầu Sprint | 97 | 0 / 16 | |
 | 18/12/2026 | 97 | 0 / 16 | Backend đã xong phần lõi của PBI-01, 02, 03, 05, 06 nhưng chưa có Frontend và Integration Test |
+| 20/12/2026 | 97 | 0 / 16 | Backend xong thêm PBI-04, 10, 11, 12. Frontend xong màn Căn hộ, Hộ khẩu, Nhân khẩu, Tạm trú. Chưa PBI nào có Integration Test |
 | Cuối Tuần 1 | | | |
 | Cuối Tuần 2 | | | |
 | Cuối Tuần 3 | | | |
@@ -188,18 +225,19 @@ Cập nhật mỗi cuối tuần. Một PBI chỉ được tính là xong khi th
 
 | # | Vấn đề | Ảnh hưởng | Người xử lý | Hướng xử lý |
 |---|---|---|---|---|
-| 1 | Chưa chốt cách chia tiền nộp một phần vào các dòng phí | Chặn contract Thu phí (S1-15) và BE Thu phí (S1-51) | TV1, TV3 | Chốt trước cuối Tuần 2 |
-| 2 | Chưa chốt khi gửi trùng `Idempotency-Key` thì trả phiếu cũ hay `409` | S1-51, S1-55 | TV3 | Chốt cùng câu hỏi 1 |
-| 3 | Chưa rõ kỳ đã chốt sổ có còn thu tiền nợ không | S1-50, S1-51 | TV3 | Chốt cùng câu hỏi 1 |
+| 1 | ~~Chưa chốt cách chia tiền nộp một phần vào các dòng phí~~ | Đã rõ ngày 20/12 | TV1, TV3 | Schema gắn phiếu thu với cả hóa đơn, không cần chia theo dòng phí |
+| 2 | Chưa chốt khi gửi trùng `Idempotency-Key` thì trả phiếu cũ hay `409` | S1-51, S1-55 | TV3 | Đề xuất: cùng nội dung trả phiếu cũ, khác nội dung trả `409`. TV4 đồng ý, chờ TV3 |
+| 3 | Chưa rõ kỳ đã chốt sổ có còn thu tiền nợ không | S1-51 | TV3 | Đề xuất: vẫn thu và hủy phiếu được, chốt sổ chỉ chặn phát hành. Chờ TV3 |
 | 4 | Frontend chưa bật MSW, nên chưa dùng được Mock để làm song song | TV4, TV5 phải chờ Backend | TV4 | Làm S1-09 ngay đầu Tuần 2 |
 | 5 | CI chưa có PostgreSQL | Integration Test chưa chạy tự động được trên PR | TV1 | Làm S1-07 trước Tuần 3 |
 | 6 | Code Hộ khẩu viết trước contract, còn 3 chỗ lệch | Frontend dùng Mock sẽ lỗi khi nối API thật | TV2 | S1-38 |
-| 7 | BE Khoản thu viết trước contract đợt 3 | Có thể lệch như Hộ khẩu | TV6 | Viết contract đợt 3 theo code ở nhánh `feat/be-fee-types-api` |
+| 7 | BE Khoản thu và Kỳ thu viết trước contract đợt 3 | Có thể lệch như Hộ khẩu | TV6 | Contract đợt 3 viết theo code trên `main` (PR #15, #19), đối chiếu lại khi TV3 xong Thu phí |
 | 8 | JWT còn khóa mặc định `dev-access-secret` khi thiếu biến môi trường | Lỗ hổng bảo mật nếu deploy thiếu cấu hình | TV1 | Bắt buộc có biến môi trường ở production, thiếu thì không khởi động server |
-| 9 | Tải lại trang (F5) bị đăng xuất | Trải nghiệm demo kém | TV4 | S1-30 |
+| 9 | Cookie đăng nhập có thể không hoạt động khi Frontend (Vercel) và Backend (Render) khác domain | Bản live không đăng nhập được hoặc mất phiên khi F5 | TV4, TV1 | Kiểm thử cookie `SameSite`, `Secure` và CORS trên môi trường triển khai (S1-64, S1-65) |
 | 10 | SRS cho sửa căn hộ nhưng chưa có API | Nhập sai diện tích thì tính sai phí | TV2 | Quyết định có thêm `PATCH /api/apartments/:id` không |
 | 11 | Tổng số API ghi khác nhau: 59, 61, 62 | Test Plan không biết phủ bao nhiêu API | TV1 | Chốt một con số và sửa lại tài liệu |
-| 12 | Product Backlog PBI-01 ghi sai mã lỗi khi đăng nhập bằng tài khoản bị khóa | Test sẽ kiểm tra sai | TV5 | Sửa thành `INVALID_CREDENTIALS` theo contract và code |
+| 12 | Product Backlog PBI-01 ghi sai mã lỗi khi đăng nhập bằng tài khoản bị khóa, `ARCHITECTURE.md` ghi `403 ACCOUNT_DISABLED` | Test sẽ kiểm tra sai | TV5, TV1 | TV5 đang sửa Backlog. TV1 sửa `ARCHITECTURE.md` thành `401` theo contract và code |
+| 13 | Kế toán cần xem lịch sử đơn giá (US-27) nhưng `GET /api/audit-logs` chỉ cho `ADMIN` | Kế toán bị `403` ở `FeeRateHistoryPage` | TV1, TV3 | Chốt có thêm API lịch sử đơn giá theo khoản thu cho `ADMIN`, `ACCOUNTANT` không |
 
 ---
 

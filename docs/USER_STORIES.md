@@ -4,9 +4,9 @@
 |---|---|
 | **Người chủ trì** | **TV6** — QA Automation & PM |
 | **Người review** | **TV5** (Product Backlog), **TV2** (SRS) |
-| **Phạm vi** | **55 User Stories** cho 21 PBI chức năng: 40 US ở Sprint 1 (v1.0) và 15 US ở Sprint 2 (v2.0) |
+| **Phạm vi** | **55 User Stories** cho 21 PBI chức năng: 45 US ở Sprint 1 (v1.0, US-01 → US-45) và 10 US ở Sprint 2 (v2.0, US-46 → US-55) |
 | **Tài liệu gốc** | `docs/PRODUCT_BACKLOG.md`, `docs/SRS.md`, `docs/api/openapi.yaml` |
-| **Cập nhật** | 18/12/2026 |
+| **Cập nhật** | 20/12/2026 (theo góp ý của TV4, TV5 ở PR #30) |
 
 ---
 
@@ -31,7 +31,7 @@
 | Epic | PBI | User Stories | Số US | Điểm | Sprint | Contract |
 |---|---|---|---:|---:|---|:---:|
 | **EP-01** Xác thực, Tài khoản & Kiểm toán | PBI-01 → PBI-04 | US-01 → US-09 | 9 | 16 | 1 | ✅ |
-| **EP-02** Căn hộ, Hộ khẩu, Nhân khẩu & Tạm trú | PBI-05 → PBI-09 | US-10 → US-24 | 15 | 31 | 1 | 🔄 |
+| **EP-02** Căn hộ, Hộ khẩu, Nhân khẩu & Tạm trú | PBI-05 → PBI-09 | US-10 → US-24 | 15 | 31 | 1 | ✅ |
 | **EP-03** Khoản thu & Quỹ tự nguyện | PBI-10 → PBI-11 | US-25 → US-29 | 5 | 8 | 1 | ⬜ |
 | **EP-04** Kỳ thu, Thu phí & Hủy phiếu | PBI-12 → PBI-14 | US-30 → US-40 | 11 | 26 | 1 | ⬜ |
 | **EP-05** Dashboard, Công nợ & Báo cáo | PBI-15 → PBI-16 | US-41 → US-45 | 5 | 16 | 1 | ⬜ |
@@ -64,7 +64,8 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
   - Refresh token hợp lệ và chưa bị thu hồi: cấp access token mới qua cookie.
   - Refresh token hết hạn hoặc đã thu hồi: trả `401 INVALID_TOKEN`, giao diện về trang đăng nhập.
   - Tài khoản bị khóa trong lúc đang dùng: trả `401 ACCOUNT_DISABLED`.
-  - Khi một request bị `401`, client tự gọi refresh một lần rồi gửi lại request đó.
+  - Chỉ request cần phiên mới tự refresh khi bị `401`. Không refresh với `/auth/login`, `/auth/logout` và `/auth/refresh`, nên sai mật khẩu đăng nhập trả `401` ngay.
+  - Nhiều request cùng hết phiên thì dùng chung một lần refresh. Mỗi request chỉ được gửi lại tối đa một lần.
   - Tải lại trang (F5) vẫn giữ đăng nhập nhờ gọi `GET /api/auth/me` khi mở app.
 
 #### US-03 — Đăng xuất an toàn
@@ -144,7 +145,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-10 — Xem danh sách căn hộ theo tầng
 - **Câu chuyện:** Là thành viên BQT, tôi muốn xem căn hộ theo tầng, loại và trạng thái để biết căn nào còn trống.
 - **PBI / FR:** PBI-05 / FR-05 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** cả 3
-- **API:** `GET /api/apartments` 🔄 | **Màn hình:** `ApartmentListPage.jsx`
+- **API:** `GET /api/apartments` ✅ | **Màn hình:** `ApartmentListPage.jsx`
 - **AC:**
   - Lọc theo `floor` (1–30), `type`, `status`, tìm theo mã căn hộ, có phân trang. Sắp xếp theo tầng rồi theo mã.
   - Trạng thái `VACANT` / `OCCUPIED` hiển thị bằng màu khác nhau.
@@ -152,7 +153,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-11 — Thêm căn hộ
 - **Câu chuyện:** Là `STAFF`, tôi muốn thêm căn hộ vào danh mục để gắn hộ khẩu và tính phí theo diện tích.
 - **PBI / FR:** PBI-05 / FR-05 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `POST /api/apartments` 🔄 | **Màn hình:** `ApartmentListPage.jsx` (Modal thêm)
+- **API:** `POST /api/apartments` ✅ | **Màn hình:** `ApartmentListPage.jsx` (Modal thêm)
 - **AC:**
   - Kiểm tra `floor` từ 1 đến 30, `areaSqm > 0`, `type` thuộc `KIOSK`, `PODIUM`, `RESIDENTIAL`, `PENTHOUSE`.
   - Căn hộ mới luôn có `status = VACANT`.
@@ -165,7 +166,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-12 — Xem danh sách và chi tiết hộ khẩu
 - **Câu chuyện:** Là thành viên BQT, tôi muốn xem danh sách hộ và chi tiết từng hộ để tra cứu nhanh ai đang ở căn nào.
 - **PBI / FR:** PBI-06 / FR-06 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** cả 3
-- **API:** `GET /api/households`, `GET /api/households/:id` 🔄 | **Màn hình:** `HouseholdListPage.jsx`, `HouseholdDetailPage.jsx`
+- **API:** `GET /api/households`, `GET /api/households/:id` ✅ | **Màn hình:** `HouseholdListPage.jsx`, `HouseholdDetailPage.jsx`
 - **AC:**
   - Tìm theo mã hộ, mã căn hộ hoặc tên chủ hộ. Lọc theo `floor`, `status`.
   - Chi tiết hộ có thông tin căn hộ, chủ hộ và danh sách thành viên đang ở (`isActive = true`).
@@ -174,7 +175,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-13 — Tạo hộ khẩu kèm chủ hộ
 - **Câu chuyện:** Là `STAFF`, tôi muốn tạo hộ khẩu mới kèm thông tin chủ hộ khi có gia đình chuyển đến.
 - **PBI / FR:** PBI-06 / FR-06, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `POST /api/households` 🔄 | **Màn hình:** `HouseholdListPage.jsx` (Modal tạo hộ)
+- **API:** `POST /api/households` ✅ | **Màn hình:** `HouseholdListPage.jsx` (Modal tạo hộ)
 - **AC:**
   - Bắt buộc có `headResident`, tạo hộ và chủ hộ trong cùng transaction nên không có hộ thiếu chủ.
   - Căn hộ chuyển sang `OCCUPIED`. Chủ hộ có bản ghi biến động `MOVE_IN`.
@@ -184,7 +185,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-14 — Sửa hộ khẩu và ghi nhận cả hộ chuyển đi
 - **Câu chuyện:** Là `STAFF`, tôi muốn sửa thông tin hộ hoặc ghi nhận cả hộ chuyển đi để dữ liệu cư trú luôn đúng.
 - **PBI / FR:** PBI-06 / FR-06, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `PATCH /api/households/:id` 🔄 | **Màn hình:** `HouseholdDetailPage.jsx`
+- **API:** `PATCH /api/households/:id` ✅ | **Màn hình:** `HouseholdDetailPage.jsx`
 - **AC:**
   - Sửa được `householdCode`, `moveInDate`, và `apartmentId` khi chọn nhầm căn. Căn mới chuyển `OCCUPIED`, căn cũ về `VACANT` nếu không còn hộ nào.
   - Gửi `status = MOVED_OUT` kèm `moveOutDate` (không trước `moveInDate`): mọi thành viên chuyển `MOVED_OUT` và có bản ghi biến động. Căn hộ về `VACANT` nếu không còn hộ nào.
@@ -195,7 +196,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-15 — Tách hộ khẩu
 - **Câu chuyện:** Là `STAFF`, tôi muốn tách một số thành viên sang hộ mới khi gia đình có người lập hộ riêng, mà vẫn giữ lịch sử cư trú.
 - **PBI / FR:** PBI-07 / FR-07, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 5 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `POST /api/households/:id/split` 🔄 | **Màn hình:** `HouseholdDetailPage.jsx` (Modal tách hộ)
+- **API:** `POST /api/households/:id/split` ✅ | **Màn hình:** `HouseholdDetailPage.jsx` (Modal tách hộ)
 - **AC:**
   - Gửi `householdCode`, `apartmentId` của hộ mới, `residentIds`, `newHeadResidentId` (phải nằm trong `residentIds`) và `splitDate`.
   - Chủ hộ hiện tại nằm trong danh sách tách: trả `409`, cần đổi chủ hộ trước. Vì vậy hộ cũ không bao giờ bị tách hết.
@@ -206,7 +207,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-16 — Đổi chủ hộ
 - **Câu chuyện:** Là `STAFF`, tôi muốn đổi chủ hộ khi chủ hộ cũ mất hoặc chuyển đi để hộ luôn có người đứng tên.
 - **PBI / FR:** PBI-07 / FR-08, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `PATCH /api/households/:id/change-head` 🔄 | **Màn hình:** `HouseholdDetailPage.jsx` (Modal đổi chủ hộ)
+- **API:** `PATCH /api/households/:id/change-head` ✅ | **Màn hình:** `HouseholdDetailPage.jsx` (Modal đổi chủ hộ)
 - **AC:**
   - Chủ hộ mới phải đang thuộc hộ và `isActive = true`, nếu không thì trả `409`.
   - Có thể khai lại quan hệ của các thành viên với chủ hộ mới. Ai không được khai thì ghi là "Thành viên".
@@ -217,14 +218,14 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-17 — Tra cứu nhân khẩu
 - **Câu chuyện:** Là thành viên BQT, tôi muốn tìm nhân khẩu theo tên, CCCD hoặc số điện thoại để tra cứu nhanh.
 - **PBI / FR:** PBI-08 / FR-09 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** cả 3
-- **API:** `GET /api/residents` 🔄 | **Màn hình:** `ResidentListPage.jsx`
+- **API:** `GET /api/residents` ✅ | **Màn hình:** `ResidentListPage.jsx`
 - **AC:**
   - Lọc theo `householdId`, `residencyStatus`. Mặc định chỉ hiện người đang ở, gửi `isActive=false` để xem người đã chuyển đi.
 
 #### US-18 — Thêm nhân khẩu vào hộ
 - **Câu chuyện:** Là `STAFF`, tôi muốn thêm nhân khẩu khi có người chuyển đến hoặc mới sinh.
 - **PBI / FR:** PBI-08 / FR-09, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `POST /api/residents` 🔄 | **Màn hình:** `ResidentListPage.jsx`, `HouseholdDetailPage.jsx`
+- **API:** `POST /api/residents` ✅ | **Màn hình:** `ResidentListPage.jsx`, `HouseholdDetailPage.jsx`
 - **AC:**
   - Chọn loại biến động `MOVE_IN` hoặc `BIRTH`, tạo kèm bản ghi biến động tương ứng.
   - Không được khai quan hệ là "Chủ hộ" (`400`), muốn đổi chủ hộ thì dùng US-16.
@@ -233,7 +234,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-19 — Sửa thông tin nhân khẩu
 - **Câu chuyện:** Là `STAFF`, tôi muốn sửa thông tin nhân khẩu khi khai sai hoặc có thay đổi.
 - **PBI / FR:** PBI-08 / FR-09 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `PATCH /api/residents/:id` 🔄 | **Màn hình:** `ResidentListPage.jsx`
+- **API:** `PATCH /api/residents/:id` ✅ | **Màn hình:** `ResidentListPage.jsx`
 - **AC:**
   - Đổi quan hệ với chủ hộ thì ghi biến động `UPDATE_RELATIONSHIP`.
   - Người đã chuyển đi không sửa được nữa. Quan hệ của chủ hộ không sửa ở đây, cần đổi chủ hộ (US-16). Cả hai trường hợp trả `409`.
@@ -242,7 +243,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-20 — Ghi nhận nhân khẩu chuyển đi hoặc qua đời
 - **Câu chuyện:** Là `STAFF`, tôi muốn ghi nhận nhân khẩu chuyển đi hoặc qua đời mà không xóa mất lịch sử.
 - **PBI / FR:** PBI-08 / FR-09, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `DELETE /api/residents/:id` 🔄 | **Màn hình:** `ResidentListPage.jsx` (ConfirmDialog)
+- **API:** `DELETE /api/residents/:id` ✅ | **Màn hình:** `ResidentListPage.jsx` (ConfirmDialog)
 - **AC:**
   - Chỉ xóa mềm: `isActive = false`, `residencyStatus = MOVED_OUT`, ghi biến động `MOVE_OUT` hoặc `DEATH` kèm ngày và ghi chú.
   - Người đang là chủ hộ: trả `409`, cần đổi chủ hộ trước.
@@ -251,7 +252,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-21 — Xem lịch sử biến động nhân khẩu
 - **Câu chuyện:** Là thành viên BQT, tôi muốn xem lịch sử chuyển đến, chuyển đi, tách hộ, đổi chủ hộ để đối chiếu khi cơ quan chức năng hỏi.
 - **PBI / FR:** PBI-08 / FR-09 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** cả 3 (`ACCOUNTANT` chỉ xem)
-- **API:** `GET /api/residents/history` 🔄 | **Màn hình:** `ResidentHistoryPage.jsx`
+- **API:** `GET /api/residents/history` ✅ | **Màn hình:** `ResidentHistoryPage.jsx`
 - **AC:**
   - Lọc theo nhân khẩu, hộ, loại biến động và khoảng ngày. Sắp xếp mới nhất trước.
   - Mỗi dòng có người ghi nhận (`recordedBy`).
@@ -260,9 +261,10 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 #### US-22 — Khai báo tạm trú, tạm vắng
 - **Câu chuyện:** Là `STAFF`, tôi muốn khai báo tạm trú cho người ở nhờ và tạm vắng cho người đi xa để báo cáo đúng với công an phường.
-- **PBI / FR:** PBI-09 / FR-10, NFR-04 | **Ưu tiên:** Should Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `GET /api/temporary-residences`, `POST /api/temporary-residences` 🔄 | **Màn hình:** `TemporaryResidencePage.jsx`
+- **PBI / FR:** PBI-09 / FR-10, NFR-04 | **Ưu tiên:** Should Have | **Điểm:** 2 | **Vai trò:** xem: cả 3, khai báo: `ADMIN`, `STAFF`
+- **API:** `GET /api/temporary-residences`, `POST /api/temporary-residences` ✅ | **Màn hình:** `TemporaryResidencePage.jsx`
 - **AC:**
+  - `ACCOUNTANT` xem được danh sách, gọi `POST` bị `403` và không thấy nút khai báo.
   - Loại `TEMPORARY_RESIDENCE` hoặc `TEMPORARY_ABSENCE`. Nếu có `endDate` thì không được trước `startDate`.
   - Mỗi người chỉ có một khai báo `ACTIVE` cùng lúc, nếu không thì trả `409`.
   - Trạng thái cư trú của nhân khẩu đổi theo, trong cùng transaction.
@@ -270,7 +272,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-23 — Gia hạn, kết thúc hoặc hủy khai báo
 - **Câu chuyện:** Là `STAFF`, tôi muốn gia hạn hoặc kết thúc khai báo khi người đó về hoặc đi hẳn.
 - **PBI / FR:** PBI-09 / FR-10 | **Ưu tiên:** Should Have | **Điểm:** 1 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `PATCH /api/temporary-residences/:id` 🔄 | **Màn hình:** `TemporaryResidencePage.jsx`
+- **API:** `PATCH /api/temporary-residences/:id` ✅ | **Màn hình:** `TemporaryResidencePage.jsx`
 - **AC:**
   - Chuyển sang `EXPIRED` hoặc `CANCELLED`. Kết thúc tạm vắng thì nhân khẩu về `PERMANENT`.
   - Khai báo đã kết thúc không sửa được nữa (`409`).
@@ -278,7 +280,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-24 — Xuất dữ liệu cư trú cho cơ quan chức năng
 - **Câu chuyện:** Là `STAFF`, tôi muốn xuất danh sách hộ, nhân khẩu và tạm trú/tạm vắng ra file để nộp công an phường.
 - **PBI / FR:** PBI-09 / FR-11 | **Ưu tiên:** Should Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `GET /api/residents/authority-export` 🔄 | **Màn hình:** `AuthorityExportPage.jsx`
+- **API:** `GET /api/residents/authority-export` ✅ | **Màn hình:** `AuthorityExportPage.jsx`
 - **AC:**
   - `format=json` để xem trước trên màn hình, `xlsx` hoặc `csv` để tải file. File CSV có BOM UTF-8 để Excel hiển thị đúng tiếng Việt.
   - Lọc theo hộ và trạng thái cư trú.
@@ -288,7 +290,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 ## 5. Epic 3 — Khoản thu & Quỹ tự nguyện (`EP-03`)
 
-> Contract Epic 3–5 sẽ viết ở đợt 3. Phần Khoản thu và Quỹ tự nguyện đã có code ở nhánh `feat/be-fee-types-api` (TV3), contract sẽ bám theo code đó. Các AC dưới đây lấy từ SRS và sẽ được cập nhật sau khi chốt contract.
+> Contract Epic 3–5 là đợt 3. Khoản thu, Quỹ tự nguyện, Kỳ thu và Hóa đơn đã có code trên `main` (PR #15, #19), contract bám theo code đó. Thu phí chưa có code, contract viết theo các đề xuất ở mục 10. Các AC dưới đây sẽ được rà lại khi contract đợt 3 được duyệt.
 
 ### PBI-10 — Danh mục Khoản thu & Đơn giá (5 pts)
 
@@ -313,9 +315,10 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-27 — Xem lịch sử thay đổi đơn giá
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn xem đơn giá đã đổi từ bao nhiêu sang bao nhiêu và do ai đổi để giải trình khi cư dân thắc mắc.
 - **PBI / FR:** PBI-10 / FR-12 | **Ưu tiên:** Should Have | **Điểm:** 1 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** Audit Log của khoản thu ⬜ | **Màn hình:** `FeeRateHistoryPage.jsx`
+- **API:** chưa có, cần chốt (mục 10) ⬜ | **Màn hình:** `FeeRateHistoryPage.jsx`
 - **AC:**
   - Mỗi lần đổi `unitPrice` có một bản ghi Audit Log gồm giá cũ, giá mới, người đổi và thời gian.
+  - **Cần chốt:** `GET /api/audit-logs` chỉ mở cho `ADMIN`, kế toán gọi sẽ bị `403`. Cần một API lịch sử đơn giá theo từng khoản thu, chỉ trả các lần đổi giá, cho `ADMIN` và `ACCOUNTANT`. Nhật ký tổng hợp vẫn chỉ dành cho `ADMIN`.
 
 ### PBI-11 — Đợt đóng góp Quỹ tự nguyện (3 pts)
 
@@ -342,11 +345,11 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 #### US-30 — Tạo kỳ thu tháng
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn tạo kỳ thu cho từng tháng để bắt đầu thu phí.
-- **PBI / FR:** PBI-12 / FR-14 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
+- **PBI / FR:** PBI-12 / FR-14 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** xem: cả 3, tạo: `ADMIN`, `ACCOUNTANT`
 - **API:** `GET`, `POST /api/billing-periods` ⬜ | **Màn hình:** `BillingPeriodListPage.jsx`
 - **AC:**
   - Mỗi cặp `(year, month)` chỉ có một kỳ thu, trùng thì trả `409`.
-  - `STAFF` bị `403`.
+  - `STAFF` xem được danh sách kỳ thu, gọi `POST` để tạo kỳ thu bị `403` và không thấy nút tạo.
 
 #### US-31 — Phát hành hóa đơn cho các hộ
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn hệ thống tự tính và phát hành hóa đơn cho mọi hộ đang ở để không phải tính tay từng hộ.
@@ -360,7 +363,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 #### US-32 — Xem hóa đơn
 - **Câu chuyện:** Là thành viên BQT, tôi muốn xem hóa đơn và từng dòng phí của một hộ để giải thích cho cư dân.
-- **PBI / FR:** PBI-12 / FR-14 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
+- **PBI / FR:** PBI-12 / FR-14 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** cả 3 (`STAFF` chỉ xem)
 - **API:** `GET /api/invoices`, `GET /api/invoices/:id` ⬜ | **Màn hình:** `InvoiceDetailPage.jsx`
 - **AC:**
   - Lọc theo kỳ, hộ, trạng thái `UNPAID` / `PARTIAL` / `PAID`.
@@ -371,8 +374,8 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **PBI / FR:** PBI-12 / FR-14 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
 - **API:** `PATCH /api/billing-periods/:id/close` ⬜ | **Màn hình:** `BillingPeriodDetailPage.jsx`
 - **AC:**
-  - Kỳ chuyển sang `CLOSED`. Kỳ đã chốt không phát hành lại và không sửa hóa đơn được (`409`).
-  - **Cần chốt:** sau khi chốt sổ có còn thu tiền nợ của kỳ đó không.
+  - Kỳ chuyển sang `CLOSED`. Kỳ đã chốt không phát hành thêm hóa đơn được (`409`). Chốt lại kỳ đã chốt cũng trả `409`.
+  - Vẫn thu tiền và hủy phiếu được cho hóa đơn của kỳ đã chốt, để thu nợ tháng cũ (đề xuất ở mục 10, chờ TV3 xác nhận).
 
 ### PBI-13 — Thu phí, chống trùng & biên lai (13 pts)
 
@@ -384,7 +387,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
   - Không được nộp vượt số còn nợ của hóa đơn (`400`).
   - Hóa đơn chuyển `UNPAID` → `PARTIAL` → `PAID` theo số tiền đã nộp.
   - Ghi phiếu thu và cập nhật hóa đơn trong cùng transaction, đồng thời ghi Audit Log.
-  - **Cần chốt:** tiền nộp một phần được chia vào các dòng phí theo thứ tự nào (xem mục 10).
+  - Phiếu thu gắn với cả hóa đơn, không chia vào từng dòng phí. Số đã nộp là tổng các phiếu `COMPLETED` của hóa đơn.
 
 #### US-35 — Không thu trùng khi bấm gửi hai lần
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn hệ thống không tạo hai phiếu thu khi tôi lỡ bấm gửi hai lần hoặc mạng chập chờn.
@@ -393,7 +396,8 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **AC:**
   - Mỗi lần mở form thu, client sinh một `Idempotency-Key` mới (UUID).
   - Gửi lại cùng key thì không tạo phiếu thứ hai. Database có ràng buộc duy nhất trên key này.
-  - **Cần chốt:** gửi trùng key thì trả lại phiếu cũ hay trả `409` (SRS đang ghi cả hai).
+  - Cùng key và cùng nội dung: trả lại phiếu đã ghi. Cùng key nhưng khác nội dung: trả `409` (đề xuất ở mục 10, TV4 đồng ý, chờ TV3 xác nhận).
+  - QA kiểm tra ca mất phản hồi: server đã ghi phiếu nhưng client không nhận được, client gửi lại cùng key thì vẫn chỉ có một phiếu và công nợ chỉ giảm một lần.
 
 #### US-36 — Ghi nhận đóng góp quỹ tự nguyện
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn ghi nhận tiền hộ đóng góp vào quỹ, tách riêng khỏi hóa đơn tháng.
@@ -427,7 +431,8 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **AC:**
   - Bắt buộc nhập `voidReason`, để trống thì trả `400`.
   - Chỉ hủy được phiếu `COMPLETED`. Phiếu đã hủy thì trả `409`.
-  - Phiếu chuyển `VOIDED`, lưu `voidedAt`. Số đã nộp và trạng thái hóa đơn được trả lại như trước khi thu, trong cùng transaction.
+  - Phiếu chuyển `VOIDED`, lưu `voidedAt`. Chỉ trừ đúng số tiền của phiếu bị hủy khỏi số đã nộp, rồi tính lại trạng thái hóa đơn, trong cùng transaction. Các phiếu khác của hóa đơn giữ nguyên.
+  - Ví dụ: hóa đơn 100.000 đ, thu phiếu A 30.000 đ rồi phiếu B 20.000 đ. Hủy A thì còn B: đã nộp 20.000 đ, còn nợ 80.000 đ, trạng thái `PARTIAL`.
   - Ghi Audit Log.
 
 #### US-40 — Xem danh sách phiếu đã hủy
@@ -594,16 +599,16 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 ## 10. Vấn đề cần nhóm chốt
 
-| # | Vấn đề | Ảnh hưởng | Người chốt |
-|---|---|---|---|
-| 1 | Tiền nộp một phần được chia vào các dòng phí theo thứ tự nào | US-34, US-39, đợt 3 contract | TV1, TV3 |
-| 2 | Gửi trùng `Idempotency-Key`: trả lại phiếu cũ hay trả `409` | US-35 | TV3 |
-| 3 | Kỳ đã chốt sổ có còn thu tiền nợ của kỳ đó không | US-33, US-34 | TV3 |
-| 4 | SRS cho sửa căn hộ nhưng chưa có API sửa căn hộ | US-11 | TV2 |
-| 5 | Product Backlog PBI-01 ghi đăng nhập bằng tài khoản bị khóa trả `ACCOUNT_DISABLED`, còn contract và code trả `INVALID_CREDENTIALS` | US-01 | TV5 sửa Backlog |
-| 6 | Tổng số API: Backlog ghi 59, kế hoạch ghi 62, SRS đếm được 61 | Test Plan, PBI-22 | TV1 |
-
----
+| # | Vấn đề | Ảnh hưởng | Người chốt | Trạng thái |
+|---|---|---|---|---|
+| 1 | Tiền nộp một phần được chia vào các dòng phí theo thứ tự nào | US-34, US-39 | TV1, TV3 | Đã rõ: schema chỉ gắn phiếu thu với cả hóa đơn (`Invoice.paidAmount`), không chia theo dòng phí |
+| 2 | Gửi trùng `Idempotency-Key`: trả lại phiếu cũ hay trả `409` | US-35 | TV3 | Đề xuất: cùng nội dung trả phiếu cũ, khác nội dung trả `409`. TV4 đồng ý |
+| 3 | Kỳ đã chốt sổ có còn thu tiền nợ của kỳ đó không | US-33, US-34 | TV3 | Đề xuất: vẫn thu và hủy phiếu được, chốt sổ chỉ chặn phát hành |
+| 4 | SRS cho sửa căn hộ nhưng chưa có API sửa căn hộ | US-11 | TV2 | Chưa chốt. Nếu thêm `PATCH /api/apartments/:id` thì sửa cả SRS, Backlog và contract |
+| 5 | Product Backlog PBI-01 ghi đăng nhập bằng tài khoản bị khóa trả `ACCOUNT_DISABLED`, còn contract và code trả `INVALID_CREDENTIALS`. `ARCHITECTURE.md` còn ghi `403 ACCOUNT_DISABLED` | US-01 | TV5 sửa Backlog, TV1 sửa `ARCHITECTURE.md` | TV5 đang sửa |
+| 6 | Tổng số API: Backlog ghi 59, kế hoạch ghi 62, SRS đếm được 61 | Test Plan, PBI-22 | TV1 | Chưa chốt |
+| 7 | Kế toán xem lịch sử đơn giá nhưng `GET /api/audit-logs` chỉ cho `ADMIN` | US-27 | TV1, TV3 | Chưa chốt. Đề xuất thêm API lịch sử đơn giá theo khoản thu cho `ADMIN`, `ACCOUNTANT` |
+| 8 | `STAFF` có được xem kỳ thu và hóa đơn không: bảng phân quyền SRS không ghi, code trên `main` cho xem | US-30, US-32 | TV1, TV3 | Tài liệu đang theo code: `STAFF` chỉ xem, không tạo, phát hành, chốt sổ |
 
 ## 11. Truy vết User Story → PBI → FR
 
