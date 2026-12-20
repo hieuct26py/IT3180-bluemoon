@@ -1,0 +1,124 @@
+const { PrismaService } = require('../../lib/prisma');
+const { IReportRepository } = require('../interfaces/IReportRepository');
+
+/**
+ * Prisma implementation cho IReportRepository.
+ */
+class PrismaReportRepository extends IReportRepository {
+  constructor(prismaClient = PrismaService.getInstance()) {
+    super();
+    this.prisma = prismaClient;
+  }
+
+  async findMonthlyReportData(billingPeriodId) {
+    const billingPeriod = await this.prisma.billingPeriod.findUnique({
+      where: { id: billingPeriodId },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        year: true,
+        month: true,
+        dueDate: true,
+        status: true,
+      },
+    });
+
+    if (!billingPeriod) {
+      return null;
+    }
+
+    const invoices = await this.prisma.invoice.findMany({
+      where: { billingPeriodId },
+      include: {
+        household: {
+          select: {
+            id: true,
+            householdCode: true,
+            apartment: {
+              select: {
+                code: true,
+                floor: true,
+              },
+            },
+            headResident: {
+              select: {
+                fullName: true,
+              },
+            },
+          },
+        },
+        items: {
+          select: {
+            feeTypeId: true,
+            feeName: true,
+            amount: true,
+          },
+        },
+      },
+      orderBy: [
+        { household: { apartment: { floor: 'asc' } } },
+        { household: { apartment: { code: 'asc' } } },
+      ],
+    });
+
+    return { billingPeriod, invoices };
+  }
+
+  async findVoluntaryReportData({ feeTypeId, from, to } = {}) {
+    const paymentWhere = {
+      status: 'COMPLETED',
+      invoiceId: null,
+      feeTypeId: feeTypeId || { not: null },
+    };
+
+    if (from || to) {
+      paymentWhere.paymentDate = {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      };
+    }
+
+    const [feeTypes, payments] = await Promise.all([
+      this.prisma.feeType.findMany({
+        where: {
+          category: 'VOLUNTARY',
+          ...(feeTypeId ? { id: feeTypeId } : {}),
+        },
+        orderBy: [{ createdAt: 'asc' }],
+        select: {
+          id: true,
+          code: true,
+          name: true,
+        },
+      }),
+      this.prisma.payment.findMany({
+        where: paymentWhere,
+        include: {
+          household: {
+            select: {
+              id: true,
+              householdCode: true,
+              apartment: {
+                select: {
+                  code: true,
+                  floor: true,
+                },
+              },
+              headResident: {
+                select: {
+                  fullName: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ paymentDate: 'asc' }],
+      }),
+    ]);
+
+    return { feeTypes, payments };
+  }
+}
+
+module.exports = { PrismaReportRepository };
