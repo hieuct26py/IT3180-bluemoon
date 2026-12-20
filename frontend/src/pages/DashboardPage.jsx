@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
   Building2,
+  Calendar,
   Car,
   CheckCircle2,
   HeartHandshake,
@@ -11,6 +13,16 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { statsService } from '../services/statsService';
 
 function toNumber(value, fallback = 0) {
@@ -113,6 +125,109 @@ function normalizeDashboardStats(raw) {
   };
 }
 
+function formatCompactCurrency(value) {
+  const num = toNumber(value, 0);
+  const abs = Math.abs(num);
+  if (abs >= 1_000_000_000) {
+    return `${(num / 1_000_000_000).toFixed(1).replace(/\.0$/, '')} tỷ`;
+  }
+  if (abs >= 1_000_000) {
+    return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')} tr`;
+  }
+  if (abs >= 1_000) {
+    return `${Math.round(num / 1_000)}k`;
+  }
+  return String(num);
+}
+
+function extractList(raw, keys) {
+  if (Array.isArray(raw)) return raw;
+  if (!raw || typeof raw !== 'object') return [];
+  for (const key of keys) {
+    if (Array.isArray(raw[key])) return raw[key];
+  }
+  return [];
+}
+
+function normalizePeriodStats(raw) {
+  const list = extractList(raw, ['periods', 'items', 'rows', 'stats']);
+  return list.map((item, index) => {
+    const label =
+      item?.periodName ||
+      item?.name ||
+      item?.code ||
+      (item?.month && item?.year
+        ? `T${item.month}/${item.year}`
+        : item?.month
+          ? `Tháng ${item.month}`
+          : item?.label || `Kỳ ${index + 1}`);
+    const totalDue = toNumber(
+      item?.totalDue ?? item?.totalReceivable ?? item?.totalBilled ?? item?.due ?? item?.receivable,
+      0
+    );
+    const totalCollected = toNumber(
+      item?.totalCollected ?? item?.totalPaid ?? item?.collected ?? item?.paid,
+      0
+    );
+    const totalOutstanding = toNumber(
+      item?.totalOutstanding ??
+        item?.totalDebt ??
+        item?.remainingDebt ??
+        item?.outstanding ??
+        item?.debt,
+      Math.max(0, totalDue - totalCollected)
+    );
+    const completionRate = toNumber(
+      item?.completionRate ?? item?.rate,
+      totalDue > 0 ? Math.round((totalCollected / totalDue) * 1000) / 10 : 0
+    );
+
+    return {
+      id: item?.billingPeriodId || item?.id || `${label}-${index}`,
+      label,
+      totalDue,
+      totalCollected,
+      totalOutstanding,
+      completionRate,
+    };
+  });
+}
+
+function normalizeVoluntaryStats(raw) {
+  const list = extractList(raw, ['campaigns', 'funds', 'items', 'rows', 'breakdown']);
+  return list.map((item, index) => {
+    const name =
+      item?.name ||
+      item?.feeName ||
+      item?.campaignName ||
+      item?.title ||
+      item?.code ||
+      `Quỹ ${index + 1}`;
+    const totalAmount = toNumber(
+      item?.totalAmount ?? item?.totalCollected ?? item?.amount ?? item?.total,
+      0
+    );
+    const householdCount = toNumber(
+      item?.participatingHouseholds ??
+        item?.householdCount ??
+        item?.householdsCount ??
+        item?.contributorCount ??
+        item?.totalHouseholds,
+      0
+    );
+
+    return {
+      id: item?.feeTypeId || item?.id || `${name}-${index}`,
+      name,
+      totalAmount,
+      householdCount,
+    };
+  });
+}
+
+const CURRENT_YEAR = new Date().getFullYear();
+const YEAR_OPTIONS = Array.from({ length: 5 }, (_, index) => CURRENT_YEAR - index);
+
 function KpiCard({ title, value, subtitle, icon: Icon, tone = 'slate' }) {
   const toneClasses = {
     blue: 'bg-blue-50 text-blue-600 border-blue-100',
@@ -146,6 +261,13 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
+  const [periodStats, setPeriodStats] = useState([]);
+  const [voluntaryStats, setVoluntaryStats] = useState([]);
+  const [chartsLoading, setChartsLoading] = useState(true);
+  const [chartsError, setChartsError] = useState('');
+  const chartRequestIdRef = useRef(0);
+
   const loadDashboardStats = useCallback(async (isCancelled) => {
     setLoading(true);
     setError('');
@@ -165,6 +287,51 @@ export function DashboardPage() {
     }
   }, []);
 
+  const loadChartStats = useCallback(async (year, isCancelled) => {
+    const requestId = ++chartRequestIdRef.current;
+    setChartsLoading(true);
+    setChartsError('');
+
+    try {
+      const [periodResult, voluntaryResult] = await Promise.allSettled([
+        statsService.getStatsByPeriod({ year }),
+        statsService.getVoluntaryStats({ year }),
+      ]);
+
+      if (isCancelled?.() || requestId !== chartRequestIdRef.current) return;
+
+      const errors = [];
+
+      if (periodResult.status === 'fulfilled') {
+        setPeriodStats(normalizePeriodStats(periodResult.value?.data));
+      } else {
+        setPeriodStats([]);
+        errors.push(
+          periodResult.reason?.response?.data?.error?.message ||
+            'Không thể tải biểu đồ doanh thu theo kỳ thu.'
+        );
+      }
+
+      if (voluntaryResult.status === 'fulfilled') {
+        setVoluntaryStats(normalizeVoluntaryStats(voluntaryResult.value?.data));
+      } else {
+        setVoluntaryStats([]);
+        errors.push(
+          voluntaryResult.reason?.response?.data?.error?.message ||
+            'Không thể tải biểu đồ quỹ tự nguyện.'
+        );
+      }
+
+      if (errors.length > 0) {
+        setChartsError(errors[0]);
+      }
+    } finally {
+      if (!isCancelled?.() && requestId === chartRequestIdRef.current) {
+        setChartsLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void loadDashboardStats(() => cancelled);
@@ -172,6 +339,19 @@ export function DashboardPage() {
       cancelled = true;
     };
   }, [loadDashboardStats]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadChartStats(selectedYear, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [loadChartStats, selectedYear]);
+
+  const handleRefreshAll = () => {
+    void loadDashboardStats();
+    void loadChartStats(selectedYear);
+  };
 
   const residentCards = [
     {
@@ -255,11 +435,11 @@ export function DashboardPage() {
         </div>
         <button
           type="button"
-          onClick={() => void loadDashboardStats()}
-          disabled={loading}
+          onClick={handleRefreshAll}
+          disabled={loading || chartsLoading}
           className="inline-flex items-center gap-2 self-start sm:self-auto px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${loading || chartsLoading ? 'animate-spin' : ''}`} />
           <span>Làm mới</span>
         </button>
       </div>
@@ -324,6 +504,211 @@ export function DashboardPage() {
           </section>
         </div>
       )}
+
+      <section aria-label="Biểu đồ thống kê thu phí và quỹ tự nguyện" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+              Biểu đồ theo kỳ thu & quỹ tự nguyện
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Phân tích doanh thu theo kỳ thu trong năm và đóng góp các quỹ tự nguyện.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <label
+              htmlFor="dashboard-year-select"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600"
+            >
+              <Calendar className="h-4 w-4 text-slate-400" />
+              <span>Năm</span>
+            </label>
+            <select
+              id="dashboard-year-select"
+              aria-label="Chọn năm thống kê"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+            >
+              {YEAR_OPTIONS.map((yearOption) => (
+                <option key={yearOption} value={yearOption}>
+                  {yearOption}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {chartsError && (
+          <div
+            role="alert"
+            className="bg-red-50 border border-red-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{chartsError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadChartStats(selectedYear)}
+              className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 cursor-pointer"
+            >
+              Thử lại biểu đồ
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Doanh thu & công nợ theo kỳ thu ({selectedYear})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  So sánh tổng phải thu, đã thu và công nợ tồn từng kỳ
+                </p>
+              </div>
+              <BarChart3 className="h-5 w-5 text-blue-600 shrink-0" />
+            </div>
+
+            {chartsLoading ? (
+              <div className="h-72 flex items-center justify-center text-sm text-slate-500">
+                Đang tải biểu đồ kỳ thu...
+              </div>
+            ) : periodStats.length === 0 ? (
+              <div className="h-72 flex items-center justify-center text-sm text-slate-500 text-center px-4">
+                Chưa có dữ liệu kỳ thu cho năm {selectedYear}.
+              </div>
+            ) : (
+              <div className="w-full h-72" data-testid="period-revenue-chart">
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  initialDimension={{ width: 520, height: 288 }}
+                >
+                  <BarChart data={periodStats} margin={{ top: 8, right: 12, left: 4, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#475569' }} />
+                    <YAxis
+                      tickFormatter={formatCompactCurrency}
+                      tick={{ fontSize: 12, fill: '#475569' }}
+                      width={56}
+                    />
+                    <Tooltip
+                      formatter={(value, name) => [formatCurrency(value), name]}
+                      contentStyle={{
+                        borderRadius: '0.5rem',
+                        borderColor: '#e2e8f0',
+                        fontSize: '0.875rem',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '0.75rem' }} />
+                    <Bar dataKey="totalDue" name="Phải thu" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                    <Bar
+                      dataKey="totalCollected"
+                      name="Đã thu"
+                      fill="#10b981"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="totalOutstanding"
+                      name="Còn nợ"
+                      fill="#f43f5e"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Tổng hợp Quỹ tự nguyện ({selectedYear})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tổng số tiền đóng góp và số hộ tham gia theo từng quỹ
+                </p>
+              </div>
+              <HeartHandshake className="h-5 w-5 text-indigo-600 shrink-0" />
+            </div>
+
+            {chartsLoading ? (
+              <div className="h-72 flex items-center justify-center text-sm text-slate-500">
+                Đang tải biểu đồ quỹ tự nguyện...
+              </div>
+            ) : voluntaryStats.length === 0 ? (
+              <div className="h-72 flex items-center justify-center text-sm text-slate-500 text-center px-4">
+                Chưa có dữ liệu đóng góp quỹ tự nguyện cho năm {selectedYear}.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="w-full h-64" data-testid="voluntary-fund-chart">
+                  <ResponsiveContainer
+                    width="100%"
+                    height="100%"
+                    initialDimension={{ width: 520, height: 256 }}
+                  >
+                    <BarChart
+                      data={voluntaryStats}
+                      margin={{ top: 8, right: 12, left: 4, bottom: 8 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <YAxis
+                        tickFormatter={formatCompactCurrency}
+                        tick={{ fontSize: 12, fill: '#475569' }}
+                        width={56}
+                      />
+                      <Tooltip
+                        formatter={(value, name) =>
+                          name === 'Số hộ tham gia'
+                            ? [formatNumber(value), name]
+                            : [formatCurrency(value), name]
+                        }
+                        contentStyle={{
+                          borderRadius: '0.5rem',
+                          borderColor: '#e2e8f0',
+                          fontSize: '0.875rem',
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '0.75rem' }} />
+                      <Bar
+                        dataKey="totalAmount"
+                        name="Tổng đóng góp"
+                        fill="#6366f1"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="border-t border-slate-100 pt-3 space-y-2">
+                  {voluntaryStats.map((fund) => (
+                    <div
+                      key={fund.id}
+                      className="flex items-center justify-between gap-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-800 truncate">{fund.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatNumber(fund.householdCount)} hộ tham gia
+                        </p>
+                      </div>
+                      <span className="font-semibold text-indigo-700 shrink-0">
+                        {formatCurrency(fund.totalAmount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
