@@ -2154,12 +2154,6 @@
                   "disabled": true
                 },
                 {
-                  "key": "kind",
-                  "value": "",
-                  "description": "`INVOICE` là thu hóa đơn, `VOLUNTARY` là góp quỹ Giá trị: INVOICE, VOLUNTARY",
-                  "disabled": true
-                },
-                {
                   "key": "householdId",
                   "value": "",
                   "description": "",
@@ -2174,13 +2168,7 @@
                 {
                   "key": "feeTypeId",
                   "value": "",
-                  "description": "",
-                  "disabled": true
-                },
-                {
-                  "key": "billingPeriodId",
-                  "value": "",
-                  "description": "Phiếu thu của hóa đơn thuộc kỳ này",
+                  "description": "Phiếu góp vào quỹ này",
                   "disabled": true
                 },
                 {
@@ -2193,18 +2181,6 @@
                   "key": "method",
                   "value": "",
                   "description": "Giá trị: CASH, BANK_TRANSFER",
-                  "disabled": true
-                },
-                {
-                  "key": "from",
-                  "value": "",
-                  "description": "Từ ngày nộp (bao gồm)",
-                  "disabled": true
-                },
-                {
-                  "key": "to",
-                  "value": "",
-                  "description": "Đến ngày nộp (bao gồm), không được trước `from`",
                   "disabled": true
                 }
               ]
@@ -2234,7 +2210,7 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}",
-                "description": "Khóa duy nhất cho một lần lập phiếu, nên dùng UUID. Gửi lại đúng khóa này khi thử lại"
+                "description": "Khóa duy nhất cho một lần lập phiếu, nên dùng UUID. Gửi lại đúng khóa này khi thử lại.\nBắt buộc gửi ở header này hoặc ở trường `idempotencyKey` trong body, nếu thiếu cả hai thì trả 400\n"
               },
               {
                 "key": "Content-Type",
@@ -2243,7 +2219,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"invoiceId\": \"{{invoiceId}}\",\n  \"payerName\": \"Nguyễn Văn An\",\n  \"amount\": 100000,\n  \"method\": \"CASH\"\n}",
+              "raw": "{\n  \"householdId\": \"{{householdId}}\",\n  \"invoiceId\": \"{{invoiceId}}\",\n  \"payerName\": \"Nguyễn Văn An\",\n  \"amount\": 100000,\n  \"method\": \"CASH\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2255,7 +2231,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["payments"]
             },
-            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-15. Gửi đúng một trong hai trường: `invoiceId` để thu hóa đơn, `feeTypeId` để góp quỹ tự nguyện.\nGhi phiếu thu, cập nhật hóa đơn và Audit Log trong cùng một transaction.\n\n- Thu hóa đơn: được nộp đủ hoặc nộp một phần, không vượt số còn nợ (`totalAmount - paidAmount`).\n  Hóa đơn chuyển `UNPAID → PARTIAL → PAID`. Vẫn thu được khi kỳ đã chốt sổ.\n- Góp quỹ: hộ phải `ACTIVE`, quỹ phải đang áp dụng. Số tiền bất kỳ lớn hơn 0.\n- Chống ghi trùng: client tạo một `Idempotency-Key` cho mỗi lần lập phiếu và gửi lại đúng key đó\n  khi thử lại. Cùng key và cùng nội dung thì trả lại phiếu đã ghi (200, header\n  `Idempotent-Replayed: true`), không ghi thêm. Cùng key nhưng khác nội dung thì trả 409."
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-15. Gửi đúng một trong hai trường: `invoiceId` để thu hóa đơn, `feeTypeId` để góp quỹ tự nguyện.\nGhi phiếu thu, cập nhật hóa đơn và Audit Log trong cùng một transaction.\n\n- Thu hóa đơn: hóa đơn phải thuộc `householdId` đã gửi. Được nộp đủ hoặc nộp một phần,\n  không vượt số còn nợ (`totalAmount - paidAmount`). Hóa đơn chuyển `UNPAID → PARTIAL → PAID`.\n- Góp quỹ: `feeTypeId` phải là quỹ `VOLUNTARY` đang áp dụng. Số tiền bất kỳ lớn hơn 0.\n- Chống ghi trùng: client tạo một khóa cho mỗi lần lập phiếu, gửi ở header `Idempotency-Key`\n  (hoặc trường `idempotencyKey` trong body) và gửi lại đúng khóa đó khi thử lại.\n  Cùng khóa, cùng hộ, cùng số tiền và cùng hóa đơn hoặc quỹ thì trả lại phiếu đã ghi\n  (200, `idempotentReplay: true`), không ghi thêm. Cùng khóa nhưng khác nội dung thì trả 409."
           }
         },
         {
@@ -2287,7 +2263,7 @@
                 }
               ]
             },
-            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-15. Trả JSON để frontend dựng trang in. Phiếu đã hủy vẫn xem được, `status = VOIDED`\nđể frontend đóng dấu \"Đã hủy\"."
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-15. Trả JSON để frontend dựng trang in. Phiếu đã hủy vẫn xem được, `status = VOIDED`\nđể frontend đóng dấu \"Đã hủy\"."
           }
         },
         {

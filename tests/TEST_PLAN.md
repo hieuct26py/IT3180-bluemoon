@@ -168,74 +168,74 @@ Mỗi API có các nhóm ca sau. Nhóm nào không áp dụng thì bỏ.
 
 **Ký hiệu:** ✅ được phép, `403` bị chặn vì sai vai trò, `401` chưa đăng nhập. Với `POST /api/auth/refresh`, "chưa đăng nhập" nghĩa là không có refresh token.
 
-**Đối chiếu code:** quyền trong contract được so với `requireRole(...)` trong các file `backend/src/routes/*.routes.js` trên `main` và các nhánh đang mở PR, ngày 20/12/2026. **Tất cả API đã có code đều khớp contract, không có chỗ lệch.** 7 API chưa có code là Thu phí, Biên lai, Hủy phiếu, Lịch sử nộp của hộ và 2 API Xuất báo cáo.
+**Đối chiếu code:** quyền trong contract được so với `requireRole(...)` trong các file `backend/src/routes/*.routes.js` trên `main` và PR #38 (Thống kê), ngày 21/12/2026. **Tất cả API đã có code đều khớp contract, không có chỗ lệch.** Chỉ còn 2 API Xuất báo cáo chưa có code. Phần Thu phí đã merge ở PR #33: contract đổi theo code, trong đó `STAFF` được xem biên lai.
 
-|   # | Method   | Endpoint                                  | FR    | Chưa đăng nhập | ADMIN | ACCOUNTANT | STAFF | Đối chiếu code (20/12)          |
-| --: | -------- | ----------------------------------------- | ----- | :------------: | :---: | :--------: | :---: | ------------------------------- |
-|   1 | `GET`    | `/health`                                 | —     |       ✅       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   2 | `POST`   | `/auth/login`                             | FR-01 |       ✅       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   3 | `POST`   | `/auth/logout`                            | FR-01 |       ✅       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   4 | `POST`   | `/auth/refresh`                           | FR-01 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   5 | `GET`    | `/auth/me`                                | FR-02 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   6 | `PATCH`  | `/auth/change-password`                   | FR-02 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   7 | `PATCH`  | `/users/profile`                          | FR-02 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|   8 | `GET`    | `/users`                                  | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                     |
-|   9 | `POST`   | `/users`                                  | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                     |
-|  10 | `PATCH`  | `/users/{id}/role`                        | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                     |
-|  11 | `PATCH`  | `/users/{id}/status`                      | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                     |
-|  12 | `GET`    | `/audit-logs`                             | FR-04 |      401       |  ✅   |    403     |  403  | Khớp (main)                     |
-|  13 | `GET`    | `/apartments`                             | FR-05 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  14 | `POST`   | `/apartments`                             | FR-05 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
-|  15 | `GET`    | `/households`                             | FR-06 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  16 | `POST`   | `/households`                             | FR-06 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
-|  17 | `GET`    | `/households/{id}`                        | FR-06 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  18 | `PATCH`  | `/households/{id}`                        | FR-06 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
-|  19 | `POST`   | `/households/{id}/split`                  | FR-07 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
-|  20 | `PATCH`  | `/households/{id}/change-head`            | FR-08 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
-|  21 | `GET`    | `/residents`                              | FR-09 |      401       |  ✅   |     ✅     |  ✅   | Khớp (PR #22)                   |
-|  22 | `POST`   | `/residents`                              | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #22)                   |
-|  23 | `PATCH`  | `/residents/{id}`                         | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #22)                   |
-|  24 | `DELETE` | `/residents/{id}`                         | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #22)                   |
-|  25 | `GET`    | `/residents/history`                      | FR-09 |      401       |  ✅   |     ✅     |  ✅   | Khớp (PR #22)                   |
-|  26 | `GET`    | `/residents/authority-export`             | FR-11 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #29)                   |
-|  27 | `GET`    | `/temporary-residences`                   | FR-10 |      401       |  ✅   |     ✅     |  ✅   | Khớp (PR #29)                   |
-|  28 | `POST`   | `/temporary-residences`                   | FR-10 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #29)                   |
-|  29 | `PATCH`  | `/temporary-residences/{id}`              | FR-10 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #29)                   |
-|  30 | `GET`    | `/fee-types`                              | FR-12 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  31 | `POST`   | `/fee-types`                              | FR-12 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  32 | `PATCH`  | `/fee-types/{id}`                         | FR-12 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  33 | `DELETE` | `/fee-types/{id}`                         | FR-12 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  34 | `GET`    | `/voluntary-campaigns`                    | FR-13 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  35 | `POST`   | `/voluntary-campaigns`                    | FR-13 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  36 | `GET`    | `/billing-periods`                        | FR-14 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  37 | `POST`   | `/billing-periods`                        | FR-14 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  38 | `POST`   | `/billing-periods/{id}/generate`          | FR-14 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  39 | `PATCH`  | `/billing-periods/{id}/close`             | FR-14 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                     |
-|  40 | `GET`    | `/invoices`                               | FR-14 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  41 | `GET`    | `/invoices/{id}`                          | FR-14 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
-|  42 | `GET`    | `/payments`                               | FR-15 |      401       |  ✅   |     ✅     |  ✅   | Chưa có code                    |
-|  43 | `POST`   | `/payments`                               | FR-15 |      401       |  ✅   |     ✅     |  403  | Chưa có code                    |
-|  44 | `GET`    | `/payments/{id}/receipt`                  | FR-15 |      401       |  ✅   |     ✅     |  403  | Chưa có code                    |
-|  45 | `POST`   | `/payments/{id}/void`                     | FR-16 |      401       |  ✅   |     ✅     |  403  | Chưa có code                    |
-|  46 | `GET`    | `/households/{id}/payment-history`        | FR-15 |      401       |  ✅   |     ✅     |  ✅   | Chưa có code                    |
-|  47 | `GET`    | `/stats/dashboard`                        | FR-17 |      401       |  ✅   |     ✅     |  ✅   | Khớp (nhánh `feat/be-stats-v1`) |
-|  48 | `GET`    | `/stats/by-period`                        | FR-18 |      401       |  ✅   |     ✅     |  403  | Khớp (nhánh `feat/be-stats-v1`) |
-|  49 | `GET`    | `/stats/voluntary`                        | FR-18 |      401       |  ✅   |     ✅     |  403  | Khớp (nhánh `feat/be-stats-v1`) |
-|  50 | `GET`    | `/stats/debtors`                          | FR-19 |      401       |  ✅   |     ✅     |  ✅   | Khớp (nhánh `feat/be-stats-v1`) |
-|  51 | `GET`    | `/reports/export/monthly`                 | FR-20 |      401       |  ✅   |     ✅     |  403  | Chưa có code                    |
-|  52 | `GET`    | `/reports/export/voluntary`               | FR-20 |      401       |  ✅   |     ✅     |  403  | Chưa có code                    |
-|  53 | `GET`    | `/vehicles`                               | FR-21 |      401       |  ✅   |     ✅     |  ✅   | Sprint 2, chưa có contract      |
-|  54 | `POST`   | `/vehicles`                               | FR-21 |      401       |  ✅   |    403     |  ✅   | Sprint 2, chưa có contract      |
-|  55 | `PATCH`  | `/vehicles/{id}`                          | FR-21 |      401       |  ✅   |    403     |  ✅   | Sprint 2, chưa có contract      |
-|  56 | `DELETE` | `/vehicles/{id}`                          | FR-21 |      401       |  ✅   |    403     |  ✅   | Sprint 2, chưa có contract      |
-|  57 | `POST`   | `/billing-periods/{id}/calculate-parking` | FR-22 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract      |
-|  58 | `GET`    | `/utilities/template`                     | FR-23 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract      |
-|  59 | `POST`   | `/utilities/import/preview`               | FR-23 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract      |
-|  60 | `POST`   | `/utilities/import/commit`                | FR-23 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract      |
-|  61 | `GET`    | `/stats/v2-summary`                       | FR-24 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract      |
-|  62 | `GET`    | `/reports/export/utilities`               | FR-24 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract      |
+|   # | Method   | Endpoint                                  | FR    | Chưa đăng nhập | ADMIN | ACCOUNTANT | STAFF | Đối chiếu code (21/12)     |
+| --: | -------- | ----------------------------------------- | ----- | :------------: | :---: | :--------: | :---: | -------------------------- |
+|   1 | `GET`    | `/health`                                 | —     |       ✅       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   2 | `POST`   | `/auth/login`                             | FR-01 |       ✅       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   3 | `POST`   | `/auth/logout`                            | FR-01 |       ✅       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   4 | `POST`   | `/auth/refresh`                           | FR-01 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   5 | `GET`    | `/auth/me`                                | FR-02 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   6 | `PATCH`  | `/auth/change-password`                   | FR-02 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   7 | `PATCH`  | `/users/profile`                          | FR-02 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|   8 | `GET`    | `/users`                                  | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                |
+|   9 | `POST`   | `/users`                                  | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                |
+|  10 | `PATCH`  | `/users/{id}/role`                        | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                |
+|  11 | `PATCH`  | `/users/{id}/status`                      | FR-03 |      401       |  ✅   |    403     |  403  | Khớp (main)                |
+|  12 | `GET`    | `/audit-logs`                             | FR-04 |      401       |  ✅   |    403     |  403  | Khớp (main)                |
+|  13 | `GET`    | `/apartments`                             | FR-05 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  14 | `POST`   | `/apartments`                             | FR-05 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  15 | `GET`    | `/households`                             | FR-06 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  16 | `POST`   | `/households`                             | FR-06 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  17 | `GET`    | `/households/{id}`                        | FR-06 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  18 | `PATCH`  | `/households/{id}`                        | FR-06 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  19 | `POST`   | `/households/{id}/split`                  | FR-07 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  20 | `PATCH`  | `/households/{id}/change-head`            | FR-08 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  21 | `GET`    | `/residents`                              | FR-09 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  22 | `POST`   | `/residents`                              | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  23 | `PATCH`  | `/residents/{id}`                         | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  24 | `DELETE` | `/residents/{id}`                         | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  25 | `GET`    | `/residents/history`                      | FR-09 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  26 | `GET`    | `/residents/authority-export`             | FR-11 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  27 | `GET`    | `/temporary-residences`                   | FR-10 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  28 | `POST`   | `/temporary-residences`                   | FR-10 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  29 | `PATCH`  | `/temporary-residences/{id}`              | FR-10 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                |
+|  30 | `GET`    | `/fee-types`                              | FR-12 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  31 | `POST`   | `/fee-types`                              | FR-12 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  32 | `PATCH`  | `/fee-types/{id}`                         | FR-12 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  33 | `DELETE` | `/fee-types/{id}`                         | FR-12 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  34 | `GET`    | `/voluntary-campaigns`                    | FR-13 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  35 | `POST`   | `/voluntary-campaigns`                    | FR-13 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  36 | `GET`    | `/billing-periods`                        | FR-14 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  37 | `POST`   | `/billing-periods`                        | FR-14 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  38 | `POST`   | `/billing-periods/{id}/generate`          | FR-14 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  39 | `PATCH`  | `/billing-periods/{id}/close`             | FR-14 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  40 | `GET`    | `/invoices`                               | FR-14 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  41 | `GET`    | `/invoices/{id}`                          | FR-14 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  42 | `GET`    | `/payments`                               | FR-15 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  43 | `POST`   | `/payments`                               | FR-15 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  44 | `GET`    | `/payments/{id}/receipt`                  | FR-15 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  45 | `POST`   | `/payments/{id}/void`                     | FR-16 |      401       |  ✅   |     ✅     |  403  | Khớp (main)                |
+|  46 | `GET`    | `/households/{id}/payment-history`        | FR-15 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                |
+|  47 | `GET`    | `/stats/dashboard`                        | FR-17 |      401       |  ✅   |     ✅     |  ✅   | Khớp (PR #38)              |
+|  48 | `GET`    | `/stats/by-period`                        | FR-18 |      401       |  ✅   |     ✅     |  403  | Khớp (PR #38)              |
+|  49 | `GET`    | `/stats/voluntary`                        | FR-18 |      401       |  ✅   |     ✅     |  403  | Khớp (PR #38)              |
+|  50 | `GET`    | `/stats/debtors`                          | FR-19 |      401       |  ✅   |     ✅     |  ✅   | Khớp (PR #38)              |
+|  51 | `GET`    | `/reports/export/monthly`                 | FR-20 |      401       |  ✅   |     ✅     |  403  | Chưa có code               |
+|  52 | `GET`    | `/reports/export/voluntary`               | FR-20 |      401       |  ✅   |     ✅     |  403  | Chưa có code               |
+|  53 | `GET`    | `/vehicles`                               | FR-21 |      401       |  ✅   |     ✅     |  ✅   | Sprint 2, chưa có contract |
+|  54 | `POST`   | `/vehicles`                               | FR-21 |      401       |  ✅   |    403     |  ✅   | Sprint 2, chưa có contract |
+|  55 | `PATCH`  | `/vehicles/{id}`                          | FR-21 |      401       |  ✅   |    403     |  ✅   | Sprint 2, chưa có contract |
+|  56 | `DELETE` | `/vehicles/{id}`                          | FR-21 |      401       |  ✅   |    403     |  ✅   | Sprint 2, chưa có contract |
+|  57 | `POST`   | `/billing-periods/{id}/calculate-parking` | FR-22 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract |
+|  58 | `GET`    | `/utilities/template`                     | FR-23 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract |
+|  59 | `POST`   | `/utilities/import/preview`               | FR-23 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract |
+|  60 | `POST`   | `/utilities/import/commit`                | FR-23 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract |
+|  61 | `GET`    | `/stats/v2-summary`                       | FR-24 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract |
+|  62 | `GET`    | `/reports/export/utilities`               | FR-24 |      401       |  ✅   |     ✅     |  403  | Sprint 2, chưa có contract |
 
-**Số ca kiểm thử phân quyền tối thiểu:** 59 API cần đăng nhập × 1 ca `401` + 44 ô `403` = **103 ca**, trong đó v1.0 là 49 + 35 = 84 ca.
+**Số ca kiểm thử phân quyền tối thiểu:** 59 API cần đăng nhập × 1 ca `401` + 43 ô `403` = **102 ca**, trong đó v1.0 là 49 + 34 = 83 ca.
 
 ---
 
@@ -292,14 +292,14 @@ Các route đã có trên `main` dùng đúng vai trò như bảng (đối chi�
 
 ## 11. Rủi ro kiểm thử
 
-| #   | Rủi ro                                                                     | Ảnh hưởng                                                   | Hướng xử lý                                                                                                                                                                                                                            |
-| --- | -------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Giới hạn **15 request / 15 phút** dùng chung cho đăng nhập và đổi mật khẩu | Integration Test đăng nhập nhiều lần sẽ bị `429` giữa chừng | Mỗi file test tạo app mới nên có bộ đếm riêng. Đăng nhập một lần cho mỗi vai trò rồi dùng lại cookie. Riêng ca kiểm tra `429` đặt ở file riêng. Nếu vẫn vướng, đề nghị TV1 cho chỉnh giới hạn bằng biến môi trường khi `NODE_ENV=test` |
-| 2   | CI chưa có PostgreSQL (S1-07)                                              | Integration Test chưa chặn được PR lỗi                      | TV6 chạy trên máy và đính kèm log vào PR cho đến khi có S1-07                                                                                                                                                                          |
-| 3   | Code Backend viết trước contract                                           | Lệch trường, lệch định dạng ngày như ở Hộ khẩu              | Kiểm tra schema bằng Ajv trong mọi Integration Test                                                                                                                                                                                    |
-| 4   | Thu phí chưa có code, 3 quy tắc còn là đề xuất                             | Test Thu phí có thể phải viết lại                           | Viết test theo contract đợt 3, chỉnh khi TV3 chốt                                                                                                                                                                                      |
-| 5   | Test dùng chung database nên dữ liệu file trước ảnh hưởng file sau         | Test lúc đạt lúc không                                      | Reset database trước khi chạy, mỗi file tự tạo dữ liệu, chạy tuần tự                                                                                                                                                                   |
-| 6   | Cookie khác domain giữa Vercel và Render                                   | Bản deploy không giữ được phiên                             | Kiểm tra `SameSite`, `Secure`, CORS ngay khi có bản deploy đầu tiên                                                                                                                                                                    |
+| #   | Rủi ro                                                                                                                                        | Ảnh hưởng                                                   | Hướng xử lý                                                                                                                                                                                                                            |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Giới hạn **15 request / 15 phút** dùng chung cho đăng nhập và đổi mật khẩu                                                                    | Integration Test đăng nhập nhiều lần sẽ bị `429` giữa chừng | Mỗi file test tạo app mới nên có bộ đếm riêng. Đăng nhập một lần cho mỗi vai trò rồi dùng lại cookie. Riêng ca kiểm tra `429` đặt ở file riêng. Nếu vẫn vướng, đề nghị TV1 cho chỉnh giới hạn bằng biến môi trường khi `NODE_ENV=test` |
+| 2   | CI chưa có PostgreSQL (S1-07)                                                                                                                 | Integration Test chưa chặn được PR lỗi                      | TV6 chạy trên máy và đính kèm log vào PR cho đến khi có S1-07                                                                                                                                                                          |
+| 3   | Code Backend viết trước contract                                                                                                              | Lệch trường, lệch định dạng ngày như ở Hộ khẩu              | Kiểm tra schema bằng Ajv trong mọi Integration Test                                                                                                                                                                                    |
+| 4   | Thu phí đã merge (PR #33) nhưng còn 2 chỗ lệch contract: lịch sử nộp của hộ trả object thay vì mảng, phản hồi sau khi thu trả `paidAmount` cũ | Tab lịch sử nộp phí trống khi chạy với Backend thật         | Đã báo TV3. Integration Test Thu phí viết theo contract, giữ 2 ca này bằng `test.failing` cho đến khi sửa                                                                                                                              |
+| 5   | Test dùng chung database nên dữ liệu file trước ảnh hưởng file sau                                                                            | Test lúc đạt lúc không                                      | Reset database trước khi chạy, mỗi file tự tạo dữ liệu, chạy tuần tự                                                                                                                                                                   |
+| 6   | Cookie khác domain giữa Vercel và Render                                                                                                      | Bản deploy không giữ được phiên                             | Kiểm tra `SameSite`, `Secure`, CORS ngay khi có bản deploy đầu tiên                                                                                                                                                                    |
 
 ---
 
