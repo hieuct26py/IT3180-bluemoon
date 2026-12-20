@@ -9,13 +9,16 @@ const {
   splitHouseholdBodySchema,
   changeHeadBodySchema,
 } = require('../validators/household.validator');
+const { householdPaymentHistoryQuerySchema } = require('../validators/payment.validator');
 const defaultController = require('../controllers/household.controller');
+const defaultPaymentController = require('../controllers/payment.controller');
 
 /**
  * Factory tạo router /api/households với bảo vệ router-level (authenticate + verifyActiveUser).
  */
 function createHouseholdRoutes({
   householdController = defaultController,
+  paymentController = defaultPaymentController,
   authenticate = authMiddleware.authenticate,
   verifyActiveUser = authMiddleware.verifyActiveUser,
   requireRole = authMiddleware.requireRole,
@@ -35,6 +38,13 @@ function createHouseholdRoutes({
     requireRole('ADMIN', 'ACCOUNTANT', 'STAFF'),
     validateRequest({ params: householdIdParamsSchema }),
     householdController.getHouseholdById
+  );
+
+  router.get(
+    '/:id/payment-history',
+    requireRole('ADMIN', 'ACCOUNTANT', 'STAFF'),
+    validateRequest({ params: householdIdParamsSchema, query: householdPaymentHistoryQuerySchema }),
+    paymentController.getHouseholdPaymentHistory
   );
 
   router.post(
