@@ -43,11 +43,37 @@ function createHouseholdController(householdService = new HouseholdService()) {
     }
   };
 
+  const splitHousehold = async (req, res, next) => {
+    try {
+      const actorUserId = req.user?.sub || req.user?.userId || null;
+      const result = await householdService.splitHousehold(req.params.id, req.body, actorUserId);
+      return sendSuccess(res, result, 201);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const changeHouseholdHead = async (req, res, next) => {
+    try {
+      const actorUserId = req.user?.sub || req.user?.userId || null;
+      const result = await householdService.changeHouseholdHead(
+        req.params.id,
+        req.body,
+        actorUserId
+      );
+      return sendSuccess(res, result, 200);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   return {
     listHouseholds,
     getHouseholdById,
     createHousehold,
     updateHousehold,
+    splitHousehold,
+    changeHouseholdHead,
   };
 }
 
