@@ -10,6 +10,7 @@ const apartmentRoutes = require('./routes/apartment.routes');
 const householdRoutes = require('./routes/household.routes');
 const authorityExportRoutes = require('./routes/authorityExport.routes');
 const temporaryResidenceRoutes = require('./routes/temporaryResidence.routes');
+const residentRoutes = require('./routes/resident.routes');
 const feeTypeRoutes = require('./routes/feeType.routes');
 const voluntaryCampaignRoutes = require('./routes/voluntaryCampaign.routes');
 const billingPeriodRoutes = require('./routes/billingPeriod.routes');
@@ -45,6 +46,7 @@ function createApp() {
   app.use('/api/households', householdRoutes);
   app.use('/api/residents/authority-export', authorityExportRoutes);
   app.use('/api/temporary-residences', temporaryResidenceRoutes);
+  app.use('/api/residents', residentRoutes);
   app.use('/api/fee-types', feeTypeRoutes);
   app.use('/api/voluntary-campaigns', voluntaryCampaignRoutes);
   app.use('/api/billing-periods', billingPeriodRoutes);

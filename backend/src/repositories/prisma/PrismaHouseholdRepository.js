@@ -223,6 +223,126 @@ class PrismaHouseholdRepository extends IHouseholdRepository {
       });
     });
   }
+
+  async splitHouseholdTransaction({
+    sourceHouseholdId,
+    sourceHouseholdCode,
+    householdCode,
+    apartmentId,
+    residentIds,
+    newHeadResidentId,
+    splitDate,
+    relationships = [],
+    recordedById = null,
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const createdHousehold = await tx.household.create({
+        data: {
+          householdCode,
+          apartmentId,
+          status: 'ACTIVE',
+          moveInDate: splitDate,
+        },
+      });
+
+      await tx.apartment.update({
+        where: { id: apartmentId },
+        data: { status: 'OCCUPIED' },
+      });
+
+      const relMap = new Map(
+        relationships.map((item) => [item.residentId, item.relationshipToHead])
+      );
+
+      for (const residentId of residentIds) {
+        const relationshipToHead =
+          residentId === newHeadResidentId ? 'Chủ hộ' : (relMap.get(residentId) ?? 'Thành viên');
+
+        await tx.resident.update({
+          where: { id: residentId },
+          data: {
+            householdId: createdHousehold.id,
+            relationshipToHead,
+          },
+        });
+
+        await tx.residentHistory.create({
+          data: {
+            residentId,
+            householdId: createdHousehold.id,
+            changeType: 'SPLIT',
+            changeDate: splitDate,
+            note: `Tách từ hộ ${sourceHouseholdCode}`,
+            recordedById,
+          },
+        });
+      }
+
+      await tx.household.update({
+        where: { id: createdHousehold.id },
+        data: { headResidentId: newHeadResidentId },
+      });
+
+      const [sourceHousehold, newHousehold] = await Promise.all([
+        tx.household.findUnique({
+          where: { id: sourceHouseholdId },
+          include: HOUSEHOLD_DETAIL_INCLUDE,
+        }),
+        tx.household.findUnique({
+          where: { id: createdHousehold.id },
+          include: HOUSEHOLD_DETAIL_INCLUDE,
+        }),
+      ]);
+
+      return { sourceHousehold, newHousehold };
+    });
+  }
+
+  async changeHeadTransaction({
+    householdId,
+    newHeadResidentId,
+    activeMemberIds,
+    relationships = [],
+    changeDate = new Date(),
+    recordedById = null,
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const relMap = new Map(
+        relationships.map((item) => [item.residentId, item.relationshipToHead])
+      );
+
+      await tx.household.update({
+        where: { id: householdId },
+        data: { headResidentId: newHeadResidentId },
+      });
+
+      for (const memberId of activeMemberIds) {
+        const relationshipToHead =
+          memberId === newHeadResidentId ? 'Chủ hộ' : (relMap.get(memberId) ?? 'Thành viên');
+
+        await tx.resident.update({
+          where: { id: memberId },
+          data: { relationshipToHead },
+        });
+      }
+
+      await tx.residentHistory.create({
+        data: {
+          residentId: newHeadResidentId,
+          householdId,
+          changeType: 'CHANGE_HEAD',
+          changeDate,
+          note: 'Thay đổi chủ hộ',
+          recordedById,
+        },
+      });
+
+      return tx.household.findUnique({
+        where: { id: householdId },
+        include: HOUSEHOLD_DETAIL_INCLUDE,
+      });
+    });
+  }
 }
 
 module.exports = {
