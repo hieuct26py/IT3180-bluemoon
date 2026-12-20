@@ -417,7 +417,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 #### US-38 — Xem lịch sử nộp tiền của hộ
 - **Câu chuyện:** Là thành viên BQT, tôi muốn xem lịch sử nộp tiền của một hộ để trả lời khi cư dân hỏi đã nộp chưa.
-- **PBI / FR:** PBI-13 / FR-15 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
+- **PBI / FR:** PBI-13 / FR-15 | **Ưu tiên:** Must Have | **Điểm:** 1 | **Vai trò:** `ADMIN`, `ACCOUNTANT`, `STAFF` (chỉ xem)
 - **API:** `GET /api/households/:id/payment-history`, `GET /api/payments` ⬜ | **Màn hình:** `PaymentHistoryPage.jsx`, tab lịch sử nộp phí trong `HouseholdDetailPage.jsx`
 - **AC:**
   - Sắp xếp mới nhất trước. Phiếu đã hủy vẫn hiện nhưng được đánh dấu.
@@ -608,7 +608,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 | 5 | Product Backlog PBI-01 ghi đăng nhập bằng tài khoản bị khóa trả `ACCOUNT_DISABLED`, còn contract và code trả `INVALID_CREDENTIALS`. `ARCHITECTURE.md` còn ghi `403 ACCOUNT_DISABLED` | US-01 | TV5 sửa Backlog, TV1 sửa `ARCHITECTURE.md` | TV5 đang sửa |
 | 6 | Tổng số API: Backlog ghi 59, kế hoạch ghi 62, SRS đếm được 61 | Test Plan, PBI-22 | TV1 | Chưa chốt |
 | 7 | Kế toán xem lịch sử đơn giá nhưng `GET /api/audit-logs` chỉ cho `ADMIN` | US-27 | TV1, TV3 | Chưa chốt. Đề xuất thêm API lịch sử đơn giá theo khoản thu cho `ADMIN`, `ACCOUNTANT` |
-| 8 | `STAFF` có được xem kỳ thu và hóa đơn không: bảng phân quyền SRS không ghi, code trên `main` cho xem | US-30, US-32 | TV1, TV3 | Tài liệu đang theo code: `STAFF` chỉ xem, không tạo, phát hành, chốt sổ |
+| 8 | `STAFF` có được xem kỳ thu và hóa đơn không: bảng phân quyền SRS không ghi, code trên `main` cho xem | US-30, US-32, US-38 | TV1, TV3 | Tài liệu đang theo code: `STAFF` chỉ xem, không tạo, phát hành, chốt sổ. Contract cũng cho `STAFF` xem danh sách phiếu thu và lịch sử nộp tiền của hộ (US-38), nhưng không in biên lai |
 
 ## 11. Truy vết User Story → PBI → FR
 
