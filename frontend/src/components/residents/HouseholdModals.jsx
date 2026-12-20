@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { residentService } from '../../services/residentService';
+import { fetchAllApartments, residentService } from '../../services/residentService';
 import { getTodayInVietnam } from '../../utils/date';
 
 export function ChangeHeadModal({ isOpen, household, onClose, onSuccess }) {
@@ -176,11 +176,10 @@ export function SplitHouseholdModal({ isOpen, household, onClose, onSuccess }) {
     setError('');
 
     let cancelled = false;
-    residentService
-      .getApartments({ page: 1, limit: 100 })
-      .then((res) => {
+    fetchAllApartments({}, { isCancelled: () => cancelled })
+      .then((items) => {
         if (!cancelled) {
-          setApartments(Array.isArray(res.data) ? res.data : []);
+          setApartments(items);
         }
       })
       .catch(() => {
