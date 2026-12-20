@@ -7,7 +7,7 @@
 | **Thời gian** | Tuần 1 → Tuần 4 (bắt đầu: `__/__/2026`, Sprint Review: `__/__/2026`) |
 | **Phạm vi** | 16 PBI (PBI-01 → PBI-16), 45 User Stories (US-01 → US-45), **97 điểm** |
 | **Tài liệu gốc** | `docs/PRODUCT_BACKLOG.md`, `docs/USER_STORIES.md`, `docs/api/openapi.yaml` |
-| **Cập nhật trạng thái** | 18/12/2026, thay đổi đến 20/12/2026 ở mục 3.7 |
+| **Cập nhật trạng thái** | 18/12/2026, thay đổi đến 21/12/2026 ở mục 3.7 |
 
 ---
 
@@ -156,19 +156,19 @@ Mỗi PBI có 4 loại việc: Backend + Jest Unit Test, Frontend + Vitest, Cont
 | S1-68 | 4 báo cáo kiểm thử Sprint 1: Test Execution, Bug, Evidence, Regression | TV6 | ⬜ |
 | S1-69 | Sprint Review + Retrospective, cập nhật Product Backlog cho Sprint 2 | Cả nhóm | ⬜ |
 
-### 3.7. Cập nhật trạng thái ngày 20/12/2026
+### 3.7. Cập nhật trạng thái ngày 21/12/2026
 
-Các bảng 3.1 → 3.6 giữ số liệu ngày 18/12. Bảng này ghi các thay đổi đến 20/12, theo PR trên GitHub và góp ý của TV4, TV5 ở PR #30. Phần chỉ mới làm trên máy cá nhân, chưa lên nhánh chung, giữ trạng thái cũ và chỉ ghi chú tiến độ.
+Các bảng 3.1 → 3.6 giữ số liệu ngày 18/12. Bảng này ghi các thay đổi đến 21/12, theo PR trên GitHub và góp ý của TV4, TV5 ở PR #30. Phần chỉ mới làm trên máy cá nhân, chưa lên nhánh chung, giữ trạng thái cũ và chỉ ghi chú tiến độ.
 
 | ID | Trạng thái mới | Ghi chú |
 |---|:---:|---|
 | S1-03 | ✅ | Seed có thêm dữ liệu tài chính và dữ liệu v2 (PR #27) |
 | S1-08 | ✅ | Khung, Sidebar theo vai trò, tự refresh và giữ phiên khi F5 (PR #14, #24, #26) |
-| S1-09 | 🔄 | TV4 gửi phần bật MSW tối 20/12. Chỉ tính xong khi chạy được từ bản cài mới |
-| S1-10 | 🔄 | Bảng và trạng thái hiển thị ở PR #31, nhóm biểu mẫu gửi sau |
+| S1-09 | 🔄 | Phần bật MSW khi chạy dev ở PR #37. Chỉ tính xong khi chạy được từ bản cài mới |
+| S1-10 | 🔄 | Bảng và trạng thái hiển thị ở PR #31, hộp thoại và biểu mẫu ở PR #34 |
 | S1-12 | 🔄 | PR #30, đang sửa theo góp ý |
 | S1-14 | ✅ | PR #16 |
-| S1-15 | 🔄 | Contract và mock 23 API ở nhánh `docs/api-contract-v1-billing`, chờ TV4 duyệt. Phần Khoản thu, Kỳ thu khớp code của TV3, phần Thu phí là đề xuất |
+| S1-15 | 🔄 | Contract và mock 23 API ở nhánh `docs/api-contract-v1-billing`, chờ TV4 duyệt. Khớp code Khoản thu, Kỳ thu, Thu phí của TV3 (PR #15, #19, #33) và Thống kê của TV2 (PR #38) |
 | S1-16, S1-17 | 🔄 | Nhánh `test/test-plan-rbac`, mở PR sau S1-15. Ma trận RBAC đã đối chiếu với `requireRole` của mọi route hiện có |
 | S1-18 | 🔄 | Nhánh `test/it-auth-users-audit`, chạy trên database `bluemoon_test` riêng, chờ TV1 duyệt |
 | S1-19 | ⬜ | TV4 có bản nháp màn Thu phí trên máy |
@@ -180,19 +180,20 @@ Các bảng 3.1 → 3.6 giữ số liệu ngày 18/12. Bảng này ghi các thay
 | S1-31 → S1-34 | ⬜ | TV4 có bản chạy với Mock trên máy, dự kiến gửi lần lượt từ 21/12 |
 | S1-35 | 🔄 | Cùng nhánh S1-18: 87 ca Integration Test qua. Phát hiện BUG-IT-01: đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị trả 401 (TV1) |
 | S1-39 | ✅ | PR #21, merge ngày 20/12 |
-| S1-40 | 🔄 | PR #22 |
-| S1-41 | 🔄 | PR #29 |
+| S1-40 | ✅ | PR #22 |
+| S1-41 | ✅ | PR #29 |
 | S1-42 | ✅ | PR #18 |
 | S1-43 | ✅ | PR #18, #20 |
 | S1-44 | ✅ | PR #23 |
-| S1-45 | 🔄 | `TemporaryResidencePage` đã merge (PR #25). `AuthorityExportPage` ở nhánh `feat/fe-dashboard-authority-export` |
+| S1-45 | 🔄 | `TemporaryResidencePage` đã merge (PR #25). `AuthorityExportPage` ở PR #36 |
 | S1-49 | ✅ | PR #15 |
 | S1-50 | ✅ | PR #19, kèm `InvoiceStatusObserver` |
+| S1-51, S1-52 | ✅ | PR #33. Chạy thử với Backend thật thấy 2 chỗ lệch contract, đã báo TV3: lịch sử nộp của hộ trả object thay vì mảng (tab lịch sử nộp phí của `HouseholdDetailPage` sẽ trống), phản hồi sau khi thu trả `paidAmount` trước khi cộng khoản vừa thu |
 | S1-53, S1-54, S1-56 | ⬜ | TV4 dự kiến làm 22–23/12 |
-| S1-55, S1-57 | 🔄 | Hook chống gửi trùng và 12 test đã merge (PR #28), chưa có màn hình. Thử với Backend thật cần chờ S1-51 |
-| S1-59 | 🔄 | Nhánh `feat/be-stats-v1` (Dashboard, theo kỳ, theo quỹ), chưa mở PR |
-| S1-60 | 🔄 | Tra cứu công nợ có ở nhánh `feat/be-stats-v1`, xuất Excel/CSV chưa làm |
-| S1-61 | 🔄 | KPI và biểu đồ ở nhánh `feat/fe-dashboard-authority-export` |
+| S1-55, S1-57 | 🔄 | Hook chống gửi trùng và 12 test đã merge (PR #28), chưa có màn hình. Backend Thu phí đã có (PR #33) |
+| S1-59 | 🔄 | PR #38 (Dashboard, theo kỳ, theo quỹ) |
+| S1-60 | 🔄 | Tra cứu công nợ có ở PR #38, xuất Excel/CSV chưa làm |
+| S1-61 | 🔄 | KPI và biểu đồ ở PR #36 |
 | S1-62 | ⬜ | |
 
 ---
@@ -229,12 +230,12 @@ Cập nhật mỗi cuối tuần. Một PBI chỉ được tính là xong khi th
 | # | Vấn đề | Ảnh hưởng | Người xử lý | Hướng xử lý |
 |---|---|---|---|---|
 | 1 | ~~Chưa chốt cách chia tiền nộp một phần vào các dòng phí~~ | Đã rõ ngày 20/12 | TV1, TV3 | Schema gắn phiếu thu với cả hóa đơn, không cần chia theo dòng phí |
-| 2 | Chưa chốt khi gửi trùng `Idempotency-Key` thì trả phiếu cũ hay `409` | S1-51, S1-55 | TV3 | Đề xuất: cùng nội dung trả phiếu cũ, khác nội dung trả `409`. TV4 đồng ý, chờ TV3 |
-| 3 | Chưa rõ kỳ đã chốt sổ có còn thu tiền nợ không | S1-51 | TV3 | Đề xuất: vẫn thu và hủy phiếu được, chốt sổ chỉ chặn phát hành. Chờ TV3 |
+| 2 | ~~Chưa chốt khi gửi trùng `Idempotency-Key` thì trả phiếu cũ hay `409`~~ | Đã chốt ngày 21/12 | TV3 | Theo code PR #33: cùng nội dung trả phiếu cũ, khác nội dung trả `409 IDEMPOTENCY_KEY_CONFLICT` |
+| 3 | ~~Chưa rõ kỳ đã chốt sổ có còn thu tiền nợ không~~ | Đã chốt ngày 21/12 | TV3 | Theo code PR #33: vẫn thu và hủy phiếu được, chốt sổ chỉ chặn phát hành |
 | 4 | Frontend chưa bật MSW, nên chưa dùng được Mock để làm song song | TV4, TV5 phải chờ Backend | TV4 | Làm S1-09 ngay đầu Tuần 2 |
 | 5 | CI chưa có PostgreSQL | Integration Test chưa chạy tự động được trên PR | TV1 | Làm S1-07 trước Tuần 3 |
 | 6 | Code Hộ khẩu viết trước contract, còn 3 chỗ lệch | Frontend dùng Mock sẽ lỗi khi nối API thật | TV2 | S1-38 |
-| 7 | BE Khoản thu và Kỳ thu viết trước contract đợt 3 | Có thể lệch như Hộ khẩu | TV6 | Contract đợt 3 viết theo code trên `main` (PR #15, #19), đối chiếu lại khi TV3 xong Thu phí |
+| 7 | BE Tài chính viết trước contract đợt 3 | Có thể lệch như Hộ khẩu | TV6, TV3 | Ngày 21/12 đã chỉnh contract theo code PR #15, #19, #33 và chạy thử với Backend thật. Còn 2 chỗ lệch ở Thu phí do TV3 sửa (xem S1-51 ở mục 3.7) |
 | 8 | JWT còn khóa mặc định `dev-access-secret` khi thiếu biến môi trường | Lỗ hổng bảo mật nếu deploy thiếu cấu hình | TV1 | Bắt buộc có biến môi trường ở production, thiếu thì không khởi động server |
 | 9 | Cookie đăng nhập có thể không hoạt động khi Frontend (Vercel) và Backend (Render) khác domain | Bản live không đăng nhập được hoặc mất phiên khi F5 | TV4, TV1 | Kiểm thử cookie `SameSite`, `Secure` và CORS trên môi trường triển khai (S1-64, S1-65) |
 | 10 | SRS cho sửa căn hộ nhưng chưa có API | Nhập sai diện tích thì tính sai phí | TV2 | Quyết định có thêm `PATCH /api/apartments/:id` không |

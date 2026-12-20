@@ -290,7 +290,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 
 ## 5. Epic 3 — Khoản thu & Quỹ tự nguyện (`EP-03`)
 
-> Contract Epic 3–5 là đợt 3. Khoản thu, Quỹ tự nguyện, Kỳ thu và Hóa đơn đã có code trên `main` (PR #15, #19), contract bám theo code đó. Thu phí chưa có code, contract viết theo các đề xuất ở mục 10. Các AC dưới đây sẽ được rà lại khi contract đợt 3 được duyệt.
+> Contract Epic 3–5 là đợt 3. Khoản thu, Quỹ tự nguyện, Kỳ thu và Hóa đơn đã có code trên `main` (PR #15, #19), contract bám theo code đó. Thu phí đã có code trên `main` (PR #33, merge ngày 21/12), contract đợt 3 đã chỉnh theo code. Các AC dưới đây đã rà theo code đó.
 
 ### PBI-10 — Danh mục Khoản thu & Đơn giá (5 pts)
 
@@ -375,7 +375,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **API:** `PATCH /api/billing-periods/:id/close` ⬜ | **Màn hình:** `BillingPeriodDetailPage.jsx`
 - **AC:**
   - Kỳ chuyển sang `CLOSED`. Kỳ đã chốt không phát hành thêm hóa đơn được (`409`). Chốt lại kỳ đã chốt cũng trả `409`.
-  - Vẫn thu tiền và hủy phiếu được cho hóa đơn của kỳ đã chốt, để thu nợ tháng cũ (đề xuất ở mục 10, chờ TV3 xác nhận).
+  - Vẫn thu tiền và hủy phiếu được cho hóa đơn của kỳ đã chốt, để thu nợ tháng cũ (code PR #33 không chặn theo trạng thái kỳ).
 
 ### PBI-13 — Thu phí, chống trùng & biên lai (13 pts)
 
@@ -384,7 +384,8 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **PBI / FR:** PBI-13 / FR-15, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 5 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
 - **API:** `POST /api/payments` ⬜ | **Màn hình:** `PaymentCollectionPage.jsx`
 - **AC:**
-  - Không được nộp vượt số còn nợ của hóa đơn (`400`).
+  - Gửi kèm `householdId`. Hóa đơn không thuộc hộ đó thì trả `400 INVOICE_HOUSEHOLD_MISMATCH`.
+  - Không được nộp vượt số còn nợ của hóa đơn (`409 OVERPAYMENT`). Hóa đơn đã nộp đủ thì trả `409 INVOICE_ALREADY_PAID`.
   - Hóa đơn chuyển `UNPAID` → `PARTIAL` → `PAID` theo số tiền đã nộp.
   - Ghi phiếu thu và cập nhật hóa đơn trong cùng transaction, đồng thời ghi Audit Log.
   - Phiếu thu gắn với cả hóa đơn, không chia vào từng dòng phí. Số đã nộp là tổng các phiếu `COMPLETED` của hóa đơn.
@@ -394,9 +395,9 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **PBI / FR:** PBI-13 / FR-15, NFR-05 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
 - **API:** `POST /api/payments` (`Idempotency-Key`) ⬜ | **Màn hình:** `PaymentCollectionPage.jsx`
 - **AC:**
-  - Mỗi lần mở form thu, client sinh một `Idempotency-Key` mới (UUID).
+  - Mỗi lần mở form thu, client sinh một `Idempotency-Key` mới (UUID), gửi ở header. Thiếu key thì trả `400 MISSING_IDEMPOTENCY_KEY`.
   - Gửi lại cùng key thì không tạo phiếu thứ hai. Database có ràng buộc duy nhất trên key này.
-  - Cùng key và cùng nội dung: trả lại phiếu đã ghi. Cùng key nhưng khác nội dung: trả `409` (đề xuất ở mục 10, TV4 đồng ý, chờ TV3 xác nhận).
+  - Cùng key, cùng hộ, cùng số tiền và cùng hóa đơn hoặc quỹ: trả lại phiếu đã ghi với `200` và `idempotentReplay: true`. Cùng key nhưng khác nội dung: trả `409 IDEMPOTENCY_KEY_CONFLICT`.
   - QA kiểm tra ca mất phản hồi: server đã ghi phiếu nhưng client không nhận được, client gửi lại cùng key thì vẫn chỉ có một phiếu và công nợ chỉ giảm một lần.
 
 #### US-36 — Ghi nhận đóng góp quỹ tự nguyện
@@ -405,14 +406,14 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **API:** `POST /api/payments` (`feeTypeId`) ⬜ | **Màn hình:** `PaymentCollectionPage.jsx`
 - **AC:**
   - Mỗi phiếu thu chỉ gắn với một trong hai: hóa đơn (`invoiceId`) hoặc quỹ tự nguyện (`feeTypeId`). Gửi cả hai hoặc không gửi cái nào thì trả `400`.
-  - Quỹ đang tắt tiếp nhận thì không ghi nhận được.
+  - Quỹ đang tắt tiếp nhận thì trả `409 INACTIVE_FEE_TYPE`. Gửi `feeTypeId` của khoản không phải quỹ tự nguyện thì trả `400 INVALID_VOLUNTARY_FEE`.
 
 #### US-37 — In biên lai
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn in biên lai ngay sau khi thu để đưa cho cư dân giữ.
-- **PBI / FR:** PBI-13 / FR-15 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
+- **PBI / FR:** PBI-13 / FR-15 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`, `STAFF` (xem và in lại)
 - **API:** `GET /api/payments/:id/receipt` ⬜ | **Màn hình:** `ReceiptPrintPage.jsx`
 - **AC:**
-  - Biên lai có số phiếu, căn hộ, chủ hộ, các khoản đã nộp, tổng tiền, người thu và thời gian.
+  - Biên lai có số phiếu, căn hộ, chủ hộ, kỳ thu, tổng tiền, người thu và thời gian. Chi tiết từng dòng phí chưa có trong API biên lai (mục 10, vấn đề 9).
   - Phiếu đã hủy in ra có dấu "ĐÃ HỦY".
 
 #### US-38 — Xem lịch sử nộp tiền của hộ
@@ -429,7 +430,7 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 - **PBI / FR:** PBI-14 / FR-16, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
 - **API:** `POST /api/payments/:id/void` ⬜ | **Màn hình:** `VoidPaymentPage.jsx`
 - **AC:**
-  - Bắt buộc nhập `voidReason`, để trống thì trả `400`.
+  - Bắt buộc nhập `voidReason` từ 3 đến 500 ký tự, nếu không thì trả `400`.
   - Chỉ hủy được phiếu `COMPLETED`. Phiếu đã hủy thì trả `409`.
   - Phiếu chuyển `VOIDED`, lưu `voidedAt`. Chỉ trừ đúng số tiền của phiếu bị hủy khỏi số đã nộp, rồi tính lại trạng thái hóa đơn, trong cùng transaction. Các phiếu khác của hóa đơn giữ nguyên.
   - Ví dụ: hóa đơn 100.000 đ, thu phiếu A 30.000 đ rồi phiếu B 20.000 đ. Hủy A thì còn B: đã nộp 20.000 đ, còn nợ 80.000 đ, trạng thái `PARTIAL`.
@@ -602,13 +603,14 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 | # | Vấn đề | Ảnh hưởng | Người chốt | Trạng thái |
 |---|---|---|---|---|
 | 1 | Tiền nộp một phần được chia vào các dòng phí theo thứ tự nào | US-34, US-39 | TV1, TV3 | Đã rõ: schema chỉ gắn phiếu thu với cả hóa đơn (`Invoice.paidAmount`), không chia theo dòng phí |
-| 2 | Gửi trùng `Idempotency-Key`: trả lại phiếu cũ hay trả `409` | US-35 | TV3 | Đề xuất: cùng nội dung trả phiếu cũ, khác nội dung trả `409`. TV4 đồng ý |
-| 3 | Kỳ đã chốt sổ có còn thu tiền nợ của kỳ đó không | US-33, US-34 | TV3 | Đề xuất: vẫn thu và hủy phiếu được, chốt sổ chỉ chặn phát hành |
+| 2 | Gửi trùng `Idempotency-Key`: trả lại phiếu cũ hay trả `409` | US-35 | TV3 | Đã chốt theo code PR #33: cùng nội dung trả phiếu cũ, khác nội dung trả `409 IDEMPOTENCY_KEY_CONFLICT` |
+| 3 | Kỳ đã chốt sổ có còn thu tiền nợ của kỳ đó không | US-33, US-34 | TV3 | Đã chốt theo code PR #33: vẫn thu và hủy phiếu được, chốt sổ chỉ chặn phát hành |
 | 4 | SRS cho sửa căn hộ nhưng chưa có API sửa căn hộ | US-11 | TV2 | Chưa chốt. Nếu thêm `PATCH /api/apartments/:id` thì sửa cả SRS, Backlog và contract |
 | 5 | Product Backlog PBI-01 ghi đăng nhập bằng tài khoản bị khóa trả `ACCOUNT_DISABLED`, còn contract và code trả `INVALID_CREDENTIALS`. `ARCHITECTURE.md` còn ghi `403 ACCOUNT_DISABLED` | US-01 | TV5 sửa Backlog, TV1 sửa `ARCHITECTURE.md` | TV5 đang sửa |
 | 6 | Tổng số API: Backlog ghi 59, kế hoạch ghi 62, SRS đếm được 61 | Test Plan, PBI-22 | TV1 | Chưa chốt |
 | 7 | Kế toán xem lịch sử đơn giá nhưng `GET /api/audit-logs` chỉ cho `ADMIN` | US-27 | TV1, TV3 | Chưa chốt. Đề xuất thêm API lịch sử đơn giá theo khoản thu cho `ADMIN`, `ACCOUNTANT` |
-| 8 | `STAFF` có được xem kỳ thu và hóa đơn không: bảng phân quyền SRS không ghi, code trên `main` cho xem | US-30, US-32, US-38 | TV1, TV3 | Tài liệu đang theo code: `STAFF` chỉ xem, không tạo, phát hành, chốt sổ. Contract cũng cho `STAFF` xem danh sách phiếu thu và lịch sử nộp tiền của hộ (US-38), nhưng không in biên lai |
+| 8 | `STAFF` có được xem kỳ thu và hóa đơn không: bảng phân quyền SRS không ghi, code trên `main` cho xem | US-30, US-32, US-38 | TV1, TV3 | Tài liệu đang theo code: `STAFF` chỉ xem, không tạo, phát hành, chốt sổ. Code PR #33 cũng cho `STAFF` xem danh sách phiếu thu, lịch sử nộp tiền của hộ (US-38) và biên lai (US-37), nhưng không thu tiền, không hủy phiếu |
+| 9 | Biên lai có cần liệt kê từng dòng phí của hóa đơn không: API biên lai hiện chỉ trả tổng tiền và kỳ thu | US-37 | TV3, TV4 | Chưa chốt. Nếu cần thì TV3 thêm `invoice.items` vào API biên lai, TV6 cập nhật contract |
 
 ## 11. Truy vết User Story → PBI → FR
 
