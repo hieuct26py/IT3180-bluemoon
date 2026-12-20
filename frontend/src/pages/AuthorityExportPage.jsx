@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  CheckCircle2,
   ClipboardList,
   Code2,
+  FileSpreadsheet,
+  FileText,
   Home,
   RefreshCw,
   RotateCcw,
@@ -63,6 +66,21 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('vi-VN');
 }
 
+async function extractDownloadErrorMessage(err) {
+  const fallback = 'Không thể tải xuống tệp dữ liệu cơ quan chức năng.';
+  const data = err?.response?.data;
+  if (data && typeof Blob !== 'undefined' && data instanceof Blob) {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.error?.message) return parsed.error.message;
+    } catch {
+      return fallback;
+    }
+  }
+  return data?.error?.message || fallback;
+}
+
 export function AuthorityExportPage() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [householdsOptions, setHouseholdsOptions] = useState([]);
@@ -70,7 +88,18 @@ export function AuthorityExportPage() {
   const [activeTab, setActiveTab] = useState('summary');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloadingFormat, setDownloadingFormat] = useState('');
+  const [downloadError, setDownloadError] = useState('');
+  const [notice, setNotice] = useState('');
   const requestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,11 +159,40 @@ export function AuthorityExportPage() {
   }, [loadPreview]);
 
   const handleFilterChange = (field, value) => {
+    setNotice('');
+    setDownloadError('');
     setFilters((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleResetFilters = () => {
+    setNotice('');
+    setDownloadError('');
     setFilters(INITIAL_FILTERS);
+  };
+
+  const handleDownload = async (format) => {
+    if (downloadingFormat) return;
+    setDownloadingFormat(format);
+    setDownloadError('');
+    setNotice('');
+    try {
+      await residentService.downloadAuthorityExport({ ...filters, format });
+      if (!isMountedRef.current) return;
+      setNotice(
+        format === 'csv'
+          ? 'Đã tải xuống tệp CSV (.csv) thành công.'
+          : 'Đã tải xuống tệp Excel (.xlsx) thành công.'
+      );
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      const message = await extractDownloadErrorMessage(err);
+      if (!isMountedRef.current) return;
+      setDownloadError(message);
+    } finally {
+      if (isMountedRef.current) {
+        setDownloadingFormat('');
+      }
+    }
   };
 
   const households = exportData?.households ?? [];
@@ -172,15 +230,37 @@ export function AuthorityExportPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadPreview()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Làm mới xem trước</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => void handleDownload('xlsx')}
+            disabled={Boolean(downloadingFormat)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>{downloadingFormat === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleDownload('csv')}
+            disabled={Boolean(downloadingFormat)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+          >
+            <FileText className="h-4 w-4" />
+            <span>{downloadingFormat === 'csv' ? 'Đang xuất CSV...' : 'Xuất CSV (.csv)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void loadPreview()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Làm mới xem trước</span>
+          </button>
+        </div>
       </div>
 
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -236,6 +316,44 @@ export function AuthorityExportPage() {
           <span>Đặt lại</span>
         </button>
       </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{notice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotice('')}
+            className="text-xs font-semibold underline cursor-pointer shrink-0"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
+      {downloadError && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{downloadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDownloadError('')}
+            className="text-xs font-semibold underline cursor-pointer shrink-0"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
       {error && (
         <div
