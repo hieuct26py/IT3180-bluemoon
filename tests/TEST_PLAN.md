@@ -190,8 +190,8 @@ Mỗi API có các nhóm ca sau. Nhóm nào không áp dụng thì bỏ.
 |  16 | `POST`   | `/households`                             | FR-06 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
 |  17 | `GET`    | `/households/{id}`                        | FR-06 |      401       |  ✅   |     ✅     |  ✅   | Khớp (main)                     |
 |  18 | `PATCH`  | `/households/{id}`                        | FR-06 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
-|  19 | `POST`   | `/households/{id}/split`                  | FR-07 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #21)                   |
-|  20 | `PATCH`  | `/households/{id}/change-head`            | FR-08 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #21)                   |
+|  19 | `POST`   | `/households/{id}/split`                  | FR-07 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
+|  20 | `PATCH`  | `/households/{id}/change-head`            | FR-08 |      401       |  ✅   |    403     |  ✅   | Khớp (main)                     |
 |  21 | `GET`    | `/residents`                              | FR-09 |      401       |  ✅   |     ✅     |  ✅   | Khớp (PR #22)                   |
 |  22 | `POST`   | `/residents`                              | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #22)                   |
 |  23 | `PATCH`  | `/residents/{id}`                         | FR-09 |      401       |  ✅   |    403     |  ✅   | Khớp (PR #22)                   |
