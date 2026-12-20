@@ -1,10 +1,13 @@
-# BlueMoon Apartment Management System — Database ERD v1
+# BlueMoon Apartment Management System — Database ERD v2
 
-- **Phiên bản:** `v1.0` (Khóa cấu trúc 15 bảng chuẩn 3NF từ Tuần 1: 13 bảng v1.0 + 2 bảng mở rộng v2.0)
+- **Phiên bản:** `v2.0` (Đầy đủ 15 bảng chuẩn 3NF: 13 bảng v1.0 + 2 bảng mở rộng v2.0 kích hoạt ở Sprint 2)
 - **Hệ quản trị CSDL:** PostgreSQL + Prisma ORM (`backend/prisma/schema.prisma`)
 - **Migration baseline:** `20261215105454_init`
+- **Dữ liệu mẫu & Reset DB:** `backend/prisma/seed.js` (Seed v2 kỳ thu `2026-10`) & `backend/prisma/resetSeed.js` (`npm --prefix backend run prisma:reset-seed`)
 
-![BlueMoon Database ERD v1](./erd-v1.png)
+![BlueMoon Database ERD v2](./erd-v2.png)
+
+> Lưu ý: Phiên bản baseline Tuần 1 được lưu tại [`./erd-v1.png`](./erd-v1.png) để đối chiếu lịch sử thiết kế.
 
 ## 1. Sơ đồ quan hệ thực thể (Mermaid `erDiagram`)
 
@@ -300,3 +303,27 @@ erDiagram
 | `residents` | Tìm kiếm theo tên, lọc nhân khẩu đang ở theo hộ | `cccd` (`UNIQUE`), `@@index([householdId, isActive])`, `@@index([fullName])` |
 | `fee_types` | Lọc khoản thu đang hiệu lực theo `category` (`MANDATORY`, `VOLUNTARY`...) | `code` (`UNIQUE`), `@@index([category, isActive])` |
 | `invoices` & `payments` | Tra cứu công nợ theo kỳ thu/hộ, chống thu trùng qua `idempotencyKey` | `@@unique([billingPeriodId, householdId])`, `@@index([householdId, status])`, `idempotency_key` (`UNIQUE`), `@@index([householdId, paymentDate])` |
+| `vehicles` | Đếm số xe đang hoạt động theo hộ khẩu tính phí gửi xe, tra cứu biển số | `@@index([householdId, isActive])`, `@@index([licensePlate])` |
+| `utility_bills` | Ngăn trùng chỉ số Điện/Nước/Internet theo căn hộ & kỳ thu, lọc theo loại dịch vụ | `@@unique([billingPeriodId, apartmentId, utilityType])`, `@@index([billingPeriodId, utilityType])`, `@@index([apartmentId])` |
+
+## 6. Chi tiết Mở rộng v2.0 (`vehicles`, `utility_bills`) & Dữ liệu mẫu Seed v2
+
+### 6.1. Quan hệ và vòng đời nghiệp vụ v2.0
+
+1. **Quản lý phương tiện gửi xe (`vehicles`):**
+   - Liên kết `N-1` tới `households` (`onDelete: Restrict`) để phục vụ tính phí gửi xe theo phương thức `PER_VEHICLE` (`PARKING_MOTORBIKE`, `PARKING_CAR`).
+   - Hỗ trợ ngừng gửi xe mềm qua cờ `is_active = false` và ngày ngừng `unregistered_at`, bảo toàn lịch sử đối soát các kỳ thu trước.
+2. **Thu hộ Điện – Nước – Internet (`utility_bills`):**
+   - Liên kết `N-1` tới `billing_periods` (`onDelete: Restrict`) và `apartments` (`onDelete: Restrict`), khóa duy nhất bộ ba `(billing_period_id, apartment_id, utility_type)` để đảm bảo mỗi căn hộ chỉ có tối đa 1 bản ghi cho mỗi loại dịch vụ trong một kỳ thu.
+   - Vòng đời trạng thái `IMPORTED → BILLED → PAID`: dữ liệu chỉ số `old_index`, `new_index` và thành tiền `amount` được import ở trạng thái `IMPORTED`, chuyển sang `BILLED` khi ghép vào `invoice_items` (gắn với `FeeType` có `calculation_method = UTILITY_IMPORT`), và chuyển `PAID` khi hóa đơn tương ứng được thanh toán đủ.
+
+### 6.2. Bộ dữ liệu mẫu Seed v2 (`seed.js`) & Thứ tự Reset an toàn (`resetSeed.js`)
+
+- **Seed v2 idempotent (`npm --prefix backend run prisma:seed`):**
+  - **Hệ thống & Cư dân:** 3 tài khoản RBAC (`admin`, `accountant`, `staff`), 4 căn hộ (`K101`, `601`, `602`, `P3001`), 3 hộ khẩu đang cư trú (`HK-K101`, `HK-601`, `HK-P3001`), 4 nhân khẩu mẫu (không chứa PII thật).
+  - **Danh mục khoản thu (8 `FeeType`):** 5 khoản v1.0 (`SERVICE_FEE`, `MANAGEMENT_FEE`, `PARKING_MOTORBIKE`, `PARKING_CAR`, `VOLUNTARY_POOR_FUND`) + 3 khoản thu hộ v2.0 (`UTILITY_ELECTRICITY`, `UTILITY_WATER`, `UTILITY_INTERNET`).
+  - **Mở rộng v2.0 & Hóa đơn:** 5 phương tiện (`MOTORBIKE`, `CAR`, gồm 1 xe đã ngừng gửi `isActive = false`), kỳ thu `2026-10`, 9 bản ghi `UtilityBill` phủ đủ 3 trạng thái (`PAID`, `BILLED`, `IMPORTED`), 3 hóa đơn (`PAID`, `PARTIAL`, `UNPAID`) kèm 15 `InvoiceItem` snapshot và 3 phiếu thu `Payment` (gồm 1 phiếu đóng góp quỹ `VOLUNTARY`).
+- **Reset sạch DB (`npm --prefix backend run prisma:reset-seed`):**
+  - Chặn chạy trên `NODE_ENV=production` (trừ khi bật `ALLOW_PRODUCTION_RESET=true`).
+  - Xóa toàn bộ 15 bảng trong một `prisma.$transaction` theo thứ tự tôn trọng ràng buộc `onDelete: Restrict`:
+    `payments` → `invoice_items` → `invoices` → `utility_bills` → `billing_periods` → `fee_types` → `vehicles` → `temporary_residences` → `resident_histories` → gỡ `households.head_resident_id = null` → `residents` → `households` → `apartments` → `audit_logs` → `refresh_tokens` → `users`, sau đó tự động gọi lại `seedDatabase(prisma)`.
