@@ -168,4 +168,53 @@ describe('HouseholdDetailPage', () => {
     );
     expect(await screen.findByText(/HK-602/)).toBeInTheDocument();
   });
+
+  it('loads all apartment pages in split-household modal and submits page-2 apartment', async () => {
+    vi.spyOn(residentService, 'getHouseholdPaymentHistory').mockResolvedValue({
+      data: [],
+      meta: null,
+    });
+    const getApartmentsSpy = vi
+      .spyOn(residentService, 'getApartments')
+      .mockResolvedValueOnce({
+        data: [{ id: 'apt-100', code: '100', floor: 1 }],
+        meta: { page: 1, limit: 100, total: 101, totalPages: 2 },
+      })
+      .mockResolvedValueOnce({
+        data: [{ id: 'apt-101', code: '101', floor: 10 }],
+        meta: { page: 2, limit: 100, total: 101, totalPages: 2 },
+      });
+    const splitSpy = vi.spyOn(residentService, 'splitHousehold').mockResolvedValue({
+      data: {
+        sourceHousehold: SAMPLE_HOUSEHOLD,
+        newHousehold: { id: 'hh-3', householdCode: 'HK-101' },
+      },
+      meta: null,
+    });
+
+    renderDetail();
+    expect(await screen.findByRole('button', { name: /Tách hộ/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tách hộ/i }));
+    await waitFor(() => expect(screen.getByText('101 — Tầng 10')).toBeInTheDocument());
+    expect(getApartmentsSpy).toHaveBeenNthCalledWith(1, { page: 1, limit: 100 });
+    expect(getApartmentsSpy).toHaveBeenNthCalledWith(2, { page: 2, limit: 100 });
+
+    fireEvent.change(screen.getByLabelText('Mã hộ khẩu mới'), { target: { value: 'hk-101' } });
+    fireEvent.change(screen.getByLabelText('Căn hộ đích'), { target: { value: 'apt-101' } });
+    fireEvent.click(screen.getByLabelText(/Lê Thị Bình/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận tách hộ' }));
+
+    await waitFor(() =>
+      expect(splitSpy).toHaveBeenCalledWith(
+        'hh-1',
+        expect.objectContaining({
+          householdCode: 'HK-101',
+          apartmentId: 'apt-101',
+          residentIds: ['res-2'],
+          newHeadResidentId: 'res-2',
+        })
+      )
+    );
+  });
 });
