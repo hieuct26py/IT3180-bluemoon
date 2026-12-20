@@ -1,7 +1,7 @@
 [
   {
     "id": "00000000-0000-4000-a008-000000000001",
-    "receiptCode": "PT-2026-10-001",
+    "receiptCode": "PT-202610-A00001",
     "idempotencyKey": "seed-payment-1",
     "householdId": "00000000-0000-4000-a002-000000000001",
     "invoiceId": "00000000-0000-4000-a006-000000000101",
@@ -19,7 +19,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000002",
-    "receiptCode": "PT-2026-10-002",
+    "receiptCode": "PT-202610-A00002",
     "idempotencyKey": "seed-payment-2",
     "householdId": "00000000-0000-4000-a002-000000000002",
     "invoiceId": "00000000-0000-4000-a006-000000000102",
@@ -37,7 +37,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000003",
-    "receiptCode": "PT-2026-10-003",
+    "receiptCode": "PT-202610-A00003",
     "idempotencyKey": "seed-payment-3",
     "householdId": "00000000-0000-4000-a002-000000000003",
     "invoiceId": "00000000-0000-4000-a006-000000000103",
@@ -55,7 +55,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000004",
-    "receiptCode": "PT-2026-10-004",
+    "receiptCode": "PT-202610-A00004",
     "idempotencyKey": "seed-payment-4",
     "householdId": "00000000-0000-4000-a002-000000000004",
     "invoiceId": "00000000-0000-4000-a006-000000000104",
@@ -73,7 +73,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000005",
-    "receiptCode": "PT-2026-10-005",
+    "receiptCode": "PT-202610-A00005",
     "idempotencyKey": "seed-payment-5",
     "householdId": "00000000-0000-4000-a002-000000000005",
     "invoiceId": "00000000-0000-4000-a006-000000000105",
@@ -91,7 +91,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000006",
-    "receiptCode": "PT-2026-10-006",
+    "receiptCode": "PT-202610-A00006",
     "idempotencyKey": "seed-payment-6",
     "householdId": "00000000-0000-4000-a002-000000000005",
     "invoiceId": "00000000-0000-4000-a006-000000000105",
@@ -109,7 +109,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000007",
-    "receiptCode": "PT-2026-10-007",
+    "receiptCode": "PT-202610-A00007",
     "idempotencyKey": "seed-payment-7",
     "householdId": "00000000-0000-4000-a002-000000000006",
     "invoiceId": "00000000-0000-4000-a006-000000000106",
@@ -127,7 +127,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000008",
-    "receiptCode": "PT-2026-10-008",
+    "receiptCode": "PT-202610-A00008",
     "idempotencyKey": "seed-payment-8",
     "householdId": "00000000-0000-4000-a002-000000000007",
     "invoiceId": "00000000-0000-4000-a006-000000000107",
@@ -145,7 +145,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000009",
-    "receiptCode": "PT-2026-10-009",
+    "receiptCode": "PT-202610-A00009",
     "idempotencyKey": "seed-payment-9",
     "householdId": "00000000-0000-4000-a002-000000000008",
     "invoiceId": "00000000-0000-4000-a006-000000000108",
@@ -163,7 +163,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000010",
-    "receiptCode": "PT-2026-10-010",
+    "receiptCode": "PT-202610-A0000A",
     "idempotencyKey": "seed-payment-10",
     "householdId": "00000000-0000-4000-a002-000000000009",
     "invoiceId": "00000000-0000-4000-a006-000000000109",
@@ -181,7 +181,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000011",
-    "receiptCode": "PT-2026-10-011",
+    "receiptCode": "PT-202610-A0000B",
     "idempotencyKey": "seed-payment-11",
     "householdId": "00000000-0000-4000-a002-000000000010",
     "invoiceId": "00000000-0000-4000-a006-000000000110",
@@ -199,7 +199,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000012",
-    "receiptCode": "PT-2026-10-012",
+    "receiptCode": "PT-202610-A0000C",
     "idempotencyKey": "seed-payment-12",
     "householdId": "00000000-0000-4000-a002-000000000011",
     "invoiceId": "00000000-0000-4000-a006-000000000111",
@@ -217,7 +217,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000013",
-    "receiptCode": "PT-2026-10-013",
+    "receiptCode": "PT-202610-A0000D",
     "idempotencyKey": "seed-payment-13",
     "householdId": "00000000-0000-4000-a002-000000000013",
     "invoiceId": "00000000-0000-4000-a006-000000000113",
@@ -235,7 +235,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000014",
-    "receiptCode": "PT-2026-10-014",
+    "receiptCode": "PT-202610-A0000E",
     "idempotencyKey": "seed-payment-14",
     "householdId": "00000000-0000-4000-a002-000000000012",
     "invoiceId": "00000000-0000-4000-a006-000000000112",
@@ -253,7 +253,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000015",
-    "receiptCode": "PT-2026-11-001",
+    "receiptCode": "PT-202611-A0000F",
     "idempotencyKey": "seed-payment-15",
     "householdId": "00000000-0000-4000-a002-000000000001",
     "invoiceId": "00000000-0000-4000-a006-000000000201",
@@ -271,7 +271,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000016",
-    "receiptCode": "PT-2026-11-002",
+    "receiptCode": "PT-202611-A00010",
     "idempotencyKey": "seed-payment-16",
     "householdId": "00000000-0000-4000-a002-000000000002",
     "invoiceId": "00000000-0000-4000-a006-000000000202",
@@ -289,7 +289,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000017",
-    "receiptCode": "PT-2026-11-003",
+    "receiptCode": "PT-202611-A00011",
     "idempotencyKey": "seed-payment-17",
     "householdId": "00000000-0000-4000-a002-000000000004",
     "invoiceId": "00000000-0000-4000-a006-000000000204",
@@ -307,7 +307,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000018",
-    "receiptCode": "PT-2026-11-004",
+    "receiptCode": "PT-202611-A00012",
     "idempotencyKey": "seed-payment-18",
     "householdId": "00000000-0000-4000-a002-000000000007",
     "invoiceId": "00000000-0000-4000-a006-000000000207",
@@ -325,7 +325,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000019",
-    "receiptCode": "PT-2026-10-VOL-001",
+    "receiptCode": "PT-202610-A00013",
     "idempotencyKey": "seed-payment-19",
     "householdId": "00000000-0000-4000-a002-000000000001",
     "invoiceId": null,
@@ -343,7 +343,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000020",
-    "receiptCode": "PT-2026-10-VOL-002",
+    "receiptCode": "PT-202610-A00014",
     "idempotencyKey": "seed-payment-20",
     "householdId": "00000000-0000-4000-a002-000000000002",
     "invoiceId": null,
@@ -361,7 +361,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000021",
-    "receiptCode": "PT-2026-10-VOL-003",
+    "receiptCode": "PT-202610-A00015",
     "idempotencyKey": "seed-payment-21",
     "householdId": "00000000-0000-4000-a002-000000000004",
     "invoiceId": null,
@@ -379,7 +379,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000022",
-    "receiptCode": "PT-2026-11-VOL-001",
+    "receiptCode": "PT-202611-A00016",
     "idempotencyKey": "seed-payment-22",
     "householdId": "00000000-0000-4000-a002-000000000001",
     "invoiceId": null,
@@ -397,7 +397,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000023",
-    "receiptCode": "PT-2026-11-VOL-002",
+    "receiptCode": "PT-202611-A00017",
     "idempotencyKey": "seed-payment-23",
     "householdId": "00000000-0000-4000-a002-000000000006",
     "invoiceId": null,
@@ -415,7 +415,7 @@
   },
   {
     "id": "00000000-0000-4000-a008-000000000024",
-    "receiptCode": "PT-2026-11-VOL-003",
+    "receiptCode": "PT-202611-A00018",
     "idempotencyKey": "seed-payment-24",
     "householdId": "00000000-0000-4000-a002-000000000009",
     "invoiceId": null,

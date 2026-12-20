@@ -1393,10 +1393,6 @@ paths:
           in: query
           description: Tìm theo mã phiếu, tên người nộp, mã hộ hoặc mã căn hộ
           schema: { type: string, maxLength: 100 }
-        - name: kind
-          in: query
-          description: '`INVOICE` là thu hóa đơn, `VOLUNTARY` là góp quỹ'
-          schema: { type: string, enum: [INVOICE, VOLUNTARY] }
         - name: householdId
           in: query
           schema: { type: string, format: uuid }
@@ -1405,10 +1401,7 @@ paths:
           schema: { type: string, format: uuid }
         - name: feeTypeId
           in: query
-          schema: { type: string, format: uuid }
-        - name: billingPeriodId
-          in: query
-          description: Phiếu thu của hóa đơn thuộc kỳ này
+          description: Phiếu góp vào quỹ này
           schema: { type: string, format: uuid }
         - name: status
           in: query
@@ -1416,14 +1409,6 @@ paths:
         - name: method
           in: query
           schema: { $ref: '#/components/schemas/PaymentMethod' }
-        - name: from
-          in: query
-          description: Từ ngày nộp (bao gồm)
-          schema: { type: string, format: date }
-        - name: to
-          in: query
-          description: Đến ngày nộp (bao gồm), không được trước `from`
-          schema: { type: string, format: date }
       responses:
         '200':
           description: Danh sách phiếu thu
@@ -1447,12 +1432,13 @@ paths:
         FR-15. Gửi đúng một trong hai trường: `invoiceId` để thu hóa đơn, `feeTypeId` để góp quỹ tự nguyện.
         Ghi phiếu thu, cập nhật hóa đơn và Audit Log trong cùng một transaction.
 
-        - Thu hóa đơn: được nộp đủ hoặc nộp một phần, không vượt số còn nợ (`totalAmount - paidAmount`).
-          Hóa đơn chuyển `UNPAID → PARTIAL → PAID`. Vẫn thu được khi kỳ đã chốt sổ.
-        - Góp quỹ: hộ phải `ACTIVE`, quỹ phải đang áp dụng. Số tiền bất kỳ lớn hơn 0.
-        - Chống ghi trùng: client tạo một `Idempotency-Key` cho mỗi lần lập phiếu và gửi lại đúng key đó
-          khi thử lại. Cùng key và cùng nội dung thì trả lại phiếu đã ghi (200, header
-          `Idempotent-Replayed: true`), không ghi thêm. Cùng key nhưng khác nội dung thì trả 409.
+        - Thu hóa đơn: hóa đơn phải thuộc `householdId` đã gửi. Được nộp đủ hoặc nộp một phần,
+          không vượt số còn nợ (`totalAmount - paidAmount`). Hóa đơn chuyển `UNPAID → PARTIAL → PAID`.
+        - Góp quỹ: `feeTypeId` phải là quỹ `VOLUNTARY` đang áp dụng. Số tiền bất kỳ lớn hơn 0.
+        - Chống ghi trùng: client tạo một khóa cho mỗi lần lập phiếu, gửi ở header `Idempotency-Key`
+          (hoặc trường `idempotencyKey` trong body) và gửi lại đúng khóa đó khi thử lại.
+          Cùng khóa, cùng hộ, cùng số tiền và cùng hóa đơn hoặc quỹ thì trả lại phiếu đã ghi
+          (200, `idempotentReplay: true`), không ghi thêm. Cùng khóa nhưng khác nội dung thì trả 409.
       x-roles: [ADMIN, ACCOUNTANT]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1463,23 +1449,21 @@ paths:
             schema: { $ref: '#/components/schemas/CreatePaymentRequest' }
       responses:
         '201':
-          description: Đã ghi phiếu thu
+          description: Đã ghi phiếu thu, `idempotentReplay = false`
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PaymentResponse' }
         '200':
-          description: Key đã dùng với cùng nội dung, trả lại phiếu đã ghi trước đó
-          headers:
-            Idempotent-Replayed:
-              schema: { type: string, enum: ['true'] }
+          description: Khóa đã dùng với cùng nội dung, trả lại phiếu đã ghi trước đó, `idempotentReplay = true`
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PaymentResponse' }
         '400':
           description: |
-            Dữ liệu không hợp lệ (`VALIDATION_ERROR`), thiếu header (`IDEMPOTENCY_KEY_REQUIRED`),
-            hóa đơn, quỹ hoặc hộ không dùng được (`INVALID_REFERENCE`) hoặc nộp vượt số còn nợ
-            (`AMOUNT_EXCEEDS_REMAINING`)
+            Dữ liệu không hợp lệ hoặc gửi cả hai, không gửi cái nào trong `invoiceId`, `feeTypeId`
+            (`VALIDATION_ERROR`), thiếu khóa chống trùng (`MISSING_IDEMPOTENCY_KEY`), hóa đơn không
+            thuộc hộ đã chọn (`INVOICE_HOUSEHOLD_MISMATCH`) hoặc `feeTypeId` không phải quỹ tự nguyện
+            (`INVALID_VOLUNTARY_FEE`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1488,14 +1472,20 @@ paths:
                 data: null
                 meta: null
                 error:
-                  code: AMOUNT_EXCEEDS_REMAINING
-                  message: Số tiền nộp vượt quá số còn nợ của hóa đơn (450.000 đ).
+                  code: MISSING_IDEMPOTENCY_KEY
+                  message: Thiếu khóa chống trùng lặp Idempotency-Key.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Không tìm thấy hộ, hóa đơn hoặc quỹ (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '409':
           description: |
-            Hóa đơn đã nộp đủ (`INVOICE_ALREADY_PAID`) hoặc key đã dùng cho nội dung khác
-            (`IDEMPOTENCY_KEY_REUSED`)
+            Hóa đơn đã nộp đủ (`INVOICE_ALREADY_PAID`), nộp vượt số còn nợ (`OVERPAYMENT`),
+            quỹ đã ngừng (`INACTIVE_FEE_TYPE`) hoặc khóa đã dùng cho nội dung khác
+            (`IDEMPOTENCY_KEY_CONFLICT`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1504,8 +1494,8 @@ paths:
                 data: null
                 meta: null
                 error:
-                  code: IDEMPOTENCY_KEY_REUSED
-                  message: Idempotency-Key đã được dùng cho một phiếu thu khác.
+                  code: OVERPAYMENT
+                  message: Số tiền thu vượt quá công nợ còn lại của hóa đơn.
 
   /payments/{id}/receipt:
     get:
@@ -1515,7 +1505,7 @@ paths:
       description: |
         FR-15. Trả JSON để frontend dựng trang in. Phiếu đã hủy vẫn xem được, `status = VOIDED`
         để frontend đóng dấu "Đã hủy".
-      x-roles: [ADMIN, ACCOUNTANT]
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -1818,8 +1808,10 @@ components:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      required: true
-      description: Khóa duy nhất cho một lần lập phiếu, nên dùng UUID. Gửi lại đúng khóa này khi thử lại
+      required: false
+      description: |
+        Khóa duy nhất cho một lần lập phiếu, nên dùng UUID. Gửi lại đúng khóa này khi thử lại.
+        Bắt buộc gửi ở header này hoặc ở trường `idempotencyKey` trong body, nếu thiếu cả hai thì trả 400
       schema: { type: string, minLength: 1, maxLength: 100 }
     ExportFormat:
       name: format
@@ -2463,7 +2455,11 @@ components:
         - collectedBy
       properties:
         id: { type: string, format: uuid }
-        receiptCode: { type: string, example: PT-2026-12-001 }
+        receiptCode:
+          type: string
+          description: '`PT-` + năm tháng nộp + 6 ký tự ngẫu nhiên'
+          example: PT-202612-A1B2C3
+        idempotencyKey: { type: string, maxLength: 100 }
         householdId: { type: string, format: uuid }
         invoiceId:
           type: string
@@ -2494,35 +2490,70 @@ components:
             id: { type: string, format: uuid }
             username: { type: string }
             fullName: { type: string }
+    PaymentHousehold:
+      type: object
+      description: Hộ nộp tiền kèm căn hộ và chủ hộ
+      required: [id, householdCode, apartment, headResident]
+      properties:
+        id: { type: string, format: uuid }
+        householdCode: { type: string }
+        apartment:
+          type: object
+          required: [id, code, floor]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            floor: { type: integer }
+        headResident:
+          type: object
+          nullable: true
+          required: [id, fullName, phone]
+          properties:
+            id: { type: string, format: uuid }
+            fullName: { type: string }
+            phone: { type: string, nullable: true }
+    PaymentInvoice:
+      type: object
+      description: Hóa đơn của phiếu thu, số liệu ở thời điểm đọc
+      required: [id, invoiceCode, totalAmount, paidAmount, status, billingPeriod]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceCode: { type: string }
+        totalAmount: { $ref: '#/components/schemas/Money' }
+        paidAmount: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        billingPeriod:
+          type: object
+          required: [id, code, name]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string, example: 2026-12 }
+            name: { type: string }
+    PaymentFeeType:
+      type: object
+      required: [id, code, name, category]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/FeeCategory' }
     PaymentDetail:
       allOf:
         - $ref: '#/components/schemas/Payment'
         - type: object
           required: [household, invoice, feeType]
           properties:
-            household:
-              type: object
-              required: [id, householdCode, apartmentCode]
-              properties:
-                id: { type: string, format: uuid }
-                householdCode: { type: string }
-                apartmentCode: { type: string }
+            household: { $ref: '#/components/schemas/PaymentHousehold' }
             invoice:
               type: object
               nullable: true
-              required: [id, invoiceCode, billingPeriodCode]
-              properties:
-                id: { type: string, format: uuid }
-                invoiceCode: { type: string }
-                billingPeriodCode: { type: string }
+              description: '`null` khi góp quỹ'
+              allOf: [{ $ref: '#/components/schemas/PaymentInvoice' }]
             feeType:
               type: object
               nullable: true
-              required: [id, code, name]
-              properties:
-                id: { type: string, format: uuid }
-                code: { type: string }
-                name: { type: string }
+              description: '`null` khi thu hóa đơn'
+              allOf: [{ $ref: '#/components/schemas/PaymentFeeType' }]
     Receipt:
       type: object
       required:
@@ -2549,47 +2580,23 @@ components:
         status: { $ref: '#/components/schemas/PaymentStatus' }
         voidReason: { type: string, nullable: true }
         voidedAt: { type: string, format: date-time, nullable: true }
-        household:
-          type: object
-          required: [householdCode, apartmentCode, headResidentName]
-          properties:
-            householdCode: { type: string }
-            apartmentCode: { type: string }
-            headResidentName: { type: string, nullable: true }
+        household: { $ref: '#/components/schemas/PaymentHousehold' }
         invoice:
           type: object
           nullable: true
-          description: Tình trạng hóa đơn ở thời điểm xem biên lai
-          required:
-            [invoiceCode, billingPeriodCode, billingPeriodName, totalAmount, paidAmount, items]
-          properties:
-            invoiceCode: { type: string }
-            billingPeriodCode: { type: string }
-            billingPeriodName: { type: string }
-            totalAmount: { $ref: '#/components/schemas/Money' }
-            paidAmount: { $ref: '#/components/schemas/Money' }
-            items:
-              type: array
-              items:
-                type: object
-                required: [feeName, quantity, unitPrice, amount]
-                properties:
-                  feeName: { type: string }
-                  quantity: { type: number }
-                  unitPrice: { $ref: '#/components/schemas/Money' }
-                  amount: { $ref: '#/components/schemas/Money' }
+          allOf: [{ $ref: '#/components/schemas/PaymentInvoice' }]
         feeType:
           type: object
           nullable: true
-          required: [code, name]
-          properties:
-            code: { type: string }
-            name: { type: string }
+          allOf: [{ $ref: '#/components/schemas/PaymentFeeType' }]
         collectedBy:
           type: object
-          required: [fullName]
+          required: [id, username, fullName, role]
           properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
             fullName: { type: string }
+            role: { $ref: '#/components/schemas/UserRole' }
     StatsAmounts:
       type: object
       required: [totalDue, totalCollected, totalOutstanding, completionRate]
@@ -2825,27 +2832,39 @@ components:
           description: Chỉ lập hóa đơn cho hộ chưa có hóa đơn trong kỳ
     CreatePaymentRequest:
       type: object
-      required: [payerName, amount]
+      required: [householdId, payerName, amount]
       description: Gửi đúng một trong hai trường `invoiceId` hoặc `feeTypeId`
       properties:
-        invoiceId: { type: string, format: uuid, description: Hóa đơn cần thu }
-        feeTypeId: { type: string, format: uuid, description: Quỹ tự nguyện đang áp dụng }
-        householdId:
+        householdId: { type: string, format: uuid, description: Hộ nộp tiền }
+        invoiceId:
           type: string
           format: uuid
-          description: Bắt buộc khi góp quỹ. Khi thu hóa đơn có thể bỏ trống, nếu gửi phải là hộ của hóa đơn
+          nullable: true
+          description: Hóa đơn cần thu, phải thuộc `householdId`
+        feeTypeId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Quỹ tự nguyện đang áp dụng
         payerName: { type: string, minLength: 1, maxLength: 120 }
         amount: { type: integer, minimum: 1, description: Số tiền VND nguyên đồng }
-        method: { $ref: '#/components/schemas/PaymentMethod' }
+        method:
+          allOf: [{ $ref: '#/components/schemas/PaymentMethod' }]
+          default: CASH
         paymentDate:
           type: string
           format: date-time
-          description: Mặc định là thời điểm gửi, không được ở tương lai
+          description: Mặc định là thời điểm gửi
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Chỉ dùng khi không gửi được header `Idempotency-Key`
     VoidPaymentRequest:
       type: object
       required: [voidReason]
       properties:
-        voidReason: { type: string, minLength: 1, maxLength: 500, example: Ghi nhầm số tiền }
+        voidReason: { type: string, minLength: 3, maxLength: 500, example: Ghi nhầm số tiền }
 
     FeeTypeResponse:
       allOf:
@@ -2874,14 +2893,12 @@ components:
           properties:
             data:
               type: object
-              required: [payment, invoice]
+              required: [payment]
               properties:
                 payment: { $ref: '#/components/schemas/PaymentDetail' }
-                invoice:
-                  type: object
-                  nullable: true
-                  description: Hóa đơn sau khi cập nhật, `null` khi góp quỹ
-                  allOf: [{ $ref: '#/components/schemas/Invoice' }]
+                idempotentReplay:
+                  type: boolean
+                  description: Chỉ có ở `POST /payments`. `true` khi trả lại phiếu đã ghi bằng cùng khóa
 
     SuccessEnvelope:
       type: object

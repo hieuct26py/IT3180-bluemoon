@@ -130,7 +130,7 @@
     "entityType": "Payment",
     "entityId": "00000000-0000-4000-a008-000000000005",
     "detail": {
-      "receiptCode": "PT-2026-10-005",
+      "receiptCode": "PT-202610-A00005",
       "amount": 99000,
       "invoiceCode": "INV-2026-10-HK-702",
       "newInvoiceStatus": "PARTIAL"
@@ -148,7 +148,7 @@
     "entityType": "Payment",
     "entityId": "00000000-0000-4000-a008-000000000005",
     "detail": {
-      "receiptCode": "PT-2026-10-005",
+      "receiptCode": "PT-202610-A00005",
       "amount": 99000,
       "voidReason": "Ghi nhầm số tiền",
       "newInvoiceStatus": "UNPAID"
