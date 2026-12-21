@@ -93,18 +93,20 @@
     "id": "00000000-0000-4000-9000-000000000007",
     "action": "FEE_PRICE_UPDATED",
     "entityType": "FeeType",
-    "entityId": "mock-fee-service",
+    "entityId": "00000000-0000-4000-a005-000000000001",
     "detail": {
       "code": "SERVICE_FEE",
-      "oldPrice": 4500,
-      "newPrice": 5000
+      "previousUnitPrice": 4500,
+      "newUnitPrice": 5000,
+      "previousIsActive": true,
+      "newIsActive": true
     },
     "actor": {
       "id": "00000000-0000-4000-8000-000000000002",
       "username": "accountant",
       "fullName": "Kế Toán BQT"
     },
-    "createdAt": "2026-12-09T03:00:00.000Z"
+    "createdAt": "2026-12-01T02:00:00.000Z"
   },
   {
     "id": "00000000-0000-4000-9000-000000000008",
@@ -126,32 +128,37 @@
     "id": "00000000-0000-4000-9000-000000000009",
     "action": "PAYMENT_RECORDED",
     "entityType": "Payment",
-    "entityId": "mock-payment-1",
+    "entityId": "00000000-0000-4000-a008-000000000005",
     "detail": {
-      "amount": 906000,
-      "method": "CASH"
+      "receiptCode": "PT-202610-A00005",
+      "amount": 99000,
+      "invoiceCode": "INV-2026-10-HK-702",
+      "newInvoiceStatus": "PARTIAL"
     },
     "actor": {
       "id": "00000000-0000-4000-8000-000000000002",
       "username": "accountant",
       "fullName": "Kế Toán BQT"
     },
-    "createdAt": "2026-12-11T03:00:00.000Z"
+    "createdAt": "2026-10-13T03:00:00.000Z"
   },
   {
     "id": "00000000-0000-4000-9000-000000000010",
     "action": "PAYMENT_VOIDED",
     "entityType": "Payment",
-    "entityId": "mock-payment-1",
+    "entityId": "00000000-0000-4000-a008-000000000005",
     "detail": {
-      "reason": "Nhập sai số tiền"
+      "receiptCode": "PT-202610-A00005",
+      "amount": 99000,
+      "voidReason": "Ghi nhầm số tiền",
+      "newInvoiceStatus": "UNPAID"
     },
     "actor": {
       "id": "00000000-0000-4000-8000-000000000002",
       "username": "accountant",
       "fullName": "Kế Toán BQT"
     },
-    "createdAt": "2026-12-12T03:00:00.000Z"
+    "createdAt": "2026-10-13T04:00:00.000Z"
   },
   {
     "id": "00000000-0000-4000-9000-000000000011",
