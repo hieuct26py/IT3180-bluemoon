@@ -83,6 +83,7 @@ export function useAction() {
     busy,
     error,
     setError,
+    setNotice,
     toast: <Toast tone="success" message={notice} onDismiss={() => setNotice('')} />,
   };
 }

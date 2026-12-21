@@ -19,7 +19,7 @@ import { financeService as api, type Fee } from '../services/financeService';
 export function VoluntaryCampaignPage() {
   const { table, refresh, filter } = useFinanceList(api.campaigns);
   const stats = useResource(api.campaignStats, 'voluntary');
-  const { run, busy, error, setError, toast } = useAction();
+  const { run, busy, error, setError, setNotice, toast } = useAction();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Fee | null>(null);
   const totals = new Map(stats.data?.map((t) => [t.feeTypeId, t]));
@@ -27,6 +27,11 @@ export function VoluntaryCampaignPage() {
     if (!selected) return;
     try {
       await api.updateFee(selected.id, { isActive: !selected.isActive });
+      setNotice(
+        selected.isActive
+          ? 'Đã dừng nhận đóng góp cho ' + selected.name + '.'
+          : 'Đã mở lại ' + selected.name + '.'
+      );
       refresh();
       stats.refresh();
     } catch (e) {
@@ -59,6 +64,7 @@ export function VoluntaryCampaignPage() {
           className={primary}
           onClick={() => {
             setError('');
+            setNotice('');
             setOpen(true);
           }}
         >
@@ -122,6 +128,7 @@ export function VoluntaryCampaignPage() {
                 aria-label={(r.isActive ? 'Dừng nhận' : 'Mở lại') + ' ' + r.name}
                 onClick={() => {
                   setError('');
+                  setNotice('');
                   setSelected(r);
                 }}
               >
@@ -160,6 +167,7 @@ export function VoluntaryCampaignPage() {
           isOpen
           title={selected.isActive ? 'Dừng nhận đóng góp?' : 'Mở lại quỹ?'}
           message={selected.name}
+          danger={selected.isActive}
           onClose={() => setSelected(null)}
           onConfirm={toggle}
           errorMessage={error || undefined}

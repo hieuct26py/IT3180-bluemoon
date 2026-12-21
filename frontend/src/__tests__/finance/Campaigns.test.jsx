@@ -40,9 +40,11 @@ it('requires confirmation before stopping a campaign', async () => {
   const update = vi.spyOn(api, 'updateFee').mockResolvedValue({});
   render(<VoluntaryCampaignPage />);
   fireEvent.click(await screen.findByText('Dừng nhận'));
+  expect(screen.getByText('Xác nhận')).toHaveClass('bg-red-600');
   expect(update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Xác nhận'));
-  await waitFor(() => expect(update).toHaveBeenCalledWith('q', { isActive: false }));
+  expect(await screen.findByText('Đã dừng nhận đóng góp cho Quỹ khuyến học.')).toBeVisible();
+  expect(update).toHaveBeenCalledWith('q', { isActive: false });
 });
 it('starts a new voluntary campaign through its dedicated endpoint', async () => {
   const create = vi.spyOn(api, 'createCampaign').mockResolvedValue({});
@@ -94,10 +96,42 @@ it('reopens a stopped campaign and refreshes both amounts and the list', async (
   const update = vi.spyOn(api, 'updateFee').mockResolvedValue({});
   render(<VoluntaryCampaignPage />);
   fireEvent.click(await screen.findByRole('button', { name: 'Mở lại ' + campaign.name }));
+  expect(screen.getByText('Xác nhận')).not.toHaveClass('bg-red-600');
   expect(update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Xác nhận'));
   expect(await screen.findByText('Đang nhận')).toBeVisible();
+  expect(screen.getByText('Đã mở lại Quỹ khuyến học.')).toBeVisible();
   expect(update).toHaveBeenCalledWith('q', { isActive: true });
   expect(api.campaignStats).toHaveBeenCalledTimes(2);
   expect(api.campaigns).toHaveBeenCalledTimes(2);
+});
+it('keeps the dialog on failure and only reports success after a retry', async () => {
+  const update = vi.spyOn(api, 'updateFee')
+    .mockRejectedValueOnce(new Error('Không thể dừng nhận.'))
+    .mockResolvedValueOnce({});
+  render(<VoluntaryCampaignPage />);
+  fireEvent.click(await screen.findByText('Dừng nhận'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không thể dừng nhận.');
+  expect(screen.queryByText(/Đã dừng nhận đóng góp/)).toBeNull();
+  expect(api.campaigns).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByText('Đã dừng nhận đóng góp cho Quỹ khuyến học.')).toBeVisible();
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+it('clears a previous success when the next confirmation is canceled', async () => {
+  api.campaigns.mockResolvedValueOnce({
+    rows: [{ ...campaign, isActive: false }], total: 1, totalPages: 1,
+  });
+  const update = vi.spyOn(api, 'updateFee').mockResolvedValue({});
+  render(<VoluntaryCampaignPage />);
+  fireEvent.click(await screen.findByText('Mở lại'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByText('Đã mở lại Quỹ khuyến học.')).toBeVisible();
+  fireEvent.click(await screen.findByText('Dừng nhận'));
+  fireEvent.click(screen.getByText('Hủy'));
+  expect(screen.queryByText('Đã mở lại Quỹ khuyến học.')).toBeNull();
+  expect(screen.queryByText(/Đã dừng nhận đóng góp/)).toBeNull();
+  expect(update).toHaveBeenCalledOnce();
 });
