@@ -12,6 +12,8 @@ import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
+import { DebtLookupPage } from './pages/DebtLookupPage';
+import { ReportExportPage } from './pages/ReportExportPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -47,24 +49,10 @@ export function App() {
           />
 
           {/* Lookup & Reports (v1.0) */}
-          <Route
-            path="/debt-lookup"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Tra cứu Công nợ"
-                description="Lọc danh sách hộ còn nợ theo kỳ thu, tầng và trạng thái hóa đơn."
-              />
-            )}
-          />
+          <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
           <Route
             path="/reports/export"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Xuất Báo cáo Excel / CSV"
-                description="Kết xuất sổ thu phí tháng và sổ quỹ đóng góp tự nguyện."
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<ReportExportPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/reports/authority"
