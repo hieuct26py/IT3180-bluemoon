@@ -13,6 +13,7 @@ import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
+import { ReportExportPage } from './pages/ReportExportPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -51,13 +52,7 @@ export function App() {
           <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
           <Route
             path="/reports/export"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Xuất Báo cáo Excel / CSV"
-                description="Kết xuất sổ thu phí tháng và sổ quỹ đóng góp tự nguyện."
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<ReportExportPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/reports/authority"
