@@ -10,6 +10,7 @@ import { UserManagementPage } from './pages/UserManagementPage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
+import { VoluntaryCampaignPage } from './pages/VoluntaryCampaignPage';
 import { FeeTypeListPage } from './pages/FeeTypeListPage';
 import { FeeRateHistoryPage } from './pages/FeeRateHistoryPage';
 import { ResidentListPage } from './pages/ResidentListPage';
@@ -69,6 +70,7 @@ export function App() {
             element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
 
+          <Route path="/voluntary-campaigns" element={renderProtectedPage(<VoluntaryCampaignPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
           <Route path="/fee-types" element={renderProtectedPage(<FeeTypeListPage />)} />
           <Route path="/fee-types/history" element={renderProtectedPage(<FeeRateHistoryPage />, [ROLES.ADMIN])} />
 

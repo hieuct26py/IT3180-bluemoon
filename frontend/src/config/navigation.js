@@ -1,4 +1,5 @@
 import {
+  HeartHandshake,
   Tags,
   Building,
   Car,
@@ -89,6 +90,7 @@ export const NAV_GROUPS = [
   {
     group: 'Tài chính',
     items: [
+      { label: 'Quỹ tự nguyện', to: '/voluntary-campaigns', icon: HeartHandshake, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
     ],
   },
