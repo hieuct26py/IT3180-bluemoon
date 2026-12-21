@@ -29,7 +29,7 @@ afterEach(() => {
   delete HTMLDialogElement.prototype.close;
   window.history.replaceState({}, '', '/');
 });
-function open(role, path = '/fee-types') {
+function open(role, path = '/fee-types', extraEvents = []) {
   const calls = vi.fn();
   apiClient.defaults.adapter = async (config) => {
     const { url, method } = config;
@@ -39,6 +39,7 @@ function open(role, path = '/fee-types') {
         ? { user: { id: 'a', role, fullName: 'Test' } }
         : url === '/audit-logs'
           ? [
+              ...extraEvents,
               {
                 id: 'x',
                 actor: { fullName: 'Quản trị viên A' },
@@ -160,4 +161,22 @@ it.each(['ACCOUNTANT', 'STAFF'])('keeps the administrative audit stream private 
   const calls = open(role, '/fee-types/history');
   await waitFor(() => expect(location.pathname).toBe('/'));
   expect(calls.mock.calls.some(([, url]) => url === '/audit-logs')).toBe(false);
+});
+
+it.each([
+  [25000, '25.000 đ'],
+  [0, '0 đ'],
+])('shows the suggested contribution on a new campaign event (%i)', async (amount, label) => {
+  open('ADMIN', '/fee-types/history', [
+    {
+      id: 'fund',
+      actor: null,
+      createdAt: '2026-12-21T01:00:00Z',
+      detail: { action: 'VOLUNTARY_CAMPAIGN_CREATED', code: 'QH', suggestedUnitPrice: amount },
+    },
+  ]);
+  expect(await screen.findByText('Tạo quỹ tự nguyện')).toBeVisible();
+  expect(screen.getByText(label)).toBeVisible();
+  expect(screen.getByText('Mức gợi ý')).toBeVisible();
+  expect(screen.getByText('Đổi đơn giá')).toBeVisible();
 });

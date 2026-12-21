@@ -15,6 +15,7 @@ type RateChange = {
     name?: string;
     previousUnitPrice?: number | null;
     newUnitPrice?: number;
+    suggestedUnitPrice?: number | null;
   };
 };
 
@@ -70,6 +71,7 @@ export function FeeRateHistoryPage() {
             label: 'Nghiệp vụ',
             render: (r: RateChange) => ({
               FEE_TYPE_CREATED: 'Tạo khoản thu',
+              VOLUNTARY_CAMPAIGN_CREATED: 'Tạo quỹ tự nguyện',
               FEE_TYPE_STATUS_UPDATED: 'Đổi trạng thái',
               FEE_TYPE_DEACTIVATED: 'Ngừng áp dụng',
               FEE_PRICE_UPDATED: 'Đổi đơn giá',
@@ -85,7 +87,16 @@ export function FeeRateHistoryPage() {
             key: 'next',
             label: 'Giá mới',
             align: 'right',
-            render: (r: RateChange) => money(r.detail?.newUnitPrice),
+            render: ({ detail }: RateChange) => {
+              if (detail?.action !== 'VOLUNTARY_CAMPAIGN_CREATED') return money(detail?.newUnitPrice);
+              if (detail.suggestedUnitPrice == null) return '—';
+              return (
+                <>
+                  <span>{money(detail.suggestedUnitPrice)}</span>
+                  <small className="block text-slate-500">Mức gợi ý</small>
+                </>
+              );
+            },
           },
           {
             key: 'actor',
