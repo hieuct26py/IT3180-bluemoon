@@ -22,6 +22,8 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { PaymentCollectionPage } from './pages/PaymentCollectionPage';
+import { ReceiptPrintPage } from './pages/ReceiptPrintPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -60,6 +62,9 @@ export function App() {
 
           <Route path="/users" element={renderProtectedPage(<UserManagementPage />, [ROLES.ADMIN])} />
           <Route path="/audit-logs" element={renderProtectedPage(<AuditLogPage />, [ROLES.ADMIN])} />
+
+          <Route path="/payments/collect" element={renderProtectedPage(<PaymentCollectionPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
+          <Route path="/receipts/:id" element={renderProtectedPage(<ReceiptPrintPage />)} />
 
           {/* Lookup & Reports (v1.0) */}
           <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
