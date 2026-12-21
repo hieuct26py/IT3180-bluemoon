@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
@@ -46,8 +46,10 @@ export function ApartmentListPage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const requestIdRef = useRef(0);
 
   const loadApartments = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -56,19 +58,26 @@ export function ApartmentListPage() {
         page,
         limit: 20,
       });
+      if (requestId !== requestIdRef.current) return;
       setApartments(Array.isArray(res.data) ? res.data : []);
       if (res.meta) {
         setMeta(res.meta);
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.response?.data?.error?.message || 'Không thể tải danh sách căn hộ.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters, page]);
 
   useEffect(() => {
     void loadApartments();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadApartments]);
 
   const handleFilterChange = (field, value) => {

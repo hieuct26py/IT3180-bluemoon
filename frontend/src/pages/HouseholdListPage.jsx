@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, Home, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
-import { residentService } from '../services/residentService';
+import { fetchAllApartments, residentService } from '../services/residentService';
+import { getTodayInVietnam } from '../utils/date';
 
 const HOUSEHOLD_STATUS_META = {
   ACTIVE: { label: 'Đang cư trú', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -16,16 +17,18 @@ const INITIAL_FILTERS = {
   status: '',
 };
 
-const INITIAL_FORM = {
-  householdCode: '',
-  apartmentId: '',
-  moveInDate: new Date().toISOString().slice(0, 10),
-  headFullName: '',
-  headCccd: '',
-  headDateOfBirth: '',
-  headGender: 'MALE',
-  headPhone: '',
-};
+function createInitialForm() {
+  return {
+    householdCode: '',
+    apartmentId: '',
+    moveInDate: getTodayInVietnam(),
+    headFullName: '',
+    headCccd: '',
+    headDateOfBirth: '',
+    headGender: 'MALE',
+    headPhone: '',
+  };
+}
 
 function formatDate(value) {
   if (!value) return '—';
@@ -46,11 +49,13 @@ export function HouseholdListPage() {
   const [error, setError] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState(createInitialForm);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const requestIdRef = useRef(0);
 
   const loadHouseholds = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -59,30 +64,37 @@ export function HouseholdListPage() {
         page,
         limit: 20,
       });
+      if (requestId !== requestIdRef.current) return;
       setHouseholds(Array.isArray(res.data) ? res.data : []);
       if (res.meta) {
         setMeta(res.meta);
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.response?.data?.error?.message || 'Không thể tải danh sách hộ khẩu.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters, page]);
 
   useEffect(() => {
     void loadHouseholds();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadHouseholds]);
 
   const openCreateModal = async () => {
-    setForm(INITIAL_FORM);
+    setForm(createInitialForm());
     setFormError('');
     setModalOpen(true);
 
     if (apartments.length === 0) {
       try {
-        const res = await residentService.getApartments({ page: 1, limit: 100 });
-        setApartments(Array.isArray(res.data) ? res.data : []);
+        const items = await fetchAllApartments();
+        setApartments(items);
       } catch {
         // Ignore dropdown preload failure; user still sees form validation if empty.
       }
