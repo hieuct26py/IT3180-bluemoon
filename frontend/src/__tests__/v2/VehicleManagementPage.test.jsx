@@ -1,0 +1,461 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import * as AuthContext from '../../context/AuthContext';
+import { VehicleManagementPage } from '../../pages/VehicleManagementPage';
+import { residentService } from '../../services/residentService';
+import { v2Service } from '../../services/v2Service';
+
+const ACTIVE_CAR = {
+  id: 'veh-1',
+  householdId: 'hh-1',
+  licensePlate: '29A-123.45',
+  vehicleType: 'CAR',
+  isActive: true,
+  registeredAt: '2026-01-10T00:00:00.000Z',
+  unregisteredAt: null,
+  household: {
+    id: 'hh-1',
+    householdCode: 'HK-601',
+    apartment: { id: 'apt-601', code: '601' },
+    headResident: { fullName: 'Nguyễn Văn An' },
+  },
+};
+
+const ACTIVE_MOTORBIKE = {
+  id: 'veh-2',
+  householdId: 'hh-2',
+  licensePlate: '29B1-555.66',
+  vehicleType: 'MOTORBIKE',
+  isActive: true,
+  registeredAt: '2026-03-05T00:00:00.000Z',
+  unregisteredAt: null,
+  household: {
+    id: 'hh-2',
+    householdCode: 'HK-1202',
+    apartment: { id: 'apt-1202', code: '1202' },
+    headResident: { fullName: 'Trần Thị Bình' },
+  },
+};
+
+const INACTIVE_MOTORBIKE = {
+  id: 'veh-3',
+  householdId: 'hh-1',
+  licensePlate: '29C1-777.88',
+  vehicleType: 'MOTORBIKE',
+  isActive: false,
+  registeredAt: '2025-05-01T00:00:00.000Z',
+  unregisteredAt: '2026-11-20T00:00:00.000Z',
+  household: {
+    id: 'hh-1',
+    householdCode: 'HK-601',
+    apartment: { id: 'apt-601', code: '601' },
+    headResident: { fullName: 'Nguyễn Văn An' },
+  },
+};
+
+const VEHICLE_LIST_RESPONSE = {
+  data: [ACTIVE_CAR, ACTIVE_MOTORBIKE, INACTIVE_MOTORBIKE],
+  meta: { total: 3, page: 1, limit: 20, totalPages: 1 },
+};
+
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <VehicleManagementPage />
+    </MemoryRouter>
+  );
+}
+
+describe('VehicleManagementPage', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user: { fullName: 'Cán bộ A', role: 'STAFF' },
+    });
+  });
+
+  it('renders vehicle list with type badges, rates, household links, and inactive state', async () => {
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue(VEHICLE_LIST_RESPONSE);
+
+    renderPage();
+
+    expect(screen.getByText('Quản lý Phương tiện gửi xe')).toBeInTheDocument();
+    expect(screen.getByText('Đang tải danh sách phương tiện...')).toBeInTheDocument();
+
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+    expect(screen.getByText('29B1-555.66')).toBeInTheDocument();
+    expect(screen.getByText('29C1-777.88')).toBeInTheDocument();
+
+    expect(
+      screen.getByText('Danh sách xe máy, ô tô đăng ký gửi theo hộ (3 phương tiện)')
+    ).toBeInTheDocument();
+
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('1.200.000 đ')).toBeInTheDocument();
+    expect(within(table).getAllByText('70.000 đ')).toHaveLength(2);
+    expect(within(table).getAllByText('Đang gửi')).toHaveLength(2);
+    expect(within(table).getAllByText('Đã ngừng gửi').length).toBeGreaterThanOrEqual(2);
+
+    const householdLinks = within(table).getAllByRole('link', { name: 'HK-601 (601)' });
+    expect(householdLinks[0]).toHaveAttribute('href', '/households/hh-1');
+    expect(screen.getByLabelText('Sửa xe 29A-123.45')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ngừng gửi xe 29A-123.45')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sửa xe 29C1-777.88')).not.toBeInTheDocument();
+  });
+
+  it('applies licensePlate, vehicleType, and isActive filters, paginates, and resets', async () => {
+    const getVehiclesSpy = vi.spyOn(v2Service, 'getVehicles').mockImplementation((params) => {
+      if (
+        params.licensePlate === '29A' &&
+        params.vehicleType === 'CAR' &&
+        params.isActive === 'true'
+      ) {
+        return Promise.resolve({
+          data: [ACTIVE_CAR],
+          meta: { total: 25, page: params.page, limit: 20, totalPages: 2 },
+        });
+      }
+      return Promise.resolve(VEHICLE_LIST_RESPONSE);
+    });
+
+    renderPage();
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Tìm biển số xe'), { target: { value: '29A' } });
+    fireEvent.change(screen.getByLabelText('Lọc theo loại xe'), { target: { value: 'CAR' } });
+    fireEvent.change(screen.getByLabelText('Lọc theo trạng thái gửi xe'), {
+      target: { value: 'true' },
+    });
+
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '29A',
+        vehicleType: 'CAR',
+        isActive: 'true',
+        page: 1,
+        limit: 20,
+      })
+    );
+
+    expect(await screen.findByText('Trang 1 / 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '29A',
+        vehicleType: 'CAR',
+        isActive: 'true',
+        page: 2,
+        limit: 20,
+      })
+    );
+    expect(await screen.findByText('Trang 2 / 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
+
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: '',
+        isActive: '',
+        page: 1,
+        limit: 20,
+      })
+    );
+    expect(await screen.findByText('29B1-555.66')).toBeInTheDocument();
+  });
+
+  it('ignores stale out-of-order search responses when filters change rapidly', async () => {
+    const firstDeferred = createDeferred();
+    const secondDeferred = createDeferred();
+
+    vi.spyOn(v2Service, 'getVehicles').mockImplementation(({ licensePlate }) => {
+      if (licensePlate === '29A') return firstDeferred.promise;
+      if (licensePlate === '29B') return secondDeferred.promise;
+      return Promise.resolve(VEHICLE_LIST_RESPONSE);
+    });
+
+    renderPage();
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+
+    const plateInput = screen.getByLabelText('Tìm biển số xe');
+    fireEvent.change(plateInput, { target: { value: '29A' } });
+    fireEvent.change(plateInput, { target: { value: '29B' } });
+
+    secondDeferred.resolve({
+      data: [ACTIVE_MOTORBIKE],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('29B1-555.66')).toBeInTheDocument();
+      expect(screen.queryByText('29A-123.45')).not.toBeInTheDocument();
+    });
+
+    firstDeferred.resolve({
+      data: [ACTIVE_CAR],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('29B1-555.66')).toBeInTheDocument();
+      expect(screen.queryByText('29A-123.45')).not.toBeInTheDocument();
+    });
+  });
+
+  it('separates initial error state with retry from empty state', async () => {
+    const getVehiclesSpy = vi
+      .spyOn(v2Service, 'getVehicles')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi kết nối dịch vụ gửi xe' } } },
+      })
+      .mockResolvedValueOnce({
+        data: [],
+        meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      });
+
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Lỗi kết nối dịch vụ gửi xe')).toBeInTheDocument();
+    expect(
+      screen.getByText('Không thể hiển thị dữ liệu phương tiện do lỗi kết nối.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có phương tiện nào được đăng ký')).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 phương tiện/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+
+    expect(await screen.findByText('Chưa có phương tiện nào được đăng ký')).toBeInTheDocument();
+    expect(
+      screen.getByText('Danh sách xe máy, ô tô đăng ký gửi theo hộ (0 phương tiện)')
+    ).toBeInTheDocument();
+    expect(getVehiclesSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('enforces ACCOUNTANT read-only mode without registration, edit, or unregister actions', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user: { fullName: 'Kế toán B', role: 'ACCOUNTANT' },
+    });
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue(VEHICLE_LIST_RESPONSE);
+
+    renderPage();
+
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+    expect(screen.getByText('Chế độ chỉ xem')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đăng ký xe/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Thao tác')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Sửa xe 29A-123.45')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Ngừng gửi xe 29A-123.45')).not.toBeInTheDocument();
+  });
+
+  it('loads all active households across pages, validates plate, and registers vehicle with VN date', async () => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      now: new Date('2026-12-21T17:30:00.000Z'), // 00:30 VN on 2026-12-22
+    });
+
+    try {
+      vi.spyOn(v2Service, 'getVehicles').mockResolvedValue(VEHICLE_LIST_RESPONSE);
+      const getHouseholdsSpy = vi
+        .spyOn(residentService, 'getHouseholds')
+        .mockResolvedValueOnce({
+          data: [
+            {
+              id: 'hh-1',
+              householdCode: 'HK-601',
+              apartment: { code: '601' },
+              headResident: { fullName: 'Nguyễn Văn An' },
+            },
+          ],
+          meta: { total: 2, page: 1, limit: 100, totalPages: 2 },
+        })
+        .mockResolvedValueOnce({
+          data: [
+            {
+              id: 'hh-2',
+              householdCode: 'HK-1202',
+              apartment: { code: '1202' },
+              headResident: { fullName: 'Trần Thị Bình' },
+            },
+          ],
+          meta: { total: 2, page: 2, limit: 100, totalPages: 2 },
+        });
+      const createSpy = vi.spyOn(v2Service, 'createVehicle').mockResolvedValue({
+        data: { id: 'veh-new' },
+      });
+
+      renderPage();
+      expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Đăng ký xe/i }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        await within(dialog).findByRole('option', { name: 'HK-1202 (1202) - Trần Thị Bình' })
+      ).toBeInTheDocument();
+      expect(getHouseholdsSpy).toHaveBeenCalledTimes(2);
+      expect(getHouseholdsSpy).toHaveBeenNthCalledWith(1, { status: 'ACTIVE', page: 1, limit: 100 });
+      expect(getHouseholdsSpy).toHaveBeenNthCalledWith(2, { status: 'ACTIVE', page: 2, limit: 100 });
+
+      const registeredAtInput = within(dialog).getByLabelText('Ngày đăng ký');
+      expect(registeredAtInput).toHaveValue('2026-12-22');
+
+      fireEvent.change(within(dialog).getByLabelText('Biển số xe'), {
+        target: { value: '29A@#' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Đăng ký phương tiện' }));
+      expect(
+        within(dialog).getByText(
+          'Biển số xe chỉ gồm chữ cái, chữ số, dấu gạch ngang (-) và dấu chấm (.).'
+        )
+      ).toBeInTheDocument();
+      expect(createSpy).not.toHaveBeenCalled();
+
+      fireEvent.change(within(dialog).getByLabelText('Hộ khẩu đăng ký'), {
+        target: { value: 'hh-2' },
+      });
+      fireEvent.change(within(dialog).getByLabelText('Biển số xe'), {
+        target: { value: ' 29a 999.88 ' },
+      });
+      fireEvent.change(within(dialog).getByLabelText('Loại phương tiện'), {
+        target: { value: 'CAR' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Đăng ký phương tiện' }));
+
+      await waitFor(() =>
+        expect(createSpy).toHaveBeenCalledWith({
+          householdId: 'hh-2',
+          licensePlate: '29A999.88',
+          vehicleType: 'CAR',
+          registeredAt: '2026-12-22',
+        })
+      );
+
+      expect(await screen.findByText('Đã đăng ký phương tiện gửi xe mới.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('updates vehicle details via edit modal and keeps modal open on API error', async () => {
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue(VEHICLE_LIST_RESPONSE);
+    const updateSpy = vi
+      .spyOn(v2Service, 'updateVehicle')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Biển số xe đã tồn tại trong hệ thống' } } },
+      })
+      .mockResolvedValueOnce({
+        data: { ...ACTIVE_CAR, licensePlate: '29A-888.99' },
+      });
+
+    renderPage();
+    fireEvent.click(await screen.findByLabelText('Sửa xe 29A-123.45'));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Cập nhật thông tin phương tiện')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Biển số xe')).toHaveValue('29A-123.45');
+    expect(within(dialog).getByLabelText('Loại phương tiện')).toHaveValue('CAR');
+    expect(within(dialog).getByLabelText('Ngày đăng ký')).toHaveValue('2026-01-10');
+
+    fireEvent.change(within(dialog).getByLabelText('Biển số xe'), {
+      target: { value: '29a-888.99' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Loại phương tiện'), {
+      target: { value: 'MOTORBIKE' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(
+      await within(dialog).findByText('Biển số xe đã tồn tại trong hệ thống')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() =>
+      expect(updateSpy).toHaveBeenLastCalledWith('veh-1', {
+        licensePlate: '29A-888.99',
+        vehicleType: 'MOTORBIKE',
+        registeredAt: '2026-01-10',
+      })
+    );
+    expect(await screen.findByText('Đã cập nhật thông tin phương tiện.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('soft-unregisters active vehicle via confirmation modal', async () => {
+    const getVehiclesSpy = vi
+      .spyOn(v2Service, 'getVehicles')
+      .mockResolvedValue(VEHICLE_LIST_RESPONSE);
+    const unregisterSpy = vi.spyOn(v2Service, 'unregisterVehicle').mockResolvedValue({
+      data: { ...ACTIVE_CAR, isActive: false },
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByLabelText('Ngừng gửi xe 29A-123.45'));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Xác nhận ngừng gửi xe')).toBeInTheDocument();
+    expect(within(dialog).getByText(/soft-unregister/i)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận ngừng gửi' }));
+
+    await waitFor(() => expect(unregisterSpy).toHaveBeenCalledWith('veh-1'));
+    expect(await screen.findByText('Đã ghi nhận ngừng gửi phương tiện.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(getVehiclesSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('App route permissions for /vehicles', () => {
+  const renderAppAtVehicles = (user) => {
+    vi.spyOn(AuthContext, 'AuthProvider').mockImplementation(({ children }) => children);
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user,
+      sessionStatus: 'authenticated',
+      login: vi.fn(),
+      logout: vi.fn(),
+      retrySession: vi.fn(),
+    });
+    window.history.pushState({}, '', '/vehicles');
+    return render(<App />);
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('allows STAFF and ACCOUNTANT to access /vehicles via App router', async () => {
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue(VEHICLE_LIST_RESPONSE);
+
+    try {
+      const { unmount } = renderAppAtVehicles({ fullName: 'Cán bộ A', role: 'STAFF' });
+      expect(await screen.findByText('Quản lý Phương tiện gửi xe')).toBeInTheDocument();
+      expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Đăng ký xe/i })).toBeInTheDocument();
+      unmount();
+
+      renderAppAtVehicles({ fullName: 'Kế toán B', role: 'ACCOUNTANT' });
+      expect(await screen.findByText('Quản lý Phương tiện gửi xe')).toBeInTheDocument();
+      expect(await screen.findByText('Chế độ chỉ xem')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Đăng ký xe/i })).not.toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+});
