@@ -12,7 +12,12 @@ const {
 } = require('../repositories/prisma/PrismaBillingPeriodRepository');
 const { PrismaFeeRepository } = require('../repositories/prisma/PrismaFeeRepository');
 const { PrismaInvoiceRepository } = require('../repositories/prisma/PrismaInvoiceRepository');
-const { createDefaultFeeCalculator } = require('../patterns/strategies/fee');
+const {
+  createDefaultFeeCalculator,
+  ParkingFeeStrategy,
+  DEFAULT_MOTORBIKE_PRICE,
+  DEFAULT_CAR_PRICE,
+} = require('../patterns/strategies/fee');
 
 /**
  * Nghiệp vụ quản lý Kỳ thu phí hàng tháng (FR-14): tạo kỳ thu, phát hành hóa đơn (snapshot) & chốt sổ.
@@ -23,12 +28,14 @@ class BillingPeriodService {
     feeRepository = new PrismaFeeRepository(),
     invoiceRepository = new PrismaInvoiceRepository(),
     feeCalculator = createDefaultFeeCalculator(),
+    parkingFeeStrategy = new ParkingFeeStrategy(),
     eventBus = DomainEventBus.getInstance(),
   } = {}) {
     this.billingPeriodRepository = billingPeriodRepository;
     this.feeRepository = feeRepository;
     this.invoiceRepository = invoiceRepository;
     this.feeCalculator = feeCalculator;
+    this.parkingFeeStrategy = parkingFeeStrategy;
     this.eventBus = eventBus;
   }
 
@@ -246,6 +253,133 @@ class BillingPeriodService {
       billingPeriod,
       generatedCount: invoices.length,
       invoices,
+    };
+  }
+
+  async calculateParkingFees(billingPeriodId, payload = {}, actorUserId = null) {
+    const billingPeriod = await this.billingPeriodRepository.findById(billingPeriodId);
+    if (!billingPeriod) {
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy kỳ thu yêu cầu.');
+    }
+
+    if (billingPeriod.status === 'CLOSED') {
+      throw new AppError(
+        409,
+        'BILLING_PERIOD_CLOSED',
+        'Kỳ thu đã chốt sổ, không thể tính phí gửi xe.'
+      );
+    }
+
+    const parkingFeeTypes = await this.feeRepository.findActiveByCategory('PARKING');
+    const motorbikeFeeType = parkingFeeTypes.find((ft) => ft.code === 'PARKING_MOTORBIKE');
+    const carFeeType = parkingFeeTypes.find((ft) => ft.code === 'PARKING_CAR');
+
+    if (!motorbikeFeeType && !carFeeType) {
+      throw new AppError(
+        400,
+        'NO_ACTIVE_PARKING_FEE_TYPES',
+        'Chưa cấu hình khoản thu phí gửi xe đang hoạt động (PARKING_MOTORBIKE / PARKING_CAR).'
+      );
+    }
+
+    const motorbikePrice = motorbikeFeeType?.unitPrice ?? DEFAULT_MOTORBIKE_PRICE;
+    const carPrice = carFeeType?.unitPrice ?? DEFAULT_CAR_PRICE;
+    const proRata = Boolean(payload.proRata);
+
+    const households = await this.invoiceRepository.findActiveHouseholdsWithVehicles();
+    const entries = [];
+    let totalMotorbikes = 0;
+    let totalCars = 0;
+    let totalParkingAmount = 0;
+
+    for (const household of households) {
+      const billableVehicles = (household.vehicles || []).filter((vehicle) =>
+        this.parkingFeeStrategy.isVehicleBillableForPeriod(
+          vehicle,
+          billingPeriod.year,
+          billingPeriod.month
+        )
+      );
+
+      const motorbikes = billableVehicles.filter((v) => v.vehicleType === 'MOTORBIKE');
+      const cars = billableVehicles.filter((v) => v.vehicleType === 'CAR');
+      const items = [];
+
+      if (motorbikes.length > 0 && motorbikeFeeType) {
+        const amount = this.parkingFeeStrategy.calculate({
+          vehicles: motorbikes,
+          year: billingPeriod.year,
+          month: billingPeriod.month,
+          prices: { MOTORBIKE: motorbikePrice },
+          proRata,
+        });
+        items.push({
+          feeTypeId: motorbikeFeeType.id,
+          feeName: motorbikeFeeType.name,
+          quantity: motorbikes.length,
+          unitPrice: motorbikePrice,
+          amount,
+          note: `${motorbikes.length} xe máy${proRata ? ' (pro-rata)' : ''}`,
+        });
+        totalMotorbikes += motorbikes.length;
+        totalParkingAmount += amount;
+      }
+
+      if (cars.length > 0 && carFeeType) {
+        const amount = this.parkingFeeStrategy.calculate({
+          vehicles: cars,
+          year: billingPeriod.year,
+          month: billingPeriod.month,
+          prices: { CAR: carPrice },
+          proRata,
+        });
+        items.push({
+          feeTypeId: carFeeType.id,
+          feeName: carFeeType.name,
+          quantity: cars.length,
+          unitPrice: carPrice,
+          amount,
+          note: `${cars.length} ô tô${proRata ? ' (pro-rata)' : ''}`,
+        });
+        totalCars += cars.length;
+        totalParkingAmount += amount;
+      }
+
+      entries.push({ household, items });
+    }
+
+    const updatedInvoices = await this.invoiceRepository.upsertInvoiceItemsByCategoryTransaction(
+      billingPeriod,
+      entries,
+      'PARKING'
+    );
+
+    await this.eventBus.publish(
+      DOMAIN_EVENTS.BILLING_PERIOD_PUBLISHED,
+      'BillingPeriod',
+      {
+        action: 'PARKING_FEES_CALCULATED',
+        code: billingPeriod.code,
+        affectedInvoices: updatedInvoices.length,
+        totalMotorbikes,
+        totalCars,
+        totalParkingAmount,
+        proRata,
+      },
+      { entityId: billingPeriod.id, actorUserId }
+    );
+
+    return {
+      billingPeriod,
+      summary: {
+        processedHouseholds: households.length,
+        affectedInvoices: updatedInvoices.length,
+        totalMotorbikes,
+        totalCars,
+        totalParkingAmount,
+        proRata,
+      },
+      invoices: updatedInvoices,
     };
   }
 
