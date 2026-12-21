@@ -1,5 +1,6 @@
 import {
   Tags,
+  CalendarDays,
   Building,
   Car,
   ClipboardList,
@@ -90,6 +91,7 @@ export const NAV_GROUPS = [
     group: 'Tài chính',
     items: [
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
+      { label: 'Kỳ thu và hóa đơn', to: '/billing-periods', icon: CalendarDays, allowedRoles: ALL_ROLES },
     ],
   },
   {

@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { BillingPeriodListPage } from '../../pages/BillingPeriodListPage';
+import { BillingPeriodDetailPage } from '../../pages/BillingPeriodDetailPage';
+import { InvoiceDetailPage } from '../../pages/InvoiceDetailPage';
+import { financeService as api } from '../../services/financeService';
+let role;
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { role } }) }));
+const period = {
+  id: 'p1',
+  code: '2026-12',
+  name: 'Tháng 12',
+  status: 'OPEN',
+  dueDate: '2026-12-31',
+};
+const invoice = {
+  id: 'i1',
+  invoiceCode: 'HD01',
+  billingPeriod: period,
+  billingPeriodId: 'p1',
+  household: { householdCode: 'HK01' },
+  totalAmount: 100000,
+  paidAmount: 20000,
+  status: 'PARTIAL',
+  items: [{ id: 'i', quantity: 20, unitPrice: 5000, amount: 100000, feeName: 'Dịch vụ' }],
+};
+const page = (rows) => ({ rows, totalPages: 1, total: rows.length });
+beforeEach(() => {
+  role = 'ACCOUNTANT';
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  vi.spyOn(api, 'period').mockResolvedValue(period);
+  vi.spyOn(api, 'periods').mockResolvedValue(page([period]));
+  vi.spyOn(api, 'invoices').mockResolvedValue(page([invoice]));
+  vi.spyOn(api, 'invoice').mockResolvedValue(invoice);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete HTMLDialogElement.prototype.showModal;
+  delete HTMLDialogElement.prototype.close;
+});
+function open(url = '/billing-periods/p1') {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/billing-periods" element={<BillingPeriodListPage />} />
+        <Route path="/billing-periods/:id" element={<BillingPeriodDetailPage />} />
+        <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+it('keeps a duplicate month error in the creation dialog', async () => {
+  const create = vi.spyOn(api, 'createPeriod').mockRejectedValue(new Error('Kỳ đã tồn tại'));
+  open('/billing-periods');
+  fireEvent.click(await screen.findByText('Tạo kỳ thu'));
+  fireEvent.change(screen.getByLabelText(/Tháng thu/), { target: { value: '2026-12' } });
+  fireEvent.change(screen.getByLabelText(/Hạn nộp/), { target: { value: '2026-12-31' } });
+  fireEvent.click(screen.getByText('Lưu kỳ thu'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Kỳ đã tồn tại');
+  expect(create).toHaveBeenCalledWith({ year: 2026, month: 12, dueDate: '2026-12-31' });
+});
+it('lets staff view the ledger but hides both write actions', async () => {
+  role = 'STAFF';
+  open();
+  expect(await screen.findByText('80.000 đ')).toBeVisible();
+  expect(screen.queryByText('Chốt sổ')).toBeNull();
+  expect(screen.queryByText('Phát hành hóa đơn')).toBeNull();
+});
+it('shows the historical price and debt from the invoice detail', async () => {
+  open();
+  fireEvent.click(await screen.findByText('HD01'));
+  expect(await screen.findByText('5.000 đ')).toBeVisible();
+  expect(screen.getByText('80.000 đ')).toBeVisible();
+  expect(api.invoice).toHaveBeenCalledWith('i1', expect.anything());
+});
+it('confirms before generating and skips households already invoiced', async () => {
+  const generate = vi.spyOn(api, 'generate').mockResolvedValue(2);
+  open();
+  fireEvent.click(await screen.findByText('Phát hành hóa đơn'));
+  expect(generate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Xác nhận'));
+  await waitFor(() => expect(generate).toHaveBeenCalledWith('p1', true));
+  expect(await screen.findByText(/Đã phát hành 2/)).toBeVisible();
+});
+it('re-reads the period and hides generation after closing', async () => {
+  const close = vi.spyOn(api, 'closePeriod').mockResolvedValue({});
+  api.period.mockResolvedValueOnce(period).mockResolvedValue({ ...period, status: 'CLOSED' });
+  open();
+  fireEvent.click(await screen.findByText('Chốt sổ'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByText(/Đã chốt/)).toBeVisible();
+  expect(close).toHaveBeenCalledWith('p1');
+  expect(screen.queryByText('Phát hành hóa đơn')).toBeNull();
+});
+it('keeps outstanding invoices accessible after the period closes', async () => {
+  api.period.mockResolvedValue({ ...period, status: 'CLOSED' });
+  open();
+  expect(await screen.findByText(/Đã chốt/)).toBeVisible();
+  expect(screen.queryByText('Chốt sổ')).toBeNull();
+  expect(screen.queryByText('Phát hành hóa đơn')).toBeNull();
+  fireEvent.click(await screen.findByText('HD01'));
+  expect(await screen.findByText('Còn nợ')).toBeVisible();
+  expect(screen.getByText('80.000 đ')).toBeVisible();
+});
+it('keeps the generation dialog open on conflict and never reports success', async () => {
+  const generate = vi.spyOn(api, 'generate').mockRejectedValue(new Error('Không có hộ mới'));
+  open();
+  fireEvent.click(await screen.findByText('Phát hành hóa đơn'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không có hộ mới');
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(/Đã phát hành/)).toBeNull();
+});
+it('does not offer period creation to staff', async () => {
+  role = 'STAFF';
+  open('/billing-periods');
+  expect(await screen.findByRole('link', { name: 'Tháng 12' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Tạo kỳ thu' })).toBeNull();
+});

@@ -11,6 +11,9 @@ import { AuditLogPage } from './pages/AuditLogPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
 import { FeeTypeListPage } from './pages/FeeTypeListPage';
+import { BillingPeriodListPage } from './pages/BillingPeriodListPage';
+import { BillingPeriodDetailPage } from './pages/BillingPeriodDetailPage';
+import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
 import { FeeRateHistoryPage } from './pages/FeeRateHistoryPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
@@ -71,6 +74,10 @@ export function App() {
 
           <Route path="/fee-types" element={renderProtectedPage(<FeeTypeListPage />)} />
           <Route path="/fee-types/history" element={renderProtectedPage(<FeeRateHistoryPage />, [ROLES.ADMIN])} />
+
+          <Route path="/billing-periods" element={renderProtectedPage(<BillingPeriodListPage />)} />
+          <Route path="/billing-periods/:id" element={renderProtectedPage(<BillingPeriodDetailPage />)} />
+          <Route path="/invoices/:id" element={renderProtectedPage(<InvoiceDetailPage />)} />
 
           {/* Extended Services (v2.0) */}
           <Route
