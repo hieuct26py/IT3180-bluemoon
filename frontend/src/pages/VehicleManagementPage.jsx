@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bike, Car, Eye, RefreshCw, RotateCcw, Search } from 'lucide-react';
+import { Ban, Bike, Car, Eye, Pencil, Plus, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
 import { v2Service } from '../services/v2Service';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { VehicleFormModal } from '../components/v2/VehicleFormModal';
 
 const VEHICLE_TYPE_META = {
   MOTORBIKE: {
@@ -66,6 +67,12 @@ export function VehicleManagementPage() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [modalState, setModalState] = useState({
+    isOpen: false,
+    mode: 'create',
+    vehicle: null,
+  });
   const requestIdRef = useRef(0);
 
   const loadVehicles = useCallback(async () => {
@@ -111,8 +118,27 @@ export function VehicleManagementPage() {
     setFilters(INITIAL_FILTERS);
   };
 
+  const openModal = (mode, vehicle = null) => {
+    setModalState({ isOpen: true, mode, vehicle });
+  };
+
+  const closeModal = () => {
+    setModalState((prev) => ({ ...prev, isOpen: false }));
+  };
+
+  const handleModalSuccess = async (actionMode) => {
+    const messages = {
+      create: 'Đã đăng ký phương tiện gửi xe mới.',
+      edit: 'Đã cập nhật thông tin phương tiện.',
+      unregister: 'Đã ghi nhận ngừng gửi phương tiện.',
+    };
+    setNotice(messages[actionMode] || 'Thao tác phương tiện thành công.');
+    await loadVehicles();
+  };
+
   const totalPages = Math.max(1, Number(meta?.totalPages) || 1);
   const filtered = hasActiveFilters(filters);
+  const tableColSpan = canManage ? 8 : 7;
 
   return (
     <div className="space-y-6">
@@ -145,6 +171,16 @@ export function VehicleManagementPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>
           </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => openModal('create')}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Đăng ký xe</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -200,6 +236,22 @@ export function VehicleManagementPage() {
         </button>
       </div>
 
+      {notice && (
+        <div
+          role="status"
+          className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice('')}
+            className="text-xs font-semibold underline cursor-pointer shrink-0"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -228,24 +280,25 @@ export function VehicleManagementPage() {
                 <th className="px-4 py-3 font-semibold">Ngày đăng ký</th>
                 <th className="px-4 py-3 font-semibold">Ngày ngừng gửi</th>
                 <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                {canManage && <th className="px-4 py-3 font-semibold text-right">Thao tác</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Đang tải danh sách phương tiện...
                   </td>
                 </tr>
               ) : error && vehicles.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Không thể hiển thị dữ liệu phương tiện do lỗi kết nối.
                   </td>
                 </tr>
               ) : vehicles.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-0">
+                  <td colSpan={tableColSpan} className="p-0">
                     <EmptyState
                       title={
                         filtered
@@ -330,6 +383,34 @@ export function VehicleManagementPage() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                       </td>
+                      {canManage && (
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          {isActive ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={`Sửa xe ${vehicle.licensePlate}`}
+                                onClick={() => openModal('edit', vehicle)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 rounded-md hover:bg-slate-200 cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                <span>Sửa</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Ngừng gửi xe ${vehicle.licensePlate}`}
+                                onClick={() => openModal('unregister', vehicle)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 rounded-md hover:bg-red-100 cursor-pointer"
+                              >
+                                <Ban className="h-3.5 w-3.5" />
+                                <span>Ngừng gửi</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">Đã ngừng gửi</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -362,6 +443,14 @@ export function VehicleManagementPage() {
           </div>
         </div>
       </div>
+
+      <VehicleFormModal
+        isOpen={modalState.isOpen}
+        mode={modalState.mode}
+        vehicle={modalState.vehicle}
+        onClose={closeModal}
+        onSuccess={handleModalSuccess}
+      />
     </div>
   );
 }
