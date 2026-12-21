@@ -95,8 +95,9 @@ it('re-reads the period and hides generation after closing', async () => {
   open();
   fireEvent.click(await screen.findByText('Chốt sổ'));
   fireEvent.click(screen.getByText('Xác nhận'));
-  expect(await screen.findByText(/Đã chốt/)).toBeVisible();
+  expect(await screen.findByText(/Đã chốt · Hạn nộp/)).toBeVisible();
   expect(close).toHaveBeenCalledWith('p1');
+  expect(screen.getByText('Đã chốt sổ kỳ thu.')).toBeVisible();
   expect(screen.queryByText('Phát hành hóa đơn')).toBeNull();
 });
 it('keeps outstanding invoices accessible after the period closes', async () => {
@@ -123,4 +124,66 @@ it('does not offer period creation to staff', async () => {
   open('/billing-periods');
   expect(await screen.findByRole('link', { name: 'Tháng 12' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Tạo kỳ thu' })).toBeNull();
+});
+
+it('shows the apartment when available and keeps households without an apartment visible', async () => {
+  api.invoices.mockResolvedValueOnce(page([
+    invoice,
+    {
+      ...invoice,
+      id: 'i2',
+      invoiceCode: 'HD02',
+      household: { householdCode: 'HK02', apartment: { code: 'P1205' } },
+    },
+  ]));
+  open();
+  expect(await screen.findByText('HK01')).toBeVisible();
+  expect(screen.getByText('HK02')).toBeVisible();
+  expect(screen.getByText('Căn hộ P1205')).toBeVisible();
+});
+it('does not report a successful close if the request fails', async () => {
+  vi.spyOn(api, 'closePeriod').mockRejectedValue(new Error('Chưa thể chốt'));
+  open();
+  fireEvent.click(await screen.findByText('Chốt sổ'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thể chốt');
+  expect(screen.queryByText('Đã chốt sổ kỳ thu.')).toBeNull();
+  expect(api.period).toHaveBeenCalledTimes(1);
+});
+
+const water = {
+  id: 'w1',
+  feeName: 'Tiền nước',
+  feeType: { category: 'UTILITY' },
+  quantity: 13,
+  unitPrice: 130000,
+  amount: 130000,
+};
+it.each(['UTILITY', 'PARKING'])('flags an invoice containing only %s charges', async (category) => {
+  const partial = {
+    ...invoice,
+    totalAmount: 130000,
+    items: [{ ...water, feeType: { category } }],
+  };
+  api.invoices.mockResolvedValueOnce(page([partial]));
+  api.invoice.mockResolvedValueOnce(partial);
+  open();
+  expect(await screen.findByText('Chưa có phí bắt buộc')).toBeVisible();
+  fireEvent.click(screen.getByText('HD01'));
+  expect(await screen.findByText('Còn nợ')).toBeVisible();
+  expect(screen.getByText('Chưa có phí bắt buộc')).toBeVisible();
+  expect(screen.getByText('110.000 đ')).toBeVisible();
+});
+it('shows the imported utility total once without treating it as a price per unit', async () => {
+  api.invoice.mockResolvedValueOnce({
+    ...invoice,
+    totalAmount: 230000,
+    items: [{ ...invoice.items[0], feeType: { category: 'MANDATORY' } }, water],
+  });
+  open('/invoices/i1');
+  expect(await screen.findByText('Tiền nước')).toBeVisible();
+  expect(screen.getByText('Theo bảng kê')).toBeVisible();
+  expect(screen.getByText('130.000 đ')).toBeVisible();
+  expect(screen.getByText('5.000 đ')).toBeVisible();
+  expect(screen.queryByText('Chưa có phí bắt buộc')).toBeNull();
 });

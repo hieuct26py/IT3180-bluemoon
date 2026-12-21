@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { Heading, dateVN, link, money, panel, useResource } from '../components/finance/FinanceUI';
 import { financeService as api } from '../services/financeService';
-import { invoiceLabels } from './BillingPeriodDetailPage';
+import { InvoiceFeeNotice, invoiceLabels } from '../components/finance/InvoiceFeeNotice';
 
 export function InvoiceDetailPage() {
   const { id = '' } = useParams();
@@ -17,7 +17,10 @@ export function InvoiceDetailPage() {
         title={'Hóa đơn ' + invoice.invoiceCode}
         subtitle={invoice.household.householdCode + ' · Hạn nộp ' + dateVN(invoice.dueDate)}
       >
-        <span className="text-sm font-semibold">{invoiceLabels[invoice.status]}</span>
+        <div>
+          <span className="text-sm font-semibold">{invoiceLabels[invoice.status]}</span>
+          <InvoiceFeeNotice invoice={invoice} />
+        </div>
       </Heading>
       <div className={panel + ' overflow-x-auto'}>
         <table className="w-full text-right text-sm tabular-nums">
@@ -37,7 +40,14 @@ export function InvoiceDetailPage() {
               <tr key={item.id} className="border-b border-slate-100">
                 <td className="py-3 pr-3 text-left">{item.feeName}</td>
                 <td>{Number(item.quantity).toLocaleString('vi-VN')}</td>
-                <td className="whitespace-nowrap px-3">{money(item.unitPrice)}</td>
+                <td className="whitespace-nowrap px-3">
+                  {/* An imported bill can store its entire amount in the unitPrice field. */}
+                  {item.feeType?.category === 'UTILITY' &&
+                  Number(item.quantity) !== 1 &&
+                  item.unitPrice === item.amount
+                    ? 'Theo bảng kê'
+                    : money(item.unitPrice)}
+                </td>
                 <td className="whitespace-nowrap">{money(item.amount)}</td>
               </tr>
             ))}

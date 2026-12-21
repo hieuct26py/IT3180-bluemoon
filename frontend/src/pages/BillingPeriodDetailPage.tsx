@@ -16,25 +16,42 @@ import {
   useResource,
   messageOf,
 } from '../components/finance/FinanceUI';
+import { InvoiceFeeNotice, invoiceLabels } from '../components/finance/InvoiceFeeNotice';
 import { financeService as api, type Invoice, type Period } from '../services/financeService';
-
-export const invoiceLabels = { UNPAID: 'Chưa nộp', PARTIAL: 'Nộp một phần', PAID: 'Đã nộp đủ' };
 
 export function BillingPeriodDetailPage() {
   const { id = '' } = useParams();
-  const period = useResource((signal) => api.period(id, signal), id);
-  if (!period.data) return period.fallback;
-  return <Ledger key={id} period={period.data} reload={period.refresh} />;
+  return <PeriodView key={id} id={id} />;
 }
 
-function Ledger({ period, reload }: { period: Period; reload: () => void }) {
+function PeriodView({ id }: { id: string }) {
+  const period = useResource((signal) => api.period(id, signal), id);
+  const [notice, setNotice] = useState('');
+  function onClosed() {
+    setNotice('Đã chốt sổ kỳ thu.');
+    period.refresh();
+  }
+  return (
+    <>
+      {period.data ? (
+        <Ledger period={period.data} onClosed={onClosed} notify={setNotice} />
+      ) : period.fallback}
+      <Toast message={notice} tone="success" onDismiss={() => setNotice('')} />
+    </>
+  );
+}
+
+function Ledger({ period, onClosed, notify }: {
+  period: Period;
+  onClosed: () => void;
+  notify: (message: string) => void;
+}) {
   const { canCollect } = useFinanceRole();
   const { table, filter, refresh, total } = useFinanceList(api.invoices, {
     billingPeriodId: period.id,
   });
   const [confirm, setConfirm] = useState<'generate' | 'close' | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const open = period.status === 'OPEN';
   const generate = confirm === 'generate';
   async function apply() {
@@ -42,11 +59,11 @@ function Ledger({ period, reload }: { period: Period; reload: () => void }) {
     try {
       if (generate) {
         const count = await api.generate(period.id, true);
-        setNotice('Đã phát hành ' + count + ' hóa đơn mới.');
+        notify('Đã phát hành ' + count + ' hóa đơn mới.');
         refresh();
       } else {
         await api.closePeriod(period.id);
-        reload();
+        onClosed();
       }
     } catch (e) {
       setError(messageOf(e));
@@ -111,12 +128,26 @@ function Ledger({ period, reload }: { period: Period; reload: () => void }) {
             key: 'invoiceCode',
             label: 'Hóa đơn',
             render: (r: Invoice) => (
-              <Link className={link} to={'/invoices/' + r.id}>
-                {r.invoiceCode}
-              </Link>
+              <>
+                <Link className={link} to={'/invoices/' + r.id}>
+                  {r.invoiceCode}
+                </Link>
+                <InvoiceFeeNotice invoice={r} />
+              </>
             ),
           },
-          { key: 'household', label: 'Hộ nộp', render: (r: Invoice) => r.household.householdCode },
+          {
+            key: 'household',
+            label: 'Hộ nộp',
+            render: ({ household }: Invoice) => (
+              <>
+                <span>{household.householdCode}</span>
+                {household.apartment?.code && (
+                  <small className="block text-slate-500">Căn hộ {household.apartment.code}</small>
+                )}
+              </>
+            ),
+          },
           {
             key: 'totalAmount',
             label: 'Phải thu',
@@ -145,7 +176,7 @@ function Ledger({ period, reload }: { period: Period; reload: () => void }) {
           message={
             generate
               ? 'Tạo hóa đơn từ các khoản bắt buộc đang áp dụng cho hộ đang ở. Hộ đã có hóa đơn trong kỳ sẽ được bỏ qua.'
-              : 'Sau khi chốt, không thể phát hành thêm hóa đơn. Vẫn có thể thu nợ và hủy phiếu.'
+              : 'Hãy kiểm tra đủ các khoản bắt buộc trước khi chốt. Sau khi chốt, chỉ có thể thu nợ và hủy phiếu, không thể phát hành thêm hóa đơn.'
           }
           danger={!generate}
           onClose={() => setConfirm(null)}
@@ -153,7 +184,6 @@ function Ledger({ period, reload }: { period: Period; reload: () => void }) {
           errorMessage={error || undefined}
         />
       )}
-      <Toast message={notice} tone="success" onDismiss={() => setNotice('')} />
     </section>
   );
 }

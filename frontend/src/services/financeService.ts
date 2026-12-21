@@ -43,6 +43,7 @@ export type Invoice = {
   items: Array<{
     id: string;
     feeName: string;
+    feeType?: Pick<Fee, 'category'> | null;
     quantity: number | string;
     unitPrice: number;
     amount: number;
