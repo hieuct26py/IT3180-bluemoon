@@ -3,14 +3,20 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { ROLES } from './config/navigation';
+import { ProfileChangePasswordPage } from './pages/ProfileChangePasswordPage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { UserManagementPage } from './pages/UserManagementPage';
+import { AuditLogPage } from './pages/AuditLogPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
+import { AuthorityExportPage } from './pages/AuthorityExportPage';
+import { DebtLookupPage } from './pages/DebtLookupPage';
+import { ReportExportPage } from './pages/ReportExportPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -31,6 +37,8 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={renderProtectedPage(<DashboardPage />)} />
 
+          <Route path="/profile" element={renderProtectedPage(<ProfileChangePasswordPage />)} />
+
           {/* Residents & Households (v1.0) */}
           <Route path="/apartments" element={renderProtectedPage(<ApartmentListPage />)} />
           <Route path="/households" element={renderProtectedPage(<HouseholdListPage />)} />
@@ -45,35 +53,18 @@ export function App() {
             element={renderProtectedPage(<TemporaryResidencePage />)}
           />
 
+          <Route path="/users" element={renderProtectedPage(<UserManagementPage />, [ROLES.ADMIN])} />
+          <Route path="/audit-logs" element={renderProtectedPage(<AuditLogPage />, [ROLES.ADMIN])} />
+
           {/* Lookup & Reports (v1.0) */}
-          <Route
-            path="/debt-lookup"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Tra cứu Công nợ"
-                description="Lọc danh sách hộ còn nợ theo kỳ thu, tầng và trạng thái hóa đơn."
-              />
-            )}
-          />
+          <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
           <Route
             path="/reports/export"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Xuất Báo cáo Excel / CSV"
-                description="Kết xuất sổ thu phí tháng và sổ quỹ đóng góp tự nguyện."
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<ReportExportPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/reports/authority"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Xuất Dữ liệu Cơ quan chức năng"
-                description="Trích xuất danh sách hộ khẩu, nhân khẩu và tạm trú/tạm vắng."
-              />,
-              [ROLES.ADMIN, ROLES.STAFF]
-            )}
+            element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
 
           {/* Extended Services (v2.0) */}

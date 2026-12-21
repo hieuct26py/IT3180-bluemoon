@@ -4,6 +4,16 @@ import { ApartmentListPage } from '../../pages/ApartmentListPage';
 import * as AuthContext from '../../context/AuthContext';
 import { residentService } from '../../services/residentService';
 
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('ApartmentListPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -101,5 +111,45 @@ describe('ApartmentListPage', () => {
         status: 'VACANT',
       })
     );
+  });
+
+  it('ignores stale out-of-order responses when search changes rapidly', async () => {
+    const queryADeferred = createDeferred();
+    const queryA2Deferred = createDeferred();
+
+    vi.spyOn(residentService, 'getApartments').mockImplementation(({ search }) => {
+      if (search === 'A') return queryADeferred.promise;
+      if (search === 'A2') return queryA2Deferred.promise;
+      return Promise.resolve({
+        data: [],
+        meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      });
+    });
+
+    render(<ApartmentListPage />);
+    await waitFor(() =>
+      expect(screen.getByText('Không tìm thấy căn hộ nào phù hợp bộ lọc.')).toBeInTheDocument()
+    );
+
+    const searchInput = screen.getByLabelText('Tìm mã căn hộ');
+    fireEvent.change(searchInput, { target: { value: 'A' } });
+    fireEvent.change(searchInput, { target: { value: 'A2' } });
+
+    queryA2Deferred.resolve({
+      data: [{ id: 'apt-a2', code: 'A201', floor: 2, areaSqm: 75, type: 'RESIDENTIAL', status: 'VACANT' }],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    expect(await screen.findByText('A201')).toBeInTheDocument();
+
+    queryADeferred.resolve({
+      data: [{ id: 'apt-stale', code: 'A999', floor: 9, areaSqm: 90, type: 'RESIDENTIAL', status: 'OCCUPIED' }],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('A201')).toBeInTheDocument();
+      expect(screen.queryByText('A999')).not.toBeInTheDocument();
+    });
+    expect(searchInput).toHaveValue('A2');
   });
 });
