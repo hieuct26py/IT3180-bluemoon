@@ -12,6 +12,7 @@ import {
   SearchCheck,
   ShieldCheck,
   Users,
+  UserRound,
 } from 'lucide-react';
 
 export const ROLES = {
@@ -30,6 +31,12 @@ export const NAV_GROUPS = [
         label: 'Dashboard KPI',
         to: '/',
         icon: LayoutDashboard,
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        label: 'Hồ sơ cá nhân',
+        to: '/profile',
+        icon: UserRound,
         allowedRoles: ALL_ROLES,
       },
     ],
