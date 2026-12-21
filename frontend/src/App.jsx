@@ -6,6 +6,8 @@ import { ROLES } from './config/navigation';
 import { ProfileChangePasswordPage } from './pages/ProfileChangePasswordPage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { UserManagementPage } from './pages/UserManagementPage';
+import { AuditLogPage } from './pages/AuditLogPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
 import { ResidentListPage } from './pages/ResidentListPage';
@@ -50,6 +52,9 @@ export function App() {
             path="/temporary-residences"
             element={renderProtectedPage(<TemporaryResidencePage />)}
           />
+
+          <Route path="/users" element={renderProtectedPage(<UserManagementPage />, [ROLES.ADMIN])} />
+          <Route path="/audit-logs" element={renderProtectedPage(<AuditLogPage />, [ROLES.ADMIN])} />
 
           {/* Lookup & Reports (v1.0) */}
           <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
