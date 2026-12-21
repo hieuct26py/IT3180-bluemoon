@@ -12,6 +12,7 @@ import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
 import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
+import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -72,16 +73,7 @@ export function App() {
           />
 
           {/* Extended Services (v2.0) */}
-          <Route
-            path="/vehicles"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Phương tiện gửi xe"
-                description="Đăng ký, cập nhật và ngừng gửi xe máy, ô tô theo hộ."
-                version="v2.0"
-              />
-            )}
-          />
+          <Route path="/vehicles" element={renderProtectedPage(<VehicleManagementPage />)} />
           <Route
             path="/parking-fees"
             element={renderProtectedPage(
