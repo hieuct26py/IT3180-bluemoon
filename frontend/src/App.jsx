@@ -17,6 +17,7 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { UtilityImportPage } from './pages/UtilityImportPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -91,14 +92,7 @@ export function App() {
           />
           <Route
             path="/utilities/import"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Import Thu hộ Điện - Nước - Internet"
-                description="Tải file mẫu, kiểm tra lỗi từng dòng và phát hành bảng kê thu hộ."
-                version="v2.0"
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<UtilityImportPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/utilities/reconciliation"
