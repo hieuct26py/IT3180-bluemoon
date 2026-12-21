@@ -23,6 +23,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useAuth } from '../context/AuthContext';
+import { ROLES } from '../config/navigation';
 import { statsService } from '../services/statsService';
 
 function toNumber(value, fallback = 0) {
@@ -273,21 +275,24 @@ function KpiCard({ title, value, subtitle, icon: Icon, tone = 'slate' }) {
 }
 
 export function DashboardPage() {
+  const { user } = useAuth();
+  const canViewCharts = user?.role === ROLES.ADMIN || user?.role === ROLES.ACCOUNTANT;
+
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [periodStats, setPeriodStats] = useState([]);
-  const [periodLoading, setPeriodLoading] = useState(true);
+  const [periodLoading, setPeriodLoading] = useState(canViewCharts);
   const [periodError, setPeriodError] = useState('');
   const [voluntaryStats, setVoluntaryStats] = useState([]);
-  const [voluntaryLoading, setVoluntaryLoading] = useState(true);
+  const [voluntaryLoading, setVoluntaryLoading] = useState(canViewCharts);
   const [voluntaryError, setVoluntaryError] = useState('');
   const periodRequestIdRef = useRef(0);
   const voluntaryRequestIdRef = useRef(0);
 
-  const chartsLoading = periodLoading || voluntaryLoading;
+  const chartsLoading = canViewCharts && (periodLoading || voluntaryLoading);
 
   const loadDashboardStats = useCallback(async (isCancelled) => {
     setLoading(true);
@@ -336,7 +341,10 @@ export function DashboardPage() {
     setVoluntaryError('');
 
     try {
-      const res = await statsService.getVoluntaryStats({ year });
+      const res = await statsService.getVoluntaryStats({
+        from: `${year}-01-01`,
+        to: `${year}-12-31`,
+      });
       if (isCancelled?.() || requestId !== voluntaryRequestIdRef.current) return;
       setVoluntaryStats(normalizeVoluntaryStats(res?.data));
     } catch (err) {
@@ -361,16 +369,18 @@ export function DashboardPage() {
   }, [loadDashboardStats]);
 
   useEffect(() => {
+    if (!canViewCharts) return;
     let cancelled = false;
     void loadPeriodStats(selectedYear, () => cancelled);
     void loadVoluntaryStats(selectedYear, () => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [loadPeriodStats, loadVoluntaryStats, selectedYear]);
+  }, [canViewCharts, loadPeriodStats, loadVoluntaryStats, selectedYear]);
 
   const handleRefreshAll = () => {
     void loadDashboardStats();
+    if (!canViewCharts) return;
     void loadPeriodStats(selectedYear);
     void loadVoluntaryStats(selectedYear);
   };
@@ -536,7 +546,8 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      <section aria-label="Biểu đồ thống kê thu phí và quỹ tự nguyện" className="space-y-4">
+      {canViewCharts && (
+        <section aria-label="Biểu đồ thống kê thu phí và quỹ tự nguyện" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
@@ -754,7 +765,8 @@ export function DashboardPage() {
             )}
           </div>
         </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
