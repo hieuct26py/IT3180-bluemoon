@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { ROLES } from './config/navigation';
+import { ProfileChangePasswordPage } from './pages/ProfileChangePasswordPage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
@@ -33,6 +34,8 @@ export function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={renderProtectedPage(<DashboardPage />)} />
+
+          <Route path="/profile" element={renderProtectedPage(<ProfileChangePasswordPage />)} />
 
           {/* Residents & Households (v1.0) */}
           <Route path="/apartments" element={renderProtectedPage(<ApartmentListPage />)} />

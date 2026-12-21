@@ -1,25 +1,35 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { Navigate } from 'react-router-dom';
+import { isAxiosError } from 'axios';
 import { Building2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
-  const { login, sessionStatus } = useAuth();
-  const navigate = useNavigate();
+  const { user, login, sessionStatus, passwordChanged } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e) => {
+  if (user) return <Navigate to="/" replace />;
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting || sessionStatus === 'checking') return;
+    if (!username.trim()) {
+      setError('Vui lòng nhập tên đăng nhập.');
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
-      await login(username, password);
-      navigate('/');
-    } catch {
-      setError('Đăng nhập thất bại. Vui lòng kiểm tra tài khoản hoặc mật khẩu.');
+      await login(username.trim(), password);
+    } catch (err) {
+      const status = isAxiosError(err) ? err.response?.status : undefined;
+      setPassword('');
+      if (status === 429) setError('Đã thử quá nhiều lần. Vui lòng đợi ít phút rồi đăng nhập lại.');
+      else if (status === 401 || status === 403) setError('Tên đăng nhập hoặc mật khẩu không đúng.');
+      else setError('Không thể đăng nhập. Hãy kiểm tra kết nối và thử lại.');
     } finally {
       setSubmitting(false);
     }
@@ -36,8 +46,13 @@ export function LoginPage() {
           <p className="text-sm text-slate-500 mt-1">Hệ thống Quản lý Cư dân & Thu phí BQT</p>
         </div>
 
+        {passwordChanged && !error && (
+          <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+            Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.
+          </p>
+        )}
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
+          <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
             {error}
           </div>
         )}
@@ -53,7 +68,8 @@ export function LoginPage() {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="admin / accountant / staff"
+              maxLength={50}
+              autoComplete="username"
               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -67,7 +83,8 @@ export function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              maxLength={72}
+              autoComplete="current-password"
               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
