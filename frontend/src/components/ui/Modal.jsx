@@ -10,7 +10,7 @@ export function Modal({ isOpen, title, children, onClose, busy = false, initialF
     const dialog = dialogRef.current;
     const trigger = document.activeElement;
     // A modal dialog keeps keyboard focus inside and makes the background inert.
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     initialFocusRef?.current?.focus();
     return () => {
       dialog.close();

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 
 export function ConfirmDialog({
@@ -15,6 +15,11 @@ export function ConfirmDialog({
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) setFailed(false);
+    else if (failed && !busy) cancelRef.current?.focus();
+  }, [isOpen, failed, busy]);
 
   function close() {
     setFailed(false);

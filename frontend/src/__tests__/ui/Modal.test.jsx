@@ -1,6 +1,7 @@
 import { StrictMode, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 
 // jsdom has HTMLDialogElement but does not implement the native modal methods.
@@ -48,6 +49,22 @@ function openDialog(onConfirm) {
   return screen.getByRole('dialog', { name: 'Khóa tài khoản' });
 }
 
+describe('Modal', () => {
+  it('does not call showModal again if the dialog is already open', () => {
+    const show = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    // Simulate an already open dialog before Modal's layout effect runs.
+    function markOpen(child) {
+      if (child) child.closest('dialog').open = true;
+    }
+    render(
+      <Modal isOpen title="Thông báo" onClose={vi.fn()}>
+        <span ref={markOpen} />
+      </Modal>
+    );
+    expect(show).not.toHaveBeenCalled();
+  });
+});
+
 describe('ConfirmDialog', () => {
   it('starts on cancel and restores focus after Escape without confirming', () => {
     const confirm = vi.fn();
@@ -79,11 +96,25 @@ describe('ConfirmDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('clears an earlier failure when the parent closes and reopens the dialog', async () => {
+    const confirm = vi.fn().mockRejectedValue(new Error('Failed'));
+    const props = { title: 'Xác nhận', message: 'Tiếp tục?', onConfirm: confirm, onClose: vi.fn() };
+    const { rerender } = render(<ConfirmDialog {...props} isOpen />);
+    fireEvent.click(button('Xác nhận'));
+    await screen.findByRole('alert');
+    rerender(<ConfirmDialog {...props} isOpen={false} />);
+    rerender(<ConfirmDialog {...props} isOpen />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(button('Hủy')).toHaveFocus();
+  });
+
   it('keeps the dialog open on failure and lets the user try again', async () => {
     const confirm = vi.fn().mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce();
     openDialog(confirm);
+    button('Xác nhận').focus();
     fireEvent.click(button('Xác nhận'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vui lòng thử lại');
+    expect(button('Hủy')).toHaveFocus();
     await act(async () => fireEvent.click(button('Xác nhận')));
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
