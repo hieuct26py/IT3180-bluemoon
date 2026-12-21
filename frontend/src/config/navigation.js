@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Building,
   Wallet,
+  ReceiptText,
   Car,
   ClipboardList,
   FileSpreadsheet,
@@ -94,6 +95,7 @@ export const NAV_GROUPS = [
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
       { label: 'Kỳ thu và hóa đơn', to: '/billing-periods', icon: CalendarDays, allowedRoles: ALL_ROLES },
       { label: 'Thu phí', to: '/payments/collect', icon: Wallet, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
+      { label: 'Lịch sử thu', to: '/payments/history', icon: ReceiptText, allowedRoles: ALL_ROLES },
     ],
   },
   {
