@@ -1,0 +1,2682 @@
+{
+  "info": {
+    "_postman_id": "1a074c52-a58a-410c-acd6-5a41b047cc0c",
+    "name": "BlueMoon API",
+    "description": "Sinh tự động từ `docs/api/openapi.yaml`. Không sửa tay, sửa contract rồi sinh lại.\n\n**Cách dùng**\n1. Đặt `baseUrl` (mặc định `http://localhost:4000/api`).\n2. Chạy một request trong thư mục \"Đăng nhập nhanh\" để có cookie theo vai trò cần thử.\n3. Chạy các request danh sách (GET) trước để collection tự lưu ID mẫu vào biến (`householdId`, `invoiceId`...).\n4. `POST /payments` tự sinh `Idempotency-Key` mới mỗi lần gửi bằng `{{$guid}}`.\n\nTài khoản thử của seed và mock: `admin`, `accountant`, `staff`, mật khẩu ở biến `password`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Đăng nhập nhanh",
+      "description": "Đổi vai trò bằng cách đăng nhập lại.",
+      "item": [
+        {
+          "id": "810e8045-fd86-4643-a05d-b84436bad531",
+          "name": "Đăng nhập admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng vai trò', () => pm.expect(pm.response.json().data.user.username).to.eql('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Cookie `accessToken`, `refreshToken` được Postman lưu tự động và gửi kèm các request sau."
+          }
+        },
+        {
+          "id": "525321c0-d768-4b9a-a1b4-a57b20015a4b",
+          "name": "Đăng nhập accountant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng vai trò', () => pm.expect(pm.response.json().data.user.username).to.eql('accountant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"accountant\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Cookie `accessToken`, `refreshToken` được Postman lưu tự động và gửi kèm các request sau."
+          }
+        },
+        {
+          "id": "c55c5457-192c-44cc-a35d-79d522341d6a",
+          "name": "Đăng nhập staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng vai trò', () => pm.expect(pm.response.json().data.user.username).to.eql('staff'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"staff\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Cookie `accessToken`, `refreshToken` được Postman lưu tự động và gửi kèm các request sau."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "description": "Kiểm tra trạng thái server",
+      "item": [
+        {
+          "id": "3500d01e-2804-4274-abcf-5283d2e1fc01",
+          "name": "Kiểm tra trạng thái server và kết nối database",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Đăng nhập, phiên làm việc và mật khẩu",
+      "item": [
+        {
+          "id": "0e39638f-3bd4-4ce6-ab5e-3cf62e6e5829",
+          "name": "Đăng nhập tài khoản BQT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "FR-01. Thành công thì đặt 2 cookie HttpOnly `accessToken` và `refreshToken`.\nSai tài khoản, sai mật khẩu và tài khoản bị khóa đều trả cùng một lỗi\n`INVALID_CREDENTIALS` để không lộ tài khoản nào đang tồn tại."
+          }
+        },
+        {
+          "id": "e34c95fa-15cd-46bd-a3b3-453af3cafdac",
+          "name": "Đăng xuất",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "FR-01. Thu hồi refresh token hiện tại và xóa cookie. Luôn trả 200, kể cả khi phiên đã hết hạn."
+          }
+        },
+        {
+          "id": "301ae762-a13d-4830-aa6b-1a2d30af0f13",
+          "name": "Làm mới phiên đăng nhập",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"]
+            },
+            "description": "FR-01. Không có body, đọc cookie `refreshToken`. Thành công thì cấp cặp token mới\nvà thu hồi refresh token cũ. Nếu API này trả 401, client chuyển về trang đăng nhập."
+          }
+        },
+        {
+          "id": "23c75848-6872-43e9-ad7d-6ad090a102e6",
+          "name": "Lấy thông tin người đang đăng nhập",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-02. Frontend gọi khi tải trang để khôi phục phiên."
+          }
+        },
+        {
+          "id": "5f75bfdf-ba0b-4796-aa3d-03482179e933",
+          "name": "Đổi mật khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"BlueMoon@2027\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "change-password"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-02. Cập nhật `passwordChangedAt`, thu hồi mọi phiên và xóa cookie.\nClient chuyển về trang đăng nhập sau khi thành công.\nSai mật khẩu hiện tại trả 400 (không phải 401) để client không tự động refresh phiên."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "Hồ sơ cá nhân và tài khoản BQT",
+      "item": [
+        {
+          "id": "d3ff48f2-3e2e-4243-a40d-dd243238ffd6",
+          "name": "Cập nhật hồ sơ cá nhân",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kế Toán BQT\",\n  \"phone\": \"0912345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "profile"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-02. Chỉ sửa hồ sơ của chính mình, gửi ít nhất một trường."
+          }
+        },
+        {
+          "id": "2ea1c454-c2f1-4c9b-a763-f77b8940dc81",
+          "name": "Danh sách tài khoản BQT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('userId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo tên đăng nhập, họ tên hoặc email",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Giá trị: ADMIN, ACCOUNTANT, STAFF",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: ACTIVE, DISABLED",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN\n\nFR-03. Sắp xếp theo `createdAt` mới nhất trước."
+          }
+        },
+        {
+          "id": "92ea9945-03ed-41d5-a551-b03629b0dc73",
+          "name": "Cấp tài khoản BQT mới",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"staff.moi\",\n  \"password\": \"BlueMoon@2026\",\n  \"fullName\": \"Nhân Viên Mới\",\n  \"email\": \"staff.moi@bluemoon.local\",\n  \"role\": \"STAFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            },
+            "description": "**Vai trò:** ADMIN\n\nFR-03. Tài khoản mới có `status = ACTIVE`. Ghi Audit Log `ACCOUNT_CREATED`."
+          }
+        },
+        {
+          "id": "dfa1dedf-ed4a-494c-a39b-4a569f88ad95",
+          "name": "Đổi vai trò tài khoản",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/:id/role",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id", "role"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN\n\nFR-03. ADMIN không được đổi vai trò của chính mình. Ghi Audit Log `ACCOUNT_ROLE_UPDATED`."
+          }
+        },
+        {
+          "id": "6a22247e-4c9b-4c60-a6ac-b18036e516d9",
+          "name": "Khóa hoặc mở khóa tài khoản",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DISABLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/:id/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id", "status"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN\n\nFR-03. Khi chuyển sang `DISABLED`, mọi phiên của tài khoản bị thu hồi và access token\ncòn hạn bị chặn ngay ở request kế tiếp. ADMIN không được tự khóa chính mình.\nGhi Audit Log `ACCOUNT_STATUS_CHANGED`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit Logs",
+      "description": "Nhật ký kiểm toán",
+      "item": [
+        {
+          "id": "69c0f4eb-840f-405f-ac48-bc4b0be332fb",
+          "name": "Tra cứu nhật ký kiểm toán",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit-logs",
+              "host": ["{{baseUrl}}"],
+              "path": ["audit-logs"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "actorId",
+                  "value": "",
+                  "description": "ID người thực hiện",
+                  "disabled": true
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "description": "Mã hành động",
+                  "disabled": true
+                },
+                {
+                  "key": "entityType",
+                  "value": "",
+                  "description": "Loại đối tượng bị tác động",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "Từ thời điểm (bao gồm)",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Đến thời điểm (bao gồm), không được trước `from`",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN\n\nFR-04. Sắp xếp theo `createdAt` mới nhất trước."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Apartments",
+      "description": "Căn hộ",
+      "item": [
+        {
+          "id": "82cb14cf-6615-4ca1-a9aa-34aa471c3a72",
+          "name": "Danh sách căn hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('apartmentId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apartments",
+              "host": ["{{baseUrl}}"],
+              "path": ["apartments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã căn hộ",
+                  "disabled": true
+                },
+                {
+                  "key": "floor",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "",
+                  "description": "Giá trị: KIOSK, PODIUM, RESIDENTIAL, PENTHOUSE",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: VACANT, OCCUPIED",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-05. Sắp xếp theo `floor`, rồi `code`."
+          }
+        },
+        {
+          "id": "f2c771ad-b315-456a-a8d8-1a47e9ca716b",
+          "name": "Thêm căn hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"1501\",\n  \"floor\": 15,\n  \"areaSqm\": 72.5,\n  \"type\": \"RESIDENTIAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/apartments",
+              "host": ["{{baseUrl}}"],
+              "path": ["apartments"]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-05. Căn hộ mới luôn có `status = VACANT`, trạng thái tự đổi theo hộ đang ở."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Households",
+      "description": "Hộ khẩu, tách hộ và đổi chủ hộ",
+      "item": [
+        {
+          "id": "631c65e4-6dde-4d73-af6e-18d8bc503042",
+          "name": "Danh sách hộ khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('householdId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/households",
+              "host": ["{{baseUrl}}"],
+              "path": ["households"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã hộ, mã căn hộ hoặc tên chủ hộ",
+                  "disabled": true
+                },
+                {
+                  "key": "floor",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: ACTIVE, MOVED_OUT",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-06. Sắp xếp theo `householdCode`."
+          }
+        },
+        {
+          "id": "c49c4c13-3aea-432d-ae62-fe2df85bbb5a",
+          "name": "Tạo hộ khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"householdCode\": \"HK-1501\",\n  \"apartmentId\": \"{{apartmentId}}\",\n  \"moveInDate\": \"2026-12-20\",\n  \"headResident\": {\n    \"fullName\": \"Lê Văn Mẫu\",\n    \"cccd\": \"001090009999\",\n    \"dateOfBirth\": \"1985-05-20\",\n    \"gender\": \"MALE\",\n    \"phone\": \"0987654321\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/households",
+              "host": ["{{baseUrl}}"],
+              "path": ["households"]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-06. Tạo hộ và chủ hộ trong cùng một transaction, nên không có hộ thiếu chủ hộ.\nCăn hộ chuyển sang `OCCUPIED`, chủ hộ có bản ghi biến động `MOVE_IN`.\nMột căn hộ có thể có nhiều hộ `ACTIVE`."
+          }
+        },
+        {
+          "id": "1ae1a83e-00ea-436b-ac2a-bf9d4a172934",
+          "name": "Chi tiết hộ khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/households/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["households", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{householdId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-06. `residents` chỉ gồm nhân khẩu đang thuộc hộ (`isActive = true`)."
+          }
+        },
+        {
+          "id": "46f1d31a-e9e9-4cfd-a495-11ef32edb868",
+          "name": "Cập nhật hộ khẩu hoặc cho hộ chuyển đi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moveInDate\": \"2026-12-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/households/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["households", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{householdId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-06. Gửi `status = MOVED_OUT` kèm `moveOutDate` để cho cả hộ chuyển đi. Khi đó mọi nhân khẩu\ncủa hộ chuyển sang `MOVED_OUT` và có bản ghi biến động, căn hộ về `VACANT` nếu không còn hộ nào.\nHộ đã chuyển đi không sửa được và không chuyển lại `ACTIVE` được (409), quay về thì tạo hộ mới.\n\nGửi `apartmentId` để chuyển hộ sang căn khác, ví dụ khi chọn nhầm căn lúc tạo hộ. Căn mới chuyển\nsang `OCCUPIED`, căn cũ về `VACANT` nếu không còn hộ nào. Không gửi cùng `status`."
+          }
+        },
+        {
+          "id": "053ef3f7-cc10-4502-aae6-4d6762440c11",
+          "name": "Tách hộ khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"householdCode\": \"HK-1502\",\n  \"apartmentId\": \"{{apartmentId}}\",\n  \"residentIds\": [\n    \"{{residentId}}\"\n  ],\n  \"newHeadResidentId\": \"{{residentId}}\",\n  \"splitDate\": \"2026-12-20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/households/:id/split",
+              "host": ["{{baseUrl}}"],
+              "path": ["households", ":id", "split"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{householdId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-07. Chuyển các nhân khẩu trong `residentIds` sang một hộ mới. Chủ hộ hiện tại không được\nnằm trong danh sách (409), cần đổi chủ hộ trước. Mỗi người chuyển đi có bản ghi biến động `SPLIT`."
+          }
+        },
+        {
+          "id": "a4b56ae9-cfea-4e48-af57-fe5b2fbea802",
+          "name": "Đổi chủ hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newHeadResidentId\": \"{{residentId}}\",\n  \"relationships\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/households/:id/change-head",
+              "host": ["{{baseUrl}}"],
+              "path": ["households", ":id", "change-head"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{householdId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-08. Chủ hộ mới phải đang thuộc hộ này và khác chủ hộ hiện tại.\nGhi bản ghi biến động `CHANGE_HEAD` cho chủ hộ mới."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Residents",
+      "description": "Nhân khẩu, biến động và xuất dữ liệu cư trú",
+      "item": [
+        {
+          "id": "04cb5a9d-bb3f-435d-ab8b-0a436f6f1f1b",
+          "name": "Danh sách nhân khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('residentId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/residents",
+              "host": ["{{baseUrl}}"],
+              "path": ["residents"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo họ tên, CCCD hoặc số điện thoại",
+                  "disabled": true
+                },
+                {
+                  "key": "householdId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "residencyStatus",
+                  "value": "",
+                  "description": "Giá trị: PERMANENT, TEMPORARY_RESIDENT, TEMPORARY_ABSENT, MOVED_OUT",
+                  "disabled": true
+                },
+                {
+                  "key": "isActive",
+                  "value": "true",
+                  "description": "Gửi `false` để xem người đã chuyển đi",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-09. Sắp xếp theo `fullName`."
+          }
+        },
+        {
+          "id": "2a2b753a-af6b-4aca-a85e-9815036aa90c",
+          "name": "Thêm nhân khẩu vào hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"householdId\": \"{{householdId}}\",\n  \"fullName\": \"Lê Thị Con\",\n  \"dateOfBirth\": \"2026-12-01\",\n  \"gender\": \"FEMALE\",\n  \"relationshipToHead\": \"Con\",\n  \"changeType\": \"BIRTH\",\n  \"changeDate\": \"2026-12-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/residents",
+              "host": ["{{baseUrl}}"],
+              "path": ["residents"]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-09. Nhân khẩu mới có `residencyStatus = PERMANENT`. Người ở tạm thì thêm vào hộ trước,\nsau đó khai báo qua `POST /temporary-residences`. Ghi bản ghi biến động theo `changeType`."
+          }
+        },
+        {
+          "id": "b230e70b-5643-47a6-acfa-715199bc768e",
+          "name": "Sửa thông tin nhân khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0911222333\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/residents/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["residents", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{residentId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-09. Gửi ít nhất một trường. Đổi `relationshipToHead` sẽ ghi biến động `UPDATE_RELATIONSHIP`.\nKhông sửa được quan hệ của chủ hộ và người đã chuyển đi (409)."
+          }
+        },
+        {
+          "id": "f1813442-e811-47c7-a20c-15e69cf6a3bd",
+          "name": "Cho nhân khẩu chuyển đi hoặc khai tử",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"changeType\": \"MOVE_OUT\",\n  \"changeDate\": \"2026-12-20\",\n  \"note\": \"Chuyển đi nơi khác\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/residents/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["residents", ":id"],
+              "query": [
+                {
+                  "key": "changeType",
+                  "value": "MOVE_OUT",
+                  "description": "Giá trị: MOVE_OUT, DEATH",
+                  "disabled": true
+                },
+                {
+                  "key": "changeDate",
+                  "value": "",
+                  "description": "Mặc định là hôm nay",
+                  "disabled": true
+                },
+                {
+                  "key": "note",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{residentId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-09. Không xóa bản ghi, chỉ chuyển `isActive = false` và `residencyStatus = MOVED_OUT`.\nKhai báo tạm trú/tạm vắng đang hiệu lực của người này chuyển sang `EXPIRED`.\nTừ chối (409) nếu là chủ hộ, cần đổi chủ hộ trước."
+          }
+        },
+        {
+          "id": "a74bbc77-7981-43a0-a7b0-77c57c12325f",
+          "name": "Lịch sử biến động nhân khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/residents/history",
+              "host": ["{{baseUrl}}"],
+              "path": ["residents", "history"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "residentId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "householdId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "changeType",
+                  "value": "",
+                  "description": "Giá trị: MOVE_IN, BIRTH, MOVE_OUT, DEATH, SPLIT, CHANGE_HEAD, UPDATE_RELATIONSHIP",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "Từ ngày (bao gồm)",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Đến ngày (bao gồm), không được trước `from`",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-09. Sắp xếp theo `changeDate` mới nhất trước."
+          }
+        },
+        {
+          "id": "b889a289-ab20-46cd-af49-a56e856dde44",
+          "name": "Xuất dữ liệu cư trú cho cơ quan chức năng",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/residents/authority-export",
+              "host": ["{{baseUrl}}"],
+              "path": ["residents", "authority-export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json",
+                  "description": "Giá trị: json, xlsx, csv",
+                  "disabled": true
+                },
+                {
+                  "key": "floor",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "householdId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "residencyStatus",
+                  "value": "",
+                  "description": "Chỉ lấy nhân khẩu có trạng thái này Giá trị: PERMANENT, TEMPORARY_RESIDENT, TEMPORARY_ABSENT",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-11. Gồm hộ `ACTIVE`, nhân khẩu đang cư trú và khai báo tạm trú/tạm vắng đang hiệu lực.\n`format=json` trả dữ liệu để xem trước, `xlsx` và `csv` trả file tải về."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Temporary Residences",
+      "description": "Tạm trú và tạm vắng",
+      "item": [
+        {
+          "id": "baffad8b-9853-4619-a4e8-8cf125a4f1f8",
+          "name": "Danh sách tạm trú, tạm vắng",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('temporaryResidenceId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/temporary-residences",
+              "host": ["{{baseUrl}}"],
+              "path": ["temporary-residences"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo tên nhân khẩu hoặc mã căn hộ",
+                  "disabled": true
+                },
+                {
+                  "key": "residentId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "",
+                  "description": "Giá trị: TEMPORARY_RESIDENCE, TEMPORARY_ABSENCE",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: ACTIVE, EXPIRED, CANCELLED",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-10. Sắp xếp theo `startDate` mới nhất trước."
+          }
+        },
+        {
+          "id": "58f9415a-cb61-49f8-ade4-78a032b9f04e",
+          "name": "Khai báo tạm trú hoặc tạm vắng",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"residentId\": \"{{residentId}}\",\n  \"type\": \"TEMPORARY_ABSENCE\",\n  \"startDate\": \"2026-12-20\",\n  \"endDate\": \"2027-01-20\",\n  \"address\": \"Đà Nẵng\",\n  \"reason\": \"Công tác\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/temporary-residences",
+              "host": ["{{baseUrl}}"],
+              "path": ["temporary-residences"]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-10. Đổi `Resident.residencyStatus` sang `TEMPORARY_RESIDENT` hoặc `TEMPORARY_ABSENT`.\nMỗi người chỉ có một khai báo `ACTIVE` (409)."
+          }
+        },
+        {
+          "id": "d15a7e02-0308-4c67-ae55-847cd5b783fb",
+          "name": "Gia hạn, sửa hoặc kết thúc khai báo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endDate\": \"2027-02-20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/temporary-residences/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["temporary-residences", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{temporaryResidenceId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-10. Gia hạn bằng cách gửi `endDate` mới. Kết thúc bằng `status` là `EXPIRED` hoặc `CANCELLED`.\nKhi kết thúc tạm vắng, nhân khẩu trở lại `PERMANENT`. Khi kết thúc tạm trú, nhân khẩu giữ\n`TEMPORARY_RESIDENT` cho đến khi khai báo lại hoặc chuyển đi.\nKhai báo đã kết thúc không sửa được nữa (409)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fee Types",
+      "description": "Danh mục khoản thu, đơn giá và đợt quỹ tự nguyện",
+      "item": [
+        {
+          "id": "7083177e-9d08-4f27-a3dd-c8c93275703b",
+          "name": "Danh mục khoản thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('feeTypeId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fee-types",
+              "host": ["{{baseUrl}}"],
+              "path": ["fee-types"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã, tên hoặc mô tả",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "description": "Giá trị: MANDATORY, VOLUNTARY, PARKING, UTILITY",
+                  "disabled": true
+                },
+                {
+                  "key": "calculationMethod",
+                  "value": "",
+                  "description": "Giá trị: BY_AREA, FIXED, PER_VEHICLE, UTILITY_IMPORT, VOLUNTARY",
+                  "disabled": true
+                },
+                {
+                  "key": "isActive",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-12. Gồm cả khoản thu đã ngừng áp dụng. Sắp xếp theo `category`, rồi ngày tạo."
+          }
+        },
+        {
+          "id": "fe48e111-403c-4327-aeea-20ff7928660d",
+          "name": "Thêm khoản thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"GARBAGE_FEE\",\n  \"name\": \"Phí vệ sinh\",\n  \"category\": \"MANDATORY\",\n  \"calculationMethod\": \"FIXED\",\n  \"unitPrice\": 30000,\n  \"unit\": \"hộ/tháng\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fee-types",
+              "host": ["{{baseUrl}}"],
+              "path": ["fee-types"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-12. `code` được chuyển thành chữ in hoa. Khoản thu `BY_AREA` phải đúng khung giá:\n`SERVICE_FEE` từ 2.500 đến 16.500 đ/m² (`INVALID_SERVICE_FEE_RANGE`), `MANAGEMENT_FEE` từ\n7.000 đ/m² (`INVALID_MANAGEMENT_FEE_RANGE`).\nGhi Audit Log `FEE_TYPE_CREATED`."
+          }
+        },
+        {
+          "id": "68aa0314-d763-4c20-af3b-3bb5cca33010",
+          "name": "Sửa khoản thu hoặc đơn giá",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitPrice\": 6000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fee-types/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["fee-types", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{feeTypeId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-12. Không đổi được `code`. Đổi đơn giá chỉ áp dụng cho kỳ thu phát hành sau đó, hóa đơn cũ giữ\nđơn giá đã lưu. Đổi `unitPrice` ghi Audit Log `FEE_PRICE_UPDATED`, chỉ đổi `isActive` ghi\n`FEE_TYPE_STATUS_UPDATED`."
+          }
+        },
+        {
+          "id": "6a4605ad-7a10-4473-a5f2-ae886c8ed285",
+          "name": "Ngừng áp dụng khoản thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fee-types/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["fee-types", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{feeTypeId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-12. Không xóa hẳn mà đặt `isActive = false`, vì hóa đơn và phiếu thu cũ vẫn tham chiếu tới.\nGọi lại với khoản đã ngừng vẫn trả 200. Ghi Audit Log `FEE_TYPE_DEACTIVATED`."
+          }
+        },
+        {
+          "id": "21ad4251-2a33-4ecf-a581-c34420387903",
+          "name": "Danh sách đợt quỹ tự nguyện",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('voluntaryFeeTypeId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/voluntary-campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["voluntary-campaigns"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã, tên hoặc mô tả",
+                  "disabled": true
+                },
+                {
+                  "key": "isActive",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-13. Là các khoản thu có `category` và `calculationMethod` đều bằng `VOLUNTARY`."
+          }
+        },
+        {
+          "id": "f1331945-45b3-4982-ae30-a38c2bcd0a6d",
+          "name": "Tạo đợt quỹ tự nguyện",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"QUY_KHUYEN_HOC_2026\",\n  \"name\": \"Quỹ khuyến học 2026\",\n  \"unitPrice\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/voluntary-campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["voluntary-campaigns"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-13. Tạo khoản thu với `category = VOLUNTARY`, `calculationMethod = VOLUNTARY`.\n`unitPrice` là mức đóng gợi ý, hộ được đóng số tiền bất kỳ. Ghi Audit Log `VOLUNTARY_CAMPAIGN_CREATED`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "description": "Kỳ thu tháng và hóa đơn",
+      "item": [
+        {
+          "id": "d3668e36-2d4e-441c-aa03-11654c885425",
+          "name": "Danh sách kỳ thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('billingPeriodId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/billing-periods",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing-periods"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "year",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: OPEN, CLOSED",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã hoặc tên kỳ thu",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-14. Sắp xếp kỳ mới nhất trước."
+          }
+        },
+        {
+          "id": "91d01d84-6acc-4f2b-ae52-be7ab7555791",
+          "name": "Tạo kỳ thu tháng",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 2027,\n  \"month\": 1,\n  \"dueDate\": \"2027-01-25\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/billing-periods",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing-periods"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-14. Kỳ mới có `status = OPEN` và chưa có hóa đơn. Mỗi tháng chỉ có một kỳ (409).\nBỏ trống `code` thì dùng `YYYY-MM`, bỏ trống `name` thì dùng `Kỳ thu tháng MM/YYYY`."
+          }
+        },
+        {
+          "id": "06c43907-e895-4d87-a336-91aa6f592ab5",
+          "name": "Phát hành hóa đơn cho kỳ thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skipExisting\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/billing-periods/:id/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing-periods", ":id", "generate"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{billingPeriodId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-14. Lập một hóa đơn cho mỗi hộ `ACTIVE` trong một transaction. Mỗi dòng hóa đơn lưu lại tên\nvà đơn giá lúc phát hành, nên sửa khoản thu sau đó không làm đổi hóa đơn cũ.\n\n- Không gửi `feeTypeIds` thì dùng mọi khoản `MANDATORY` đang áp dụng.\n- Chỉ hỗ trợ khoản thu `BY_AREA` (diện tích × đơn giá) và `FIXED`.\n- Kỳ đã có hóa đơn thì trả 409, trừ khi gửi `skipExisting = true` để lập thêm cho hộ mới."
+          }
+        },
+        {
+          "id": "98a673fb-3e65-4ef3-ae5c-f2c45569dbd3",
+          "name": "Chốt sổ kỳ thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/billing-periods/:id/close",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing-periods", ":id", "close"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{billingPeriodId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-14. Kỳ đã chốt không phát hành thêm hóa đơn được. Vẫn thu tiền và hủy phiếu cho hóa đơn của\nkỳ này được, để thu nợ tháng cũ."
+          }
+        },
+        {
+          "id": "36159f27-f3c6-4c11-afbd-18476d145a3d",
+          "name": "Danh sách hóa đơn",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('invoiceId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["invoices"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "billingPeriodId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "householdId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: UNPAID, PARTIAL, PAID",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "description": "Hóa đơn có ít nhất một dòng thuộc nhóm khoản thu này Giá trị: MANDATORY, VOLUNTARY, PARKING, UTILITY",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã hóa đơn, mã hộ, mã căn hộ hoặc tên chủ hộ",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-14. Sắp xếp hóa đơn mới nhất trước."
+          }
+        },
+        {
+          "id": "c00c3082-4e4e-437f-a4e6-8fcd5471eee8",
+          "name": "Chi tiết hóa đơn",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["invoices", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{invoiceId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-14. Kèm mọi phiếu thu của hóa đơn, kể cả phiếu đã hủy, mới nhất trước."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "description": "Thu phí, biên lai và hủy phiếu",
+      "item": [
+        {
+          "id": "1f098c48-d924-436a-aacc-c1fd03b920bf",
+          "name": "Danh sách phiếu thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('paymentId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã phiếu, tên người nộp, mã hộ hoặc mã căn hộ",
+                  "disabled": true
+                },
+                {
+                  "key": "householdId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "invoiceId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "feeTypeId",
+                  "value": "",
+                  "description": "Phiếu góp vào quỹ này",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: COMPLETED, VOIDED",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "",
+                  "description": "Giá trị: CASH, BANK_TRANSFER",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-15. Sắp xếp theo `paymentDate` mới nhất trước."
+          }
+        },
+        {
+          "id": "93ac3336-4acc-46bc-a81b-f6a2298f4dac",
+          "name": "Thu phí hoặc ghi nhận góp quỹ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const p = pm.response.json().data?.payment; if (p) pm.collectionVariables.set('paymentId', p.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Khóa duy nhất cho một lần lập phiếu, nên dùng UUID. Gửi lại đúng khóa này khi thử lại.\nBắt buộc gửi ở header này hoặc ở trường `idempotencyKey` trong body, nếu thiếu cả hai thì trả 400\n"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"householdId\": \"{{householdId}}\",\n  \"invoiceId\": \"{{invoiceId}}\",\n  \"payerName\": \"Nguyễn Văn An\",\n  \"amount\": 100000,\n  \"method\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-15. Gửi đúng một trong hai trường: `invoiceId` để thu hóa đơn, `feeTypeId` để góp quỹ tự nguyện.\nGhi phiếu thu, cập nhật hóa đơn và Audit Log trong cùng một transaction.\n\n- Thu hóa đơn: hóa đơn phải thuộc `householdId` đã gửi. Được nộp đủ hoặc nộp một phần,\n  không vượt số còn nợ (`totalAmount - paidAmount`). Hóa đơn chuyển `UNPAID → PARTIAL → PAID`.\n- Góp quỹ: `feeTypeId` phải là quỹ `VOLUNTARY` đang áp dụng. Số tiền bất kỳ lớn hơn 0.\n- Chống ghi trùng: client tạo một khóa cho mỗi lần lập phiếu, gửi ở header `Idempotency-Key`\n  (hoặc trường `idempotencyKey` trong body) và gửi lại đúng khóa đó khi thử lại.\n  Cùng khóa, cùng hộ, cùng số tiền và cùng hóa đơn hoặc quỹ thì trả lại phiếu đã ghi\n  (200, `idempotentReplay: true`), không ghi thêm. Cùng khóa nhưng khác nội dung thì trả 409."
+          }
+        },
+        {
+          "id": "2dc4d70d-f05b-49c6-a473-f567890ad7e4",
+          "name": "Dữ liệu in biên lai",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/receipt",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", ":id", "receipt"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{paymentId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-15. Trả JSON để frontend dựng trang in. Phiếu đã hủy vẫn xem được, `status = VOIDED`\nđể frontend đóng dấu \"Đã hủy\"."
+          }
+        },
+        {
+          "id": "7e2ad401-27be-4c3e-ae03-c4bbed1afe6b",
+          "name": "Hủy phiếu thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"voidReason\": \"Ghi nhầm số tiền\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/void",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", ":id", "void"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{paymentId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-16. Chỉ hủy phiếu `COMPLETED`. Trong một transaction: phiếu chuyển `VOIDED`, trừ lại\n`paidAmount` và tính lại trạng thái hóa đơn, ghi Audit Log `PAYMENT_VOIDED`.\nPhiếu đã hủy vẫn được giữ lại để đối soát."
+          }
+        },
+        {
+          "id": "086aa519-3e15-44c0-ad43-9c4299d45c77",
+          "name": "Lịch sử nộp phí của hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/households/:id/payment-history",
+              "host": ["{{baseUrl}}"],
+              "path": ["households", ":id", "payment-history"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: COMPLETED, VOIDED",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{householdId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-15. Gồm thu hóa đơn và góp quỹ, kể cả phiếu đã hủy. Mới nhất trước."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stats",
+      "description": "Thống kê, tra cứu công nợ và xuất báo cáo",
+      "item": [
+        {
+          "id": "6882108b-26e9-4562-ae98-2d2d9b33399d",
+          "name": "Số liệu tổng quan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stats/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["stats", "dashboard"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-17. Tiền tính theo mọi hóa đơn. `completionRate` là % đã thu của kỳ gần nhất, làm tròn\nmột chữ số thập phân. `voluntaryTotal` chỉ tính phiếu góp quỹ `COMPLETED`."
+          }
+        },
+        {
+          "id": "be36748b-57af-4a2f-a56d-1989351bce0d",
+          "name": "Thống kê theo kỳ thu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stats/by-period",
+              "host": ["{{baseUrl}}"],
+              "path": ["stats", "by-period"],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-18. Mỗi kỳ một dòng, sắp xếp từ kỳ cũ đến mới để vẽ biểu đồ."
+          }
+        },
+        {
+          "id": "bf222304-4601-446e-ac20-e9819f1ec841",
+          "name": "Thống kê quỹ tự nguyện",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stats/voluntary",
+              "host": ["{{baseUrl}}"],
+              "path": ["stats", "voluntary"],
+              "query": [
+                {
+                  "key": "feeTypeId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "Từ ngày nộp (bao gồm)",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Đến ngày nộp (bao gồm), không được trước `from`",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-18. Chỉ tính phiếu `COMPLETED`. Quỹ chưa có ai góp vẫn có trong danh sách với số 0."
+          }
+        },
+        {
+          "id": "46a125b9-79c3-4d85-ad03-d8f67de6e8b2",
+          "name": "Tra cứu công nợ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stats/debtors",
+              "host": ["{{baseUrl}}"],
+              "path": ["stats", "debtors"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "billingPeriodId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "floor",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: UNPAID, PARTIAL",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Tìm theo mã hóa đơn, mã hộ, mã căn hộ hoặc tên chủ hộ",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-19. Mỗi dòng là một hóa đơn còn nợ (`UNPAID` hoặc `PARTIAL`), một hộ nợ nhiều kỳ có nhiều dòng.\nSắp xếp theo hạn nộp sớm nhất trước."
+          }
+        },
+        {
+          "id": "1bdadb78-f8a2-4838-ab2d-3bff5b5d740d",
+          "name": "Xuất báo cáo thu phí theo kỳ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Trả 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/export/monthly",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "export", "monthly"],
+              "query": [
+                {
+                  "key": "billingPeriodId",
+                  "value": "{{billingPeriodId}}",
+                  "description": "Bắt buộc.",
+                  "disabled": false
+                },
+                {
+                  "key": "format",
+                  "value": "xlsx",
+                  "description": "Giá trị: xlsx, csv",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-20. Mỗi hóa đơn của kỳ một dòng: STT, Căn hộ, Mã hộ, Chủ hộ, mỗi khoản thu một cột,\nTổng phải thu, Đã thu, Còn nợ, Trạng thái."
+          }
+        },
+        {
+          "id": "44d43e88-4366-4111-a3aa-bdc0321e2081",
+          "name": "Xuất sổ góp quỹ tự nguyện",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Trả 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/export/voluntary",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "export", "voluntary"],
+              "query": [
+                {
+                  "key": "feeTypeId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "xlsx",
+                  "description": "Giá trị: xlsx, csv",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-20. Theo mẫu Hình 1-1: STT, Căn hộ/Chủ hộ, mỗi quỹ một cột, Tổng cộng, Ký nhận (để trống).\nMỗi hộ có góp một dòng, chỉ tính phiếu `COMPLETED`. Bỏ trống `feeTypeId` thì gồm mọi quỹ."
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api"
+    },
+    {
+      "key": "password",
+      "value": "BlueMoon@2026"
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "apartmentId",
+      "value": ""
+    },
+    {
+      "key": "householdId",
+      "value": ""
+    },
+    {
+      "key": "residentId",
+      "value": ""
+    },
+    {
+      "key": "temporaryResidenceId",
+      "value": ""
+    },
+    {
+      "key": "feeTypeId",
+      "value": ""
+    },
+    {
+      "key": "voluntaryFeeTypeId",
+      "value": ""
+    },
+    {
+      "key": "billingPeriodId",
+      "value": ""
+    },
+    {
+      "key": "invoiceId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    }
+  ]
+}
