@@ -1,0 +1,34 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Thu phí và quỹ tự nguyện
+actor "Thành viên BQT\n(Mọi vai trò)" as A0
+actor "Phụ trách thu\n(ADMIN, ACCOUNTANT)" as A1
+actor "Người thu tiền\n(ADMIN, ACCOUNTANT)" as A2
+actor "Phụ trách báo cáo\n(ADMIN, ACCOUNTANT)" as A3
+rectangle "BlueMoon" {
+  usecase "Tra cứu kỳ thu,\nhóa đơn và công nợ" as U00
+  usecase "Xem lịch sử nộp\nvà in lại biên lai" as U01
+  usecase "Xem số liệu tổng quan" as U02
+  usecase "Thiết lập khoản thu\nvà đơn giá" as U10
+  usecase "Tạo kỳ, phát hành\nhóa đơn và chốt sổ" as U11
+  usecase "Mở hoặc dừng\nđợt đóng góp" as U12
+  usecase "Thu toàn bộ hoặc\nmột phần hóa đơn" as U20
+  usecase "Ghi nhận đóng góp\ntự nguyện" as U21
+  usecase "Hủy phiếu sai\nvà ghi lý do" as U22
+  usecase "Thống kê theo kỳ\nvà theo quỹ" as U30
+  usecase "Xuất bảng thu phí\nhoặc sổ quỹ" as U31
+}
+A0 -- U00
+A0 -- U01
+A0 -- U02
+A1 -- U10
+A1 -- U11
+A1 -- U12
+A2 -- U20
+A2 -- U21
+A2 -- U22
+A3 -- U30
+A3 -- U31
+@enduml
