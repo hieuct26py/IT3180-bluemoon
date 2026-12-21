@@ -149,7 +149,10 @@ function CollectionForm({
         method,
       });
       if (!data?.payment?.id) throw new Error('Chưa nhận được mã phiếu.');
-      navigate('/receipts/' + data.payment.id, { replace: true });
+      navigate('/receipts/' + data.payment.id, {
+        replace: true,
+        state: { fromCollection: true },
+      });
     } catch (e) {
       const code = (e as { response?: { status?: number } }).response?.status;
       const declined = code !== undefined && [400, 403, 404, 409, 422].includes(code);

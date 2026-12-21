@@ -1,6 +1,6 @@
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { Link, MemoryRouter, Routes, Route } from 'react-router-dom';
 import { PaymentCollectionPage } from '../../pages/PaymentCollectionPage';
 import { ReceiptPrintPage } from '../../pages/ReceiptPrintPage';
 import { apiClient } from '../../services/apiClient';
@@ -64,9 +64,9 @@ afterEach(() => {
 });
 async function open(voluntary = false) {
   render(
-    <MemoryRouter initialEntries={['/collect']}>
+    <MemoryRouter initialEntries={['/payments/collect']}>
       <Routes>
-        <Route path="/collect" element={<PaymentCollectionPage />} />
+        <Route path="/payments/collect" element={<PaymentCollectionPage />} />
         <Route path="/receipts/:id" element={<ReceiptPrintPage />} />
       </Routes>
     </MemoryRouter>
@@ -179,4 +179,43 @@ it('asks for reconciliation if a successful response lacks a payment id', async 
   expect(screen.queryByText('Gửi lại cùng khóa')).toBeNull();
   expect(screen.queryByText('Chọn lại')).toBeNull();
   expect(post).toHaveBeenCalledOnce();
+});
+it('shows the period code when the invoice period has no name', async () => {
+  const receipt = { ...payment, invoice: { ...invoice, billingPeriod: { name: '', code: '2026-12' } } };
+  apiClient.defaults.adapter = async (config) => ({ config, status: 200, data: { data: { receipt } } });
+  render(
+    <MemoryRouter initialEntries={['/receipts/r1']}>
+      <Routes>
+        <Route path="/receipts/:id" element={<ReceiptPrintPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  expect(await screen.findByText('2026-12')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Về tổng quan' })).toHaveAttribute('href', '/');
+  expect(screen.queryByRole('link', { name: 'Quay lại thu phí' })).toBeNull();
+});
+it('returns to a fresh collection form without submitting the printed payment again', async () => {
+  await open();
+  amount('30000');
+  fireEvent.click(screen.getByText('Xác nhận'));
+  const back = await screen.findByRole('link', { name: 'Quay lại thu phí' });
+  expect(screen.getByText('Tháng 12')).toBeVisible();
+  expect(back.closest('.print\\:hidden')).not.toBeNull();
+  fireEvent.click(back);
+  expect(await screen.findByText('Chọn HK1')).toBeVisible();
+  expect(post).toHaveBeenCalledOnce();
+});
+it('returns to the original list when a receipt is opened inside the app', async () => {
+  render(
+    <MemoryRouter initialEntries={['/list?householdId=h1']}>
+      <Routes>
+        <Route path="/list" element={<Link to="/receipts/r1">Phiếu của HK1</Link>} />
+        <Route path="/receipts/:id" element={<ReceiptPrintPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  fireEvent.click(screen.getByText('Phiếu của HK1'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Quay lại' }));
+  expect(await screen.findByText('Phiếu của HK1')).toBeVisible();
+  expect(post).not.toHaveBeenCalled();
 });

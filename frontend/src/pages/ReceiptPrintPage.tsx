@@ -1,11 +1,16 @@
-import { useParams } from 'react-router-dom';
-import { dateVN, money, panel, primary, useResource } from '../components/finance/FinanceUI';
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
+import { dateVN, money, panel, primary, secondary, useResource } from '../components/finance/FinanceUI';
 import { financeService as api } from '../services/financeService';
 
 export function ReceiptPrintPage() {
   const { id = '' } = useParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const openedInApp = useNavigationType() === 'PUSH';
+  const fromCollection = state?.fromCollection === true;
   const { data: receipt, fallback } = useResource((signal) => api.receipt(id, signal), id);
   if (!receipt) return fallback;
+  const period = receipt.invoice?.billingPeriod;
   const rows = [
     ['Ngày thu', dateVN(receipt.paymentDate, true)],
     ['Người nộp', receipt.payerName],
@@ -14,7 +19,7 @@ export function ReceiptPrintPage() {
     ['Chủ hộ', receipt.household?.headResident?.fullName],
     ...(receipt.invoice
       ? [
-          ['Kỳ thu', receipt.invoice.billingPeriod?.name],
+          ['Kỳ thu', period?.name?.trim() || period?.code],
           ['Hóa đơn', receipt.invoice.invoiceCode],
         ]
       : [['Quỹ tự nguyện', receipt.feeType?.name]]),
@@ -25,7 +30,7 @@ export function ReceiptPrintPage() {
     <section className="mx-auto max-w-2xl space-y-5" id="receipt">
       <style>
         {
-          '@media print {body * { visibility:hidden } #receipt,#receipt * {visibility:visible} #receipt {position:absolute;inset:0 auto auto 0;width:100%;max-width:none} #receipt button{display:none}}'
+          '@media print {body * { visibility:hidden } #receipt,#receipt * {visibility:visible} #receipt {position:absolute;inset:0 auto auto 0;width:100%;max-width:none} }'
         }
       </style>
       <article className={panel + ' space-y-5 text-slate-900 print:border-0'}>
@@ -60,9 +65,20 @@ export function ReceiptPrintPage() {
           <span>Người thu tiền</span>
         </div>
       </article>
-      <button onClick={() => window.print()} className={primary}>
-        In biên lai
-      </button>
+      <div className="flex flex-wrap gap-3 print:hidden">
+        <button type="button" onClick={() => window.print()} className={primary}>
+          In biên lai
+        </button>
+        {openedInApp ? (
+          <button type="button" onClick={() => navigate(-1)} className={secondary}>
+            Quay lại
+          </button>
+        ) : (
+          <Link to={fromCollection ? '/payments/collect' : '/'} replace className={secondary}>
+            {fromCollection ? 'Quay lại thu phí' : 'Về tổng quan'}
+          </Link>
+        )}
+      </div>
     </section>
   );
 }
