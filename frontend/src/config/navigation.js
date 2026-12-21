@@ -1,4 +1,5 @@
 import {
+  Tags,
   Building,
   Car,
   ClipboardList,
@@ -83,6 +84,12 @@ export const NAV_GROUPS = [
         icon: ClipboardList,
         allowedRoles: ALL_ROLES,
       },
+    ],
+  },
+  {
+    group: 'Tài chính',
+    items: [
+      { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
     ],
   },
   {
