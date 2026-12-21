@@ -1,0 +1,34 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Tổng quan hệ thống BlueMoon
+actor "Thành viên BQT\n(Mọi vai trò)" as A0
+actor "Quản trị viên\n(ADMIN)" as A1
+actor "Phụ trách cư dân\n(ADMIN, STAFF)" as A2
+actor "Phụ trách thu\n(ADMIN, ACCOUNTANT)" as A3
+rectangle "BlueMoon" {
+  usecase "Quản lý phiên\nvà hồ sơ cá nhân" as U00
+  usecase "Tra cứu cư dân\nvà hóa đơn" as U01
+  usecase "Xem tổng quan\nvà công nợ" as U02
+  usecase "Quản lý tài khoản\nvà phân quyền" as U10
+  usecase "Kiểm tra nhật ký\nthao tác" as U11
+  usecase "Quản lý căn hộ,\nhộ khẩu và nhân khẩu" as U20
+  usecase "Khai báo tạm trú,\ntạm vắng" as U21
+  usecase "Quản lý xe\nđăng ký gửi" as U22
+  usecase "Thiết lập khoản thu\nvà phát hành hóa đơn" as U30
+  usecase "Thu tiền, quản lý quỹ\nvà hủy phiếu" as U31
+  usecase "Đối soát thu hộ\nvà xuất báo cáo" as U32
+}
+A0 -- U00
+A0 -- U01
+A0 -- U02
+A1 -- U10
+A1 -- U11
+A2 -- U20
+A2 -- U21
+A2 -- U22
+A3 -- U30
+A3 -- U31
+A3 -- U32
+@enduml

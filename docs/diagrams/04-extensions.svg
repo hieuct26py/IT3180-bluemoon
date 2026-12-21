@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="886" viewBox="0 0 1360 886" role="img" aria-labelledby="title desc">
+<title id="title">Gửi xe và thu hộ</title><desc id="desc">Đây là thiết kế Sprint 2. Bảng kê điện, nước và Internet được kiểm tra trước khi xác nhận. Báo cáo cần tách khoản thu hộ khỏi doanh thu của ban quản trị.</desc>
+<rect width="1360" height="886" fill="#fff"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#142a47">
+<text x="38" y="54" font-weight="700" font-size="34" fill="#122846" text-anchor="start">Gửi xe và thu hộ</text>
+<text x="39" y="93" font-weight="400" font-size="20" fill="#465d77" text-anchor="start">Phạm vi thiết kế phiên bản 2 · FR-21 đến FR-24</text>
+<text x="1314" y="55" font-weight="700" font-size="18" fill="#1b559a" text-anchor="end">BLUEMOON    /    04</text>
+<rect x="297" y="147" width="1022" height="690" rx="6" stroke="#526b85" stroke-width="2" fill="#f8fbff"/>
+<text x="325" y="177" font-weight="600" font-size="18" fill="#245285" text-anchor="start">Hệ thống quản lý chung cư BlueMoon</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,270)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="324" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Thành viên BQT</text>
+<text x="154" y="346" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">Mọi vai trò</text>
+<path d="M179 254 L670 270" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="814" cy="270" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="814" y="264.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Tra cứu phương tiện</text>
+<text x="814" y="287.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">theo hộ và căn hộ</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,430)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="484" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Phụ trách cư dân</text>
+<text x="154" y="506" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">ADMIN, STAFF</text>
+<path d="M179 414 L364 430" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 414 L268 367 H824 V385" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 414 L268 493 H1140 V475" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="508" cy="430" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="508" y="436" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Đăng ký phương tiện</text>
+<ellipse cx="824" cy="430" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="824" y="436" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Cập nhật thông tin xe</text>
+<ellipse cx="1140" cy="430" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1140" y="436" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Ngừng gửi xe</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,590)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="644" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Phụ trách thu</text>
+<text x="154" y="666" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">ADMIN, ACCOUNTANT</text>
+<path d="M179 574 L364 590" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 574 L268 527 H824 V545" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 574 L268 653 H1140 V635" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="508" cy="590" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="508" y="584.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Tính phí gửi xe</text>
+<text x="508" y="607.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">theo từng loại xe</text>
+<ellipse cx="824" cy="590" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="824" y="584.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Gộp phí gửi xe</text>
+<text x="824" y="607.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">vào kỳ thu</text>
+<ellipse cx="1140" cy="590" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1140" y="584.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Đối chiếu tiền gửi xe</text>
+<text x="1140" y="607.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">theo tháng</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,750)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="804" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Phụ trách thu hộ</text>
+<text x="154" y="826" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">ADMIN, ACCOUNTANT</text>
+<path d="M179 734 L364 750" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 734 L268 687 H824 V705" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 734 L268 813 H1140 V795" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="508" cy="750" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="508" y="744.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Tải mẫu và kiểm tra</text>
+<text x="508" y="767.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">bảng điện, nước, mạng</text>
+<ellipse cx="824" cy="750" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="824" y="744.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Xác nhận bảng kê</text>
+<text x="824" y="767.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">thu hộ theo căn hộ</text>
+<ellipse cx="1140" cy="750" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1140" y="744.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Đối soát và xuất</text>
+<text x="1140" y="767.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">báo cáo thu hộ</text>
+</g></svg>

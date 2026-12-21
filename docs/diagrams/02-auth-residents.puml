@@ -1,0 +1,34 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Tài khoản và cư dân
+actor "Thành viên BQT\n(Mọi vai trò)" as A0
+actor "Quản trị viên\n(ADMIN)" as A1
+actor "Phụ trách cư dân\n(ADMIN, STAFF)" as A2
+actor "Phụ trách cư trú\n(ADMIN, STAFF)" as A3
+rectangle "BlueMoon" {
+  usecase "Đăng nhập\nvà đăng xuất" as U00
+  usecase "Cập nhật hồ sơ\nvà đổi mật khẩu" as U01
+  usecase "Tra cứu hộ, nhân khẩu\nvà biến động" as U02
+  usecase "Cấp tài khoản\nvà gán vai trò" as U10
+  usecase "Khóa hoặc mở lại\ntài khoản" as U11
+  usecase "Tra cứu nhật ký\nkiểm toán" as U12
+  usecase "Thêm căn hộ\nvà lập hộ khẩu" as U20
+  usecase "Tách hộ khẩu\nhoặc đổi chủ hộ" as U21
+  usecase "Cập nhật nhân khẩu\nvà biến động" as U22
+  usecase "Quản lý tạm trú\nvà tạm vắng" as U30
+  usecase "Xuất dữ liệu cho\ncơ quan chức năng" as U31
+}
+A0 -- U00
+A0 -- U01
+A0 -- U02
+A1 -- U10
+A1 -- U11
+A1 -- U12
+A2 -- U20
+A2 -- U21
+A2 -- U22
+A3 -- U30
+A3 -- U31
+@enduml
