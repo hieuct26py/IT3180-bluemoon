@@ -291,7 +291,9 @@ describe('ReportExportPage', () => {
       });
 
     render(<ReportExportPage />);
-    expect(await screen.findByRole('option', { name: 'Quỹ Vì người nghèo' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('option', { name: 'Quỹ Vì người nghèo (QUY_VI_NGHEO)' })
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Chọn quỹ tự nguyện cần xuất'), {
       target: { value: 'fee-vol-1' },
@@ -319,11 +321,13 @@ describe('ReportExportPage', () => {
     fireEvent.change(screen.getByLabelText('Chọn năm thống kê quỹ tự nguyện'), {
       target: { value: 'all' },
     });
+    const exportBtn = await screen.findByRole('button', { name: /Xuất sổ quỹ tự nguyện/i });
+    await waitFor(() => expect(exportBtn).not.toBeDisabled());
     fireEvent.change(screen.getByLabelText('Chọn định dạng báo cáo quỹ tự nguyện'), {
       target: { value: 'csv' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Xuất sổ quỹ tự nguyện/i }));
+    fireEvent.click(exportBtn);
 
     await waitFor(() => {
       expect(exportVoluntarySpy).toHaveBeenLastCalledWith({
@@ -340,6 +344,86 @@ describe('ReportExportPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xuất sổ quỹ tự nguyện/i }));
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('Không thể tạo tệp sổ quỹ.')).toBeInTheDocument();
+  });
+
+  it('disables voluntary export and resets selection when refresh fails after choosing a campaign', async () => {
+    vi.spyOn(statsService, 'getVoluntaryStats')
+      .mockResolvedValueOnce(VOLUNTARY_STATS_RESPONSE)
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi làm mới quỹ tự nguyện.' } } },
+      });
+    const exportVoluntarySpy = vi.spyOn(statsService, 'exportVoluntaryReport');
+
+    render(<ReportExportPage />);
+    const fundSelect = screen.getByLabelText('Chọn quỹ tự nguyện cần xuất');
+    expect(
+      await screen.findByRole('option', { name: 'Quỹ Vì người nghèo (QUY_VI_NGHEO)' })
+    ).toBeInTheDocument();
+
+    fireEvent.change(fundSelect, { target: { value: 'fee-vol-1' } });
+    expect(fundSelect).toHaveValue('fee-vol-1');
+
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới quỹ tự nguyện/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Lỗi làm mới quỹ tự nguyện.')).toBeInTheDocument();
+    expect(fundSelect).toHaveValue('');
+    expect(fundSelect).toBeDisabled();
+
+    const exportBtn = screen.getByRole('button', { name: /Xuất sổ quỹ tự nguyện/i });
+    expect(exportBtn).toBeDisabled();
+    fireEvent.click(exportBtn);
+    expect(exportVoluntarySpy).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes voluntary campaigns with the same name by code and exports selected feeTypeId', async () => {
+    vi.spyOn(statsService, 'getVoluntaryStats').mockResolvedValue({
+      data: {
+        totalAmount: 3000000,
+        totalContributions: 6,
+        campaigns: [
+          {
+            feeTypeId: 'fee-a',
+            code: 'HT_A',
+            name: 'Quỹ hỗ trợ',
+            isActive: true,
+            participatingHouseholds: 3,
+            contributionCount: 3,
+            totalAmount: 1000000,
+          },
+          {
+            feeTypeId: 'fee-b',
+            code: 'HT_B',
+            name: 'Quỹ hỗ trợ',
+            isActive: true,
+            participatingHouseholds: 3,
+            contributionCount: 3,
+            totalAmount: 2000000,
+          },
+        ],
+      },
+    });
+    const exportVoluntarySpy = vi
+      .spyOn(statsService, 'exportVoluntaryReport')
+      .mockResolvedValueOnce(undefined);
+
+    render(<ReportExportPage />);
+    expect(await screen.findByRole('option', { name: 'Quỹ hỗ trợ (HT_A)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Quỹ hỗ trợ (HT_B)' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Chọn quỹ tự nguyện cần xuất'), {
+      target: { value: 'fee-b' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xuất sổ quỹ tự nguyện/i }));
+
+    await waitFor(() => {
+      expect(exportVoluntarySpy).toHaveBeenCalledWith({
+        from: `${DEFAULT_YEAR}-01-01`,
+        to: `${DEFAULT_YEAR}-12-31`,
+        feeTypeId: 'fee-b',
+        format: 'xlsx',
+      });
+    });
   });
 });
 

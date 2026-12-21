@@ -121,6 +121,14 @@ function getPeriodLabel(period) {
   return period.name || period.code || period.id;
 }
 
+function getCampaignLabel(campaign) {
+  if (!campaign) return '';
+  if (campaign.code && campaign.name && !campaign.name.includes(campaign.code)) {
+    return `${campaign.name} (${campaign.code})`;
+  }
+  return campaign.name || campaign.code || campaign.feeTypeId;
+}
+
 async function extractDownloadErrorMessage(err, fallback) {
   const data = err?.response?.data;
   if (data && typeof Blob !== 'undefined' && data instanceof Blob) {
@@ -231,6 +239,7 @@ export function ReportExportPage() {
     } catch (err) {
       if (requestId !== voluntaryRequestIdRef.current) return;
       setVoluntaryStats(null);
+      setSelectedFeeTypeId('');
       setVoluntaryError(
         err?.response?.data?.error?.message || 'Không thể tải thống kê quỹ tự nguyện.'
       );
@@ -317,9 +326,21 @@ export function ReportExportPage() {
     setVoluntaryNotice('');
   };
 
+  const voluntaryCampaigns = useMemo(
+    () => voluntaryStats?.campaigns || [],
+    [voluntaryStats?.campaigns]
+  );
+
+  const effectiveFeeTypeId = useMemo(() => {
+    if (!selectedFeeTypeId) return '';
+    return voluntaryCampaigns.some((item) => item.feeTypeId === selectedFeeTypeId)
+      ? selectedFeeTypeId
+      : '';
+  }, [selectedFeeTypeId, voluntaryCampaigns]);
+
   const handleExportVoluntary = async (e) => {
     e.preventDefault();
-    if (exportingVoluntary) return;
+    if (exportingVoluntary || voluntaryLoading || voluntaryError) return;
 
     setExportingVoluntary(true);
     setVoluntaryExportError('');
@@ -328,7 +349,7 @@ export function ReportExportPage() {
     try {
       await statsService.exportVoluntaryReport({
         ...buildYearDateParams(voluntaryYear),
-        ...(selectedFeeTypeId ? { feeTypeId: selectedFeeTypeId } : {}),
+        ...(effectiveFeeTypeId ? { feeTypeId: effectiveFeeTypeId } : {}),
         format: voluntaryFormat,
       });
       if (!isMountedRef.current) return;
@@ -351,8 +372,6 @@ export function ReportExportPage() {
       }
     }
   };
-
-  const voluntaryCampaigns = voluntaryStats?.campaigns || [];
 
   const selectedStatusMeta = selectedPeriod?.status
     ? BILLING_PERIOD_STATUS_META[selectedPeriod.status] || {
@@ -622,16 +641,17 @@ export function ReportExportPage() {
                 <select
                   id="voluntary-fee-type"
                   aria-label="Chọn quỹ tự nguyện cần xuất"
-                  value={selectedFeeTypeId}
+                  value={effectiveFeeTypeId}
                   onChange={(e) => handleVoluntaryFeeTypeChange(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  disabled={voluntaryLoading || Boolean(voluntaryError)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:opacity-60"
                 >
                   <option value="">Tất cả các quỹ</option>
                   {voluntaryCampaigns
                     .filter((campaign) => Boolean(campaign.feeTypeId))
                     .map((campaign) => (
                       <option key={campaign.id} value={campaign.feeTypeId}>
-                        {campaign.name}
+                        {getCampaignLabel(campaign)}
                       </option>
                     ))}
                 </select>
@@ -662,7 +682,7 @@ export function ReportExportPage() {
               <div>
                 <button
                   type="submit"
-                  disabled={exportingVoluntary}
+                  disabled={exportingVoluntary || voluntaryLoading || Boolean(voluntaryError)}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
                 >
                   <Download className="h-4 w-4" />

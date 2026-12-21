@@ -90,6 +90,8 @@ export function DebtLookupPage() {
   const [debtors, setDebtors] = useState([]);
   const [summaryMeta, setSummaryMeta] = useState(null);
   const [billingPeriods, setBillingPeriods] = useState([]);
+  const [periodsLoading, setPeriodsLoading] = useState(true);
+  const [periodsError, setPeriodsError] = useState('');
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
@@ -97,44 +99,56 @@ export function DebtLookupPage() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
   const requestIdRef = useRef(0);
+  const periodsRequestIdRef = useRef(0);
 
-  const todayInVietnam = useMemo(() => getTodayInVietnam(), []);
+  // Recompute Vietnam date on each render so refreshes after midnight show overdue badges
+  const todayInVietnam = getTodayInVietnam();
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadBillingPeriods = useCallback(async () => {
+    const requestId = ++periodsRequestIdRef.current;
+    setPeriodsLoading(true);
+    setPeriodsError('');
+    try {
+      const firstPage = await v2Service.getBillingPeriods({ page: 1, limit: 100 });
+      if (requestId !== periodsRequestIdRef.current) return;
 
-    async function loadAllBillingPeriods() {
-      try {
-        const firstPage = await v2Service.getBillingPeriods({ page: 1, limit: 100 });
-        if (cancelled) return;
+      const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
+      const totalPages = Math.max(1, Number(firstPage?.meta?.totalPages) || 1);
 
-        const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
-        const totalPages = Math.max(1, Number(firstPage?.meta?.totalPages) || 1);
-
-        for (let currentPage = 2; currentPage <= totalPages; currentPage += 1) {
-          if (cancelled) return;
-          const nextPage = await v2Service.getBillingPeriods({ page: currentPage, limit: 100 });
-          if (cancelled) return;
-          if (Array.isArray(nextPage?.data)) {
-            collected.push(...nextPage.data);
-          }
-        }
-
-        if (!cancelled) {
-          setBillingPeriods(collected);
-        }
-      } catch {
-        if (!cancelled) {
-          setBillingPeriods([]);
+      for (let currentPage = 2; currentPage <= totalPages; currentPage += 1) {
+        if (requestId !== periodsRequestIdRef.current) return;
+        const nextPage = await v2Service.getBillingPeriods({ page: currentPage, limit: 100 });
+        if (requestId !== periodsRequestIdRef.current) return;
+        if (Array.isArray(nextPage?.data)) {
+          collected.push(...nextPage.data);
         }
       }
-    }
 
-    void loadAllBillingPeriods();
-    return () => {
-      cancelled = true;
-    };
+      setBillingPeriods(collected);
+      setFilters((prev) => {
+        if (prev.billingPeriodId && !collected.some((period) => period.id === prev.billingPeriodId)) {
+          return { ...prev, billingPeriodId: '' };
+        }
+        return prev;
+      });
+    } catch (err) {
+      if (requestId !== periodsRequestIdRef.current) return;
+      setPeriodsError(
+        err?.response?.data?.error?.message || 'Không thể tải danh sách kỳ thu cho bộ lọc.'
+      );
+    } finally {
+      if (requestId === periodsRequestIdRef.current) {
+        setPeriodsLoading(false);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    void loadBillingPeriods();
+    return () => {
+      periodsRequestIdRef.current += 1;
+    };
+  }, [loadBillingPeriods]);
 
   const loadDebtors = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -181,7 +195,7 @@ export function DebtLookupPage() {
   };
 
   const summaryStats = useMemo(() => {
-    if (!hasLoaded || error) {
+    if (!hasLoaded || loading || error) {
       return null;
     }
 
@@ -218,7 +232,12 @@ export function DebtLookupPage() {
       partialCount,
       isPaginatedSlice,
     };
-  }, [debtors, error, hasLoaded, meta?.total, summaryMeta]);
+  }, [debtors, error, hasLoaded, loading, meta?.total, summaryMeta]);
+
+  const handleRefresh = () => {
+    void loadDebtors();
+    void loadBillingPeriods();
+  };
 
   const totalPages = Math.max(1, Number(meta?.totalPages) || 1);
 
@@ -237,11 +256,11 @@ export function DebtLookupPage() {
 
         <button
           type="button"
-          onClick={() => void loadDebtors()}
-          disabled={loading}
+          onClick={handleRefresh}
+          disabled={loading || periodsLoading}
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer self-start sm:self-auto"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${loading || periodsLoading ? 'animate-spin' : ''}`} />
           <span>Làm mới</span>
         </button>
       </div>
@@ -352,6 +371,26 @@ export function DebtLookupPage() {
           <span>Đặt lại</span>
         </button>
       </div>
+
+      {periodsError && (
+        <div
+          role="alert"
+          className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{periodsError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadBillingPeriods()}
+            disabled={periodsLoading}
+            className="text-xs font-semibold underline cursor-pointer shrink-0 disabled:opacity-60"
+          >
+            Thử lại kỳ thu
+          </button>
+        </div>
+      )}
 
       {error && (
         <div

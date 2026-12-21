@@ -323,6 +323,139 @@ describe('DebtLookupPage', () => {
     expect(within(summaryRegion).getAllByText('0')).toHaveLength(3);
     expect(getDebtorsSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('hides previous filter summary totals while a new filter request is pending', async () => {
+    const floor8Deferred = createDeferred();
+
+    vi.spyOn(statsService, 'getDebtors').mockImplementation((params) => {
+      if (params.floor === '8') {
+        return floor8Deferred.promise;
+      }
+      return Promise.resolve({
+        data: [
+          {
+            ...DEBTORS_LIST[0],
+            totalAmount: 500000,
+            paidAmount: 0,
+            remainingAmount: 500000,
+          },
+        ],
+        summary: {
+          totalDebtors: 1,
+          totalRemainingAmount: 500000,
+          unpaidCount: 1,
+          partialCount: 0,
+        },
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      });
+    });
+
+    renderPage();
+
+    const summaryRegion = screen.getByLabelText('Tóm tắt công nợ');
+    expect(await within(summaryRegion).findByText('500.000 đ')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Lọc theo tầng'), { target: { value: '8' } });
+
+    expect(screen.getByText('Đang tải danh sách công nợ...')).toBeInTheDocument();
+    expect(within(summaryRegion).queryByText('500.000 đ')).not.toBeInTheDocument();
+    expect(within(summaryRegion).getAllByText('—')).toHaveLength(4);
+
+    floor8Deferred.resolve({
+      data: [],
+      summary: {
+        totalDebtors: 0,
+        totalRemainingAmount: 0,
+        unpaidCount: 0,
+        partialCount: 0,
+      },
+      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    expect(await within(summaryRegion).findByText('0 đ')).toBeInTheDocument();
+    expect(within(summaryRegion).getAllByText('0')).toHaveLength(3);
+  });
+
+  it('recomputes overdue badge after Vietnam midnight when clicking Làm mới', async () => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      now: new Date('2026-12-21T16:59:00.000Z'), // 23:59 VN on 2026-12-21
+    });
+
+    try {
+      const getDebtorsSpy = vi.spyOn(statsService, 'getDebtors').mockResolvedValue({
+        data: [
+          {
+            ...DEBTORS_LIST[0],
+            dueDate: '2026-12-21T00:00:00.000Z',
+          },
+        ],
+        summary: {
+          totalDebtors: 1,
+          totalRemainingAmount: 1500000,
+          unpaidCount: 1,
+          partialCount: 0,
+        },
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      });
+
+      renderPage();
+
+      expect(await screen.findByText('INV-202612-601')).toBeInTheDocument();
+      expect(screen.queryByText('Quá hạn')).not.toBeInTheDocument();
+
+      vi.setSystemTime(new Date('2026-12-21T17:01:00.000Z')); // 00:01 VN on 2026-12-22
+      fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
+
+      await waitFor(() => {
+        expect(getDebtorsSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(await screen.findByText('Quá hạn')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows billing period load error separately and recovers on Làm mới without reloading page', async () => {
+    const periodsSpy = vi
+      .spyOn(v2Service, 'getBillingPeriods')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi tải kỳ thu' } } },
+      })
+      .mockResolvedValueOnce({
+        data: [{ id: 'bp-recover', code: '2026-12', name: 'Kỳ phục hồi 12/2026' }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      });
+    const getDebtorsSpy = vi
+      .spyOn(statsService, 'getDebtors')
+      .mockResolvedValue(DEBTORS_RESPONSE);
+
+    renderPage();
+
+    expect(await screen.findByText('INV-202612-601')).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Lỗi tải kỳ thu')).toBeInTheDocument();
+    expect(periodsSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
+
+    const recoveredOption = await screen.findByRole('option', {
+      name: 'Kỳ phục hồi 12/2026 (2026-12)',
+    });
+    expect(recoveredOption).toBeInTheDocument();
+    expect(periodsSpy).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Lọc theo kỳ thu'), {
+      target: { value: 'bp-recover' },
+    });
+
+    await waitFor(() => {
+      expect(getDebtorsSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingPeriodId: 'bp-recover', page: 1 })
+      );
+    });
+  });
 });
 
 describe('App route permissions for /debt-lookup', () => {
