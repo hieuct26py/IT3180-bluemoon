@@ -4,7 +4,7 @@ import { Ban, Bike, Car, Eye, Pencil, Plus, RefreshCw, RotateCcw, Search } from 
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
 import { fetchAllHouseholds } from '../services/residentService';
-import { v2Service } from '../services/v2Service';
+import { fetchActiveParkingRates, v2Service } from '../services/v2Service';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { VehicleFormModal } from '../components/v2/VehicleFormModal';
@@ -12,13 +12,11 @@ import { VehicleFormModal } from '../components/v2/VehicleFormModal';
 const VEHICLE_TYPE_META = {
   MOTORBIKE: {
     label: 'Xe máy',
-    monthlyFee: 70000,
     icon: Bike,
     tone: 'info',
   },
   CAR: {
     label: 'Ô tô',
-    monthlyFee: 1200000,
     icon: Car,
     tone: 'warning',
   },
@@ -77,6 +75,11 @@ export function VehicleManagementPage() {
   const [vehicles, setVehicles] = useState([]);
   const [households, setHouseholds] = useState([]);
   const [householdsLoading, setHouseholdsLoading] = useState(true);
+  const [householdsError, setHouseholdsError] = useState('');
+  const [parkingRates, setParkingRates] = useState({ MOTORBIKE: null, CAR: null });
+  const [ratesLoading, setRatesLoading] = useState(true);
+  const [ratesLoaded, setRatesLoaded] = useState(false);
+  const [ratesError, setRatesError] = useState('');
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
@@ -90,31 +93,70 @@ export function VehicleManagementPage() {
     vehicle: null,
   });
   const requestIdRef = useRef(0);
+  const householdsRequestIdRef = useRef(0);
+  const ratesRequestIdRef = useRef(0);
+
+  const loadHouseholds = useCallback(async () => {
+    const requestId = ++householdsRequestIdRef.current;
+    setHouseholdsLoading(true);
+    setHouseholdsError('');
+    try {
+      const list = await fetchAllHouseholds({}, {
+        isCancelled: () => requestId !== householdsRequestIdRef.current,
+      });
+      if (requestId !== householdsRequestIdRef.current) return;
+      setHouseholds(list);
+    } catch (err) {
+      if (requestId !== householdsRequestIdRef.current) return;
+      setHouseholds([]);
+      setHouseholdsError(
+        err?.response?.data?.error?.message || 'Không thể tải danh sách hộ khẩu để lọc.'
+      );
+    } finally {
+      if (requestId === householdsRequestIdRef.current) {
+        setHouseholdsLoading(false);
+      }
+    }
+  }, []);
+
+  const loadParkingRates = useCallback(async () => {
+    const requestId = ++ratesRequestIdRef.current;
+    setRatesLoading(true);
+    setRatesError('');
+    try {
+      const nextRates = await fetchActiveParkingRates({
+        isCancelled: () => requestId !== ratesRequestIdRef.current,
+      });
+      if (requestId !== ratesRequestIdRef.current) return;
+      setParkingRates(nextRates);
+      setRatesLoaded(true);
+    } catch (err) {
+      if (requestId !== ratesRequestIdRef.current) return;
+      setParkingRates({ MOTORBIKE: null, CAR: null });
+      setRatesLoaded(false);
+      setRatesError(
+        err?.response?.data?.error?.message || 'Không thể tải đơn giá gửi xe hiện hành.'
+      );
+    } finally {
+      if (requestId === ratesRequestIdRef.current) {
+        setRatesLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setHouseholdsLoading(true);
-    fetchAllHouseholds({}, { isCancelled: () => cancelled })
-      .then((list) => {
-        if (!cancelled) {
-          setHouseholds(list);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setHouseholds([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setHouseholdsLoading(false);
-        }
-      });
-
+    void loadHouseholds();
     return () => {
-      cancelled = true;
+      householdsRequestIdRef.current += 1;
     };
-  }, []);
+  }, [loadHouseholds]);
+
+  useEffect(() => {
+    void loadParkingRates();
+    return () => {
+      ratesRequestIdRef.current += 1;
+    };
+  }, [loadParkingRates]);
 
   const loadVehicles = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -185,6 +227,20 @@ export function VehicleManagementPage() {
   const totalPages = Math.max(1, Number(meta?.totalPages) || 1);
   const filtered = hasActiveFilters(filters);
   const tableColSpan = canManage ? 8 : 7;
+  const activeParkingRates = ratesLoaded && !ratesError ? parkingRates : null;
+  const rateBannerParts = [];
+  if (activeParkingRates?.MOTORBIKE !== null && activeParkingRates?.MOTORBIKE !== undefined) {
+    rateBannerParts.push(`Xe máy ${formatCurrency(activeParkingRates.MOTORBIKE)}/tháng`);
+  }
+  if (activeParkingRates?.CAR !== null && activeParkingRates?.CAR !== undefined) {
+    rateBannerParts.push(`Ô tô ${formatCurrency(activeParkingRates.CAR)}/tháng`);
+  }
+
+  const handleRefreshAll = () => {
+    void loadVehicles();
+    void loadHouseholds();
+    void loadParkingRates();
+  };
 
   return (
     <div className="space-y-6">
@@ -210,11 +266,13 @@ export function VehicleManagementPage() {
           )}
           <button
             type="button"
-            onClick={() => void loadVehicles()}
+            onClick={handleRefreshAll}
             disabled={loading}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${loading || householdsLoading || ratesLoading ? 'animate-spin' : ''}`}
+            />
             <span>Làm mới</span>
           </button>
           {canManage && (
@@ -232,73 +290,113 @@ export function VehicleManagementPage() {
 
       <div className="bg-blue-50/70 border border-blue-200 text-blue-900 px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-2">
         <span>
-          Đơn giá gửi xe chuẩn: <strong>Xe máy 70.000 đ/tháng</strong> •{' '}
-          <strong>Ô tô 1.200.000 đ/tháng</strong> (chỉ tính các xe đang gửi).
+          {rateBannerParts.length > 0 ? (
+            <>
+              Đơn giá gửi xe hiện hành:{' '}
+              {rateBannerParts.map((part, idx) => (
+                <span key={part}>
+                  {idx > 0 && ' • '}
+                  <strong>{part}</strong>
+                </span>
+              ))}{' '}
+              (chỉ tính các xe đang gửi).
+            </>
+          ) : (
+            'Đơn giá gửi xe áp dụng theo cấu hình phí hiện hành (chỉ tính các xe đang gửi).'
+          )}
         </span>
+        {ratesError && (
+          <button
+            type="button"
+            onClick={() => void loadParkingRates()}
+            className="text-xs font-semibold underline cursor-pointer shrink-0 text-blue-900"
+          >
+            Tải lại đơn giá
+          </button>
+        )}
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            aria-label="Tìm biển số xe"
-            placeholder="Tìm biển số (VD: 29A-123.45)..."
-            value={filters.licensePlate}
-            onChange={(e) => handleFilterChange('licensePlate', e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="relative">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              aria-label="Tìm biển số xe"
+              placeholder="Tìm biển số (VD: 29A-123.45)..."
+              value={filters.licensePlate}
+              onChange={(e) => handleFilterChange('licensePlate', e.target.value)}
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <select
+            aria-label="Lọc theo hộ khẩu"
+            value={filters.householdId}
+            onChange={(e) => handleFilterChange('householdId', e.target.value)}
+            disabled={householdsLoading && households.length === 0}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50"
+          >
+            <option value="">
+              {householdsLoading && households.length === 0
+                ? 'Đang tải hộ khẩu...'
+                : 'Tất cả hộ khẩu'}
+            </option>
+            {households.map((hh) => (
+              <option key={hh.id} value={hh.id}>
+                {formatHouseholdOptionLabel(hh)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Lọc theo loại xe"
+            value={filters.vehicleType}
+            onChange={(e) => handleFilterChange('vehicleType', e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">Tất cả loại xe</option>
+            <option value="MOTORBIKE">Xe máy</option>
+            <option value="CAR">Ô tô</option>
+          </select>
+
+          <select
+            aria-label="Lọc theo trạng thái gửi xe"
+            value={filters.isActive}
+            onChange={(e) => handleFilterChange('isActive', e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="true">Đang gửi</option>
+            <option value="false">Đã ngừng gửi</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>Đặt lại</span>
+          </button>
         </div>
 
-        <select
-          aria-label="Lọc theo hộ khẩu"
-          value={filters.householdId}
-          onChange={(e) => handleFilterChange('householdId', e.target.value)}
-          disabled={householdsLoading && households.length === 0}
-          className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50"
-        >
-          <option value="">
-            {householdsLoading && households.length === 0
-              ? 'Đang tải hộ khẩu...'
-              : 'Tất cả hộ khẩu'}
-          </option>
-          {households.map((hh) => (
-            <option key={hh.id} value={hh.id}>
-              {formatHouseholdOptionLabel(hh)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Lọc theo loại xe"
-          value={filters.vehicleType}
-          onChange={(e) => handleFilterChange('vehicleType', e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="">Tất cả loại xe</option>
-          <option value="MOTORBIKE">Xe máy</option>
-          <option value="CAR">Ô tô</option>
-        </select>
-
-        <select
-          aria-label="Lọc theo trạng thái gửi xe"
-          value={filters.isActive}
-          onChange={(e) => handleFilterChange('isActive', e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="">Tất cả trạng thái</option>
-          <option value="true">Đang gửi</option>
-          <option value="false">Đã ngừng gửi</option>
-        </select>
-
-        <button
-          type="button"
-          onClick={handleResetFilters}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer"
-        >
-          <RotateCcw className="h-4 w-4" />
-          <span>Đặt lại</span>
-        </button>
+        {householdsError && (
+          <div
+            role="alert"
+            className="bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-lg text-xs flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>{householdsError}</span>
+            <button
+              type="button"
+              onClick={() => void loadHouseholds()}
+              disabled={householdsLoading}
+              className="font-semibold underline cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
       </div>
 
       {notice && (
@@ -393,10 +491,10 @@ export function VehicleManagementPage() {
                 vehicles.map((vehicle) => {
                   const typeMeta = VEHICLE_TYPE_META[vehicle.vehicleType] || {
                     label: vehicle.vehicleType || 'Khác',
-                    monthlyFee: null,
                     icon: Car,
                     tone: 'neutral',
                   };
+                  const monthlyFee = activeParkingRates?.[vehicle.vehicleType] ?? null;
                   const TypeIcon = typeMeta.icon;
                   const isActive = vehicle.isActive !== false;
                   const statusMeta = isActive
@@ -437,7 +535,7 @@ export function VehicleManagementPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-slate-800 tabular-nums whitespace-nowrap">
-                        {typeMeta.monthlyFee !== null ? formatCurrency(typeMeta.monthlyFee) : '—'}
+                        {monthlyFee !== null ? formatCurrency(monthlyFee) : '—'}
                       </td>
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                         {formatDate(vehicle.registeredAt)}
@@ -513,6 +611,7 @@ export function VehicleManagementPage() {
         isOpen={modalState.isOpen}
         mode={modalState.mode}
         vehicle={modalState.vehicle}
+        parkingRates={activeParkingRates}
         onClose={closeModal}
         onSuccess={handleModalSuccess}
       />

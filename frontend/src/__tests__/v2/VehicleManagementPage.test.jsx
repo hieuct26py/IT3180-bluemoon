@@ -94,6 +94,28 @@ const HOUSEHOLDS_FIXTURE = [
   },
 ];
 
+const DEFAULT_PARKING_FEE_TYPES = {
+  data: [
+    {
+      id: 'ft-parking-motorbike',
+      code: 'PARKING_MOTORBIKE',
+      name: 'Phí gửi xe máy',
+      category: 'PARKING',
+      unitPrice: 70000,
+      isActive: true,
+    },
+    {
+      id: 'ft-parking-car',
+      code: 'PARKING_CAR',
+      name: 'Phí gửi ô tô',
+      category: 'PARKING',
+      unitPrice: 1200000,
+      isActive: true,
+    },
+  ],
+  meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+};
+
 describe('VehicleManagementPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -104,6 +126,7 @@ describe('VehicleManagementPage', () => {
       data: HOUSEHOLDS_FIXTURE,
       meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
     });
+    vi.spyOn(v2Service, 'getFeeTypes').mockResolvedValue(DEFAULT_PARKING_FEE_TYPES);
   });
 
   it('renders vehicle list with type badges, rates, household links, and inactive state', async () => {
@@ -624,6 +647,148 @@ describe('VehicleManagementPage', () => {
     expect(await screen.findByText('29A-111.11')).toBeInTheDocument();
     expect(screen.getByText('29A-222.22')).toBeInTheDocument();
   });
+
+  it('displays updated PARKING_CAR unit price (1.350.000 đ) consistently in banner, table, and modal', async () => {
+    vi.spyOn(v2Service, 'getFeeTypes').mockResolvedValue({
+      data: [
+        {
+          id: 'ft-parking-motorbike',
+          code: 'PARKING_MOTORBIKE',
+          name: 'Phí gửi xe máy',
+          category: 'PARKING',
+          unitPrice: 70000,
+          isActive: true,
+        },
+        {
+          id: 'ft-parking-car',
+          code: 'PARKING_CAR',
+          name: 'Phí gửi ô tô',
+          category: 'PARKING',
+          unitPrice: 1350000,
+          isActive: true,
+        },
+      ],
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue({
+      data: [ACTIVE_CAR, ACTIVE_MOTORBIKE],
+      meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    renderPage();
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+    expect(await screen.findByText('Ô tô 1.350.000 đ/tháng')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('1.350.000 đ')).toBeInTheDocument();
+    expect(screen.queryByText(/1\.200\.000 đ/)).not.toBeInTheDocument();
+
+    // Create modal uses dynamic rate
+    fireEvent.click(screen.getByRole('button', { name: /Đăng ký xe/i }));
+    const createDialog = await screen.findByRole('dialog');
+    expect(
+      within(createDialog).getByRole('option', { name: 'Ô tô (1.350.000 đ/tháng)' })
+    ).toBeInTheDocument();
+    fireEvent.click(within(createDialog).getByRole('button', { name: 'Hủy' }));
+
+    // Edit modal uses dynamic rate
+    fireEvent.click(screen.getByLabelText('Sửa xe 29A-123.45'));
+    const editDialog = await screen.findByRole('dialog');
+    expect(
+      within(editDialog).getByRole('option', { name: 'Ô tô (1.350.000 đ/tháng)' })
+    ).toBeInTheDocument();
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Hủy' }));
+
+    // Unregister modal uses dynamic rate
+    fireEvent.click(screen.getByLabelText('Ngừng gửi xe 29A-123.45'));
+    const unregisterDialog = await screen.findByRole('dialog');
+    expect(within(unregisterDialog).getByText('Loại xe: Ô tô (1.350.000 đ/tháng)')).toBeInTheDocument();
+  });
+
+  it('hides hardcoded unit prices when /fee-types fails and recovers on retry', async () => {
+    const feeTypesSpy = vi
+      .spyOn(v2Service, 'getFeeTypes')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi tải đơn giá' } } },
+      })
+      .mockResolvedValueOnce(DEFAULT_PARKING_FEE_TYPES);
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue({
+      data: [ACTIVE_CAR],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    renderPage();
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+    const reloadRatesBtn = await screen.findByRole('button', { name: 'Tải lại đơn giá' });
+    expect(screen.queryByText(/70\.000 đ/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/1\.200\.000 đ/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Sửa xe 29A-123.45'));
+    const editDialog = await screen.findByRole('dialog');
+    expect(within(editDialog).getByRole('option', { name: 'Ô tô' })).toBeInTheDocument();
+    expect(within(editDialog).getByRole('option', { name: 'Xe máy' })).toBeInTheDocument();
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Hủy' }));
+
+    fireEvent.click(reloadRatesBtn);
+    expect(await screen.findByText('Ô tô 1.200.000 đ/tháng')).toBeInTheDocument();
+    expect(feeTypesSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows household filter error, retries via Thử lại and Làm mới, then filters by householdId', async () => {
+    const getHouseholdsSpy = vi
+      .spyOn(residentService, 'getHouseholds')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Không thể tải hộ khẩu bộ lọc' } } },
+      })
+      .mockResolvedValue({
+        data: HOUSEHOLDS_FIXTURE,
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      });
+    const getVehiclesSpy = vi.spyOn(v2Service, 'getVehicles').mockImplementation((params) => {
+      if (params.householdId === 'hh-1') {
+        return Promise.resolve({
+          data: [ACTIVE_CAR],
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        });
+      }
+      return Promise.resolve({
+        data: [ACTIVE_CAR, ACTIVE_MOTORBIKE],
+        meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+      });
+    });
+
+    renderPage();
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Không thể tải hộ khẩu bộ lọc')).toBeInTheDocument();
+    expect(screen.getByLabelText('Lọc theo hộ khẩu')).toHaveValue('');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+    const householdSelect = screen.getByLabelText('Lọc theo hộ khẩu');
+    expect(
+      await within(householdSelect).findByRole('option', {
+        name: 'HK-601 (601) - Nguyễn Văn An',
+      })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(getHouseholdsSpy).toHaveBeenCalledTimes(2);
+
+    fireEvent.change(householdSelect, { target: { value: 'hh-1' } });
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: '',
+        isActive: '',
+        householdId: 'hh-1',
+        page: 1,
+        limit: 20,
+      })
+    );
+    expect(screen.queryByText('29B1-555.66')).not.toBeInTheDocument();
+
+    // Clicking Làm mới also refreshes /households
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới/i }));
+    await waitFor(() => expect(getHouseholdsSpy).toHaveBeenCalledTimes(3));
+  });
 });
 
 describe('App route permissions for /vehicles', () => {
@@ -647,6 +812,7 @@ describe('App route permissions for /vehicles', () => {
       data: HOUSEHOLDS_FIXTURE,
       meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
     });
+    vi.spyOn(v2Service, 'getFeeTypes').mockResolvedValue(DEFAULT_PARKING_FEE_TYPES);
   });
 
   it('allows STAFF and ACCOUNTANT to access /vehicles via App router', async () => {

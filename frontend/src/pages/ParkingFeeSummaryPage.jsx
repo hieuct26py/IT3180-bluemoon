@@ -13,12 +13,9 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { v2Service } from '../services/v2Service';
+import { fetchActiveParkingRates, v2Service } from '../services/v2Service';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusBadge } from '../components/ui/StatusBadge';
-
-const PARKING_MOTORBIKE_CODE = 'PARKING_MOTORBIKE';
-const PARKING_CAR_CODE = 'PARKING_CAR';
 
 const PERIOD_STATUS_META = {
   OPEN: { label: 'Đang mở thu', tone: 'info' },
@@ -247,47 +244,12 @@ export function ParkingFeeSummaryPage() {
     setFeeTypesLoading(true);
     setFeeTypesError('');
     try {
-      const firstPage = await v2Service.getFeeTypes({
-        category: 'PARKING',
-        isActive: true,
-        page: 1,
-        limit: 100,
+      const nextRates = await fetchActiveParkingRates({
+        isCancelled: () => requestId !== feeTypesRequestIdRef.current,
       });
       if (requestId !== feeTypesRequestIdRef.current) return;
 
-      const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
-      const totalPages = Math.max(1, Number(firstPage?.meta?.totalPages) || 1);
-
-      for (let currentPage = 2; currentPage <= totalPages; currentPage += 1) {
-        if (requestId !== feeTypesRequestIdRef.current) return;
-        const nextPage = await v2Service.getFeeTypes({
-          category: 'PARKING',
-          isActive: true,
-          page: currentPage,
-          limit: 100,
-        });
-        if (requestId !== feeTypesRequestIdRef.current) return;
-        if (Array.isArray(nextPage?.data)) {
-          collected.push(...nextPage.data);
-        }
-      }
-
-      const activeFeeTypes = collected.filter(
-        (ft) => ft?.isActive !== false && (ft?.category === 'PARKING' || !ft?.category)
-      );
-      const motorbikeFee = activeFeeTypes.find((ft) => ft?.code === PARKING_MOTORBIKE_CODE);
-      const carFee = activeFeeTypes.find((ft) => ft?.code === PARKING_CAR_CODE);
-
-      const parseRate = (feeType) => {
-        if (!feeType || feeType.unitPrice === null || feeType.unitPrice === undefined) return null;
-        const num = Number(feeType.unitPrice);
-        return Number.isFinite(num) && num >= 0 ? Math.round(num) : null;
-      };
-
-      setParkingRates({
-        MOTORBIKE: parseRate(motorbikeFee),
-        CAR: parseRate(carFee),
-      });
+      setParkingRates(nextRates);
       setFeeTypesLoaded(true);
     } catch (err) {
       if (requestId !== feeTypesRequestIdRef.current) return;

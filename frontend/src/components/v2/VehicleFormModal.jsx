@@ -4,15 +4,22 @@ import { fetchAllHouseholds } from '../../services/residentService';
 import { v2Service } from '../../services/v2Service';
 import { getTodayInVietnam } from '../../utils/date';
 
-const VEHICLE_TYPE_OPTIONS = [
-  { value: 'MOTORBIKE', label: 'Xe máy (70.000 đ/tháng)' },
-  { value: 'CAR', label: 'Ô tô (1.200.000 đ/tháng)' },
-];
-
-const VEHICLE_TYPE_LABELS = {
-  MOTORBIKE: 'Xe máy (70.000 đ/tháng)',
-  CAR: 'Ô tô (1.200.000 đ/tháng)',
+const VEHICLE_TYPE_NAMES = {
+  MOTORBIKE: 'Xe máy',
+  CAR: 'Ô tô',
 };
+
+function getVehicleTypeLabel(type, parkingRates) {
+  const baseLabel = VEHICLE_TYPE_NAMES[type] || type;
+  const rawRate = parkingRates?.[type];
+  if (rawRate !== null && rawRate !== undefined) {
+    const rate = Number(rawRate);
+    if (Number.isFinite(rate) && rate >= 0) {
+      return `${baseLabel} (${rate.toLocaleString('vi-VN')} đ/tháng)`;
+    }
+  }
+  return baseLabel;
+}
 
 function normalizeLicensePlate(value) {
   return String(value || '')
@@ -75,6 +82,7 @@ export function VehicleFormModal({
   isOpen,
   mode = 'create',
   vehicle = null,
+  parkingRates = null,
   onClose,
   onSuccess,
 }) {
@@ -289,7 +297,7 @@ export function VehicleFormModal({
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-sm space-y-1.5">
               <div className="font-semibold text-slate-900">Biển số: {vehicle.licensePlate}</div>
               <div className="text-slate-600">
-                Loại xe: {VEHICLE_TYPE_LABELS[vehicle.vehicleType] || vehicle.vehicleType}
+                Loại xe: {getVehicleTypeLabel(vehicle.vehicleType, parkingRates)}
               </div>
               <div className="text-slate-600">
                 Hộ khẩu: {formatHouseholdLabel(vehicle.household)}
@@ -404,9 +412,9 @@ export function VehicleFormModal({
                   onChange={(e) => updateField('vehicleType', e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  {VEHICLE_TYPE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                  {['MOTORBIKE', 'CAR'].map((type) => (
+                    <option key={type} value={type}>
+                      {getVehicleTypeLabel(type, parkingRates)}
                     </option>
                   ))}
                 </select>
