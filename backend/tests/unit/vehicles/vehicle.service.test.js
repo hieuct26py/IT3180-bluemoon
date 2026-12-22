@@ -197,6 +197,120 @@ describe('VehicleService & /api/vehicles', () => {
       expect(result.vehicle.isActive).toBe(true);
       expect(result.vehicle.licensePlate).toBe('30H-888.88');
     });
+
+    it('handles concurrent createVehicle requests via P2002 so only one succeeds and allows re-registration after unregister', async () => {
+      const store = [];
+      let nextIdx = 1;
+      const householdRepository = {
+        findById: jest.fn().mockResolvedValue({ id: HOUSEHOLD_ID, status: 'ACTIVE' }),
+      };
+      const eventBus = { publish: jest.fn().mockResolvedValue(undefined) };
+      const vehicleRepository = {
+        findMany: jest.fn(),
+        findById: jest.fn(async (id) => store.find((v) => v.id === id) || null),
+        findActiveByLicensePlate: jest.fn(async (plate) => {
+          // Giả lập race condition: cả hai request đều đọc trước khi ghi
+          await Promise.resolve();
+          return (
+            store.find((v) => v.isActive && v.licensePlate.toUpperCase() === plate.toUpperCase()) ||
+            null
+          );
+        }),
+        create: jest.fn(async (data) => {
+          const conflict = store.find(
+            (v) => v.isActive && v.licensePlate.toUpperCase() === data.licensePlate.toUpperCase()
+          );
+          if (conflict) {
+            const err = new Error('Unique constraint failed');
+            err.code = 'P2002';
+            throw err;
+          }
+          const created = { id: `veh-${nextIdx++}`, ...data };
+          store.push(created);
+          return created;
+        }),
+        update: jest.fn(),
+        softUnregister: jest.fn(async (id, unregisteredAt) => {
+          const found = store.find((v) => v.id === id);
+          found.isActive = false;
+          found.unregisteredAt = unregisteredAt;
+          return { ...found };
+        }),
+      };
+
+      const service = new VehicleService({ vehicleRepository, householdRepository, eventBus });
+      const results = await Promise.allSettled([
+        service.createVehicle({
+          householdId: HOUSEHOLD_ID,
+          licensePlate: '30A-123.45',
+          vehicleType: 'CAR',
+          registeredAt: '2026-12-01',
+        }),
+        service.createVehicle({
+          householdId: HOUSEHOLD_ID,
+          licensePlate: ' 30a-123.45 ',
+          vehicleType: 'CAR',
+          registeredAt: '2026-12-01',
+        }),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toMatchObject({
+        statusCode: 409,
+        code: 'DUPLICATE_LICENSE_PLATE',
+      });
+
+      const createdId = fulfilled[0].value.vehicle.id;
+      await service.unregisterVehicle(createdId, { unregisteredAt: '2026-12-10' });
+
+      const reregistered = await service.createVehicle({
+        householdId: HOUSEHOLD_ID,
+        licensePlate: '30A-123.45',
+        vehicleType: 'CAR',
+        registeredAt: '2026-12-15',
+      });
+      expect(reregistered.vehicle.isActive).toBe(true);
+    });
+
+    it('uses Vietnam timezone (Asia/Ho_Chi_Minh) default date around midnight UTC/VN', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-12-31T17:30:00.000Z')); // 2027-01-01 00:30 VN
+      try {
+        const { vehicleRepository, householdRepository, service } = createMocks();
+        householdRepository.findById.mockResolvedValue({ id: HOUSEHOLD_ID, status: 'ACTIVE' });
+        vehicleRepository.findActiveByLicensePlate.mockResolvedValue(null);
+        vehicleRepository.create.mockImplementation(async (data) => ({ id: VEHICLE_ID, ...data }));
+
+        const created = await service.createVehicle({
+          householdId: HOUSEHOLD_ID,
+          licensePlate: '29A-777.88',
+          vehicleType: 'MOTORBIKE',
+        });
+        expect(created.vehicle.registeredAt).toEqual(new Date('2027-01-01T00:00:00.000Z'));
+
+        vehicleRepository.findById.mockResolvedValue(created.vehicle);
+        vehicleRepository.softUnregister.mockImplementation(async (_id, unregisteredAt) => ({
+          ...created.vehicle,
+          isActive: false,
+          unregisteredAt,
+        }));
+        const unregistered = await service.unregisterVehicle(VEHICLE_ID);
+        expect(unregistered.vehicle.unregisteredAt).toEqual(new Date('2027-01-01T00:00:00.000Z'));
+
+        const explicit = await service.createVehicle({
+          householdId: HOUSEHOLD_ID,
+          licensePlate: '29A-777.99',
+          vehicleType: 'CAR',
+          registeredAt: '2026-12-15',
+        });
+        expect(explicit.vehicle.registeredAt).toEqual(new Date('2026-12-15T00:00:00.000Z'));
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('updateVehicle', () => {
@@ -286,6 +400,26 @@ describe('VehicleService & /api/vehicles', () => {
         licensePlate: '30A-999.99',
         isActive: true,
       });
+
+      await expect(
+        service.updateVehicle(VEHICLE_ID, { licensePlate: '30A-999.99' })
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'DUPLICATE_LICENSE_PLATE',
+      });
+    });
+
+    it('maps Prisma P2002 on updateVehicle to 409 DUPLICATE_LICENSE_PLATE', async () => {
+      const { vehicleRepository, service } = createMocks();
+      vehicleRepository.findById.mockResolvedValue({
+        id: VEHICLE_ID,
+        licensePlate: '29A-123.45',
+        isActive: true,
+      });
+      vehicleRepository.findActiveByLicensePlate.mockResolvedValue(null);
+      const err = new Error('Unique constraint failed');
+      err.code = 'P2002';
+      vehicleRepository.update.mockRejectedValue(err);
 
       await expect(
         service.updateVehicle(VEHICLE_ID, { licensePlate: '30A-999.99' })

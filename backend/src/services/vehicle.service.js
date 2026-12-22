@@ -21,6 +21,27 @@ function toUtcDateOnly(value) {
 }
 
 /**
+ * Lấy ngày hiện tại theo múi giờ Việt Nam (Asia/Ho_Chi_Minh) rồi neo về 00:00:00 UTC để lưu cột DATE.
+ */
+function getVietnamTodayUtcDate(now = new Date()) {
+  const vnDateStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  return new Date(`${vnDateStr}T00:00:00.000Z`);
+}
+
+function throwDuplicateLicensePlate(licensePlate) {
+  throw new AppError(
+    409,
+    'DUPLICATE_LICENSE_PLATE',
+    `Biển số xe '${licensePlate}' đang được đăng ký hoạt động trong hệ thống`
+  );
+}
+
+/**
  * Service quản lý nghiệp vụ phương tiện gửi xe theo hộ khẩu (v2.0 - FR-21).
  */
 class VehicleService {
@@ -58,21 +79,28 @@ class VehicleService {
     const licensePlate = normalizeLicensePlate(payload.licensePlate);
     const existing = await this.vehicleRepository.findActiveByLicensePlate(licensePlate);
     if (existing) {
-      throw new AppError(
-        409,
-        'DUPLICATE_LICENSE_PLATE',
-        `Biển số xe '${licensePlate}' đang được đăng ký hoạt động trong hệ thống`
-      );
+      throwDuplicateLicensePlate(licensePlate);
     }
 
-    const registeredAt = toUtcDateOnly(payload.registeredAt || new Date());
-    const vehicle = await this.vehicleRepository.create({
-      householdId: payload.householdId,
-      licensePlate,
-      vehicleType: payload.vehicleType,
-      isActive: true,
-      registeredAt,
-    });
+    const registeredAt = payload.registeredAt
+      ? toUtcDateOnly(payload.registeredAt)
+      : getVietnamTodayUtcDate();
+
+    let vehicle;
+    try {
+      vehicle = await this.vehicleRepository.create({
+        householdId: payload.householdId,
+        licensePlate,
+        vehicleType: payload.vehicleType,
+        isActive: true,
+        registeredAt,
+      });
+    } catch (error) {
+      if (error?.code === 'P2002') {
+        throwDuplicateLicensePlate(licensePlate);
+      }
+      throw error;
+    }
 
     await this.eventBus.publish(
       DOMAIN_EVENTS.RESIDENCY_CHANGED,
@@ -103,20 +131,18 @@ class VehicleService {
     }
 
     const updateData = {};
+    let candidatePlate = existing.licensePlate;
 
     if (payload.licensePlate !== undefined) {
       const normalizedPlate = normalizeLicensePlate(payload.licensePlate);
+      candidatePlate = normalizedPlate;
       if (normalizedPlate.toUpperCase() !== String(existing.licensePlate || '').toUpperCase()) {
         const duplicate = await this.vehicleRepository.findActiveByLicensePlate(
           normalizedPlate,
           id
         );
         if (duplicate) {
-          throw new AppError(
-            409,
-            'DUPLICATE_LICENSE_PLATE',
-            `Biển số xe '${normalizedPlate}' đang được đăng ký hoạt động trong hệ thống`
-          );
+          throwDuplicateLicensePlate(normalizedPlate);
         }
       }
       updateData.licensePlate = normalizedPlate;
@@ -130,7 +156,15 @@ class VehicleService {
       updateData.registeredAt = toUtcDateOnly(payload.registeredAt);
     }
 
-    const vehicle = await this.vehicleRepository.update(id, updateData);
+    let vehicle;
+    try {
+      vehicle = await this.vehicleRepository.update(id, updateData);
+    } catch (error) {
+      if (error?.code === 'P2002') {
+        throwDuplicateLicensePlate(candidatePlate);
+      }
+      throw error;
+    }
 
     await this.eventBus.publish(
       DOMAIN_EVENTS.RESIDENCY_CHANGED,
@@ -161,7 +195,9 @@ class VehicleService {
       );
     }
 
-    const unregisteredAt = toUtcDateOnly(options.unregisteredAt || new Date());
+    const unregisteredAt = options.unregisteredAt
+      ? toUtcDateOnly(options.unregisteredAt)
+      : getVietnamTodayUtcDate();
     const registeredAt = toUtcDateOnly(existing.registeredAt);
     if (registeredAt && unregisteredAt < registeredAt) {
       throw new AppError(
@@ -190,4 +226,4 @@ class VehicleService {
   }
 }
 
-module.exports = { VehicleService, toUtcDateOnly };
+module.exports = { VehicleService, toUtcDateOnly, getVietnamTodayUtcDate };

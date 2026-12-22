@@ -2,6 +2,7 @@ const { z } = require('zod');
 const { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, emptyToUndefined } = require('../lib/pagination');
 
 const VEHICLE_TYPES = ['MOTORBIKE', 'CAR'];
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Chuẩn hóa biển số xe: trim, viết hoa và loại bỏ khoảng trắng thừa.
@@ -11,6 +12,28 @@ function normalizeLicensePlate(value) {
     return value;
   }
   return value.trim().toUpperCase().replace(/\s+/g, '');
+}
+
+/**
+ * Kiểm tra chuỗi YYYY-MM-DD là ngày lịch có thật (nhận 29/02 năm nhuận, loại 2026-02-30 và datetime).
+ */
+function isStrictIsoDate(value) {
+  if (typeof value !== 'string' || !ISO_DATE_REGEX.test(value)) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+function optionalStrictIsoDateSchema(errorMessage) {
+  return z.preprocess(
+    emptyToUndefined,
+    z
+      .string({ invalid_type_error: errorMessage })
+      .refine(isStrictIsoDate, errorMessage)
+      .transform((value) => new Date(`${value}T00:00:00.000Z`))
+      .optional()
+  );
 }
 
 const licensePlateSchema = z.preprocess(
@@ -68,10 +91,7 @@ const createVehicleBodySchema = z.object({
   vehicleType: z.enum(VEHICLE_TYPES, {
     errorMap: () => ({ message: 'Loại phương tiện phải là MOTORBIKE hoặc CAR' }),
   }),
-  registeredAt: z.preprocess(
-    emptyToUndefined,
-    z.coerce.date({ invalid_type_error: 'Ngày đăng ký không hợp lệ' }).optional()
-  ),
+  registeredAt: optionalStrictIsoDateSchema('Ngày đăng ký không hợp lệ (định dạng YYYY-MM-DD)'),
 });
 
 const updateVehicleBodySchema = z
@@ -82,7 +102,7 @@ const updateVehicleBodySchema = z
         errorMap: () => ({ message: 'Loại phương tiện phải là MOTORBIKE hoặc CAR' }),
       })
       .optional(),
-    registeredAt: z.coerce.date({ invalid_type_error: 'Ngày đăng ký không hợp lệ' }).optional(),
+    registeredAt: optionalStrictIsoDateSchema('Ngày đăng ký không hợp lệ (định dạng YYYY-MM-DD)'),
   })
   .refine(
     (data) => Object.values(data).some((value) => value !== undefined),
@@ -90,15 +110,13 @@ const updateVehicleBodySchema = z
   );
 
 const unregisterVehicleQuerySchema = z.object({
-  unregisteredAt: z.preprocess(
-    emptyToUndefined,
-    z.coerce.date({ invalid_type_error: 'Ngày ngừng gửi không hợp lệ' }).optional()
-  ),
+  unregisteredAt: optionalStrictIsoDateSchema('Ngày ngừng gửi không hợp lệ (định dạng YYYY-MM-DD)'),
 });
 
 module.exports = {
   VEHICLE_TYPES,
   normalizeLicensePlate,
+  isStrictIsoDate,
   vehicleIdParamsSchema,
   listVehiclesQuerySchema,
   createVehicleBodySchema,

@@ -78,7 +78,35 @@ describe('vehicle.validator', () => {
 
       expect(parsed.licensePlate).toBe('29A-123.45');
       expect(parsed.vehicleType).toBe('MOTORBIKE');
-      expect(parsed.registeredAt).toBeInstanceOf(Date);
+      expect(parsed.registeredAt).toEqual(new Date('2026-12-01T00:00:00.000Z'));
+    });
+
+    it('rejects invalid calendar dates like 2026-02-30 and accepts leap day 2028-02-29', () => {
+      expect(
+        createVehicleBodySchema.safeParse({
+          householdId: VALID_UUID,
+          licensePlate: '29A-12345',
+          vehicleType: 'CAR',
+          registeredAt: '2026-02-30',
+        }).success
+      ).toBe(false);
+
+      expect(
+        createVehicleBodySchema.safeParse({
+          householdId: VALID_UUID,
+          licensePlate: '29A-12345',
+          vehicleType: 'CAR',
+          registeredAt: '2026-12-01T08:00:00Z',
+        }).success
+      ).toBe(false);
+
+      const leap = createVehicleBodySchema.parse({
+        householdId: VALID_UUID,
+        licensePlate: '29A-12345',
+        vehicleType: 'CAR',
+        registeredAt: '2028-02-29',
+      });
+      expect(leap.registeredAt).toEqual(new Date('2028-02-29T00:00:00.000Z'));
     });
 
     it('rejects invalid vehicleType, too-short plate, invalid characters and invalid UUID', () => {
@@ -130,16 +158,31 @@ describe('vehicle.validator', () => {
         licensePlate: '30E-678.90',
       });
     });
+
+    it('rejects 2026-02-30 and accepts 2028-02-29 on updateVehicleBodySchema', () => {
+      expect(updateVehicleBodySchema.safeParse({ registeredAt: '2026-02-30' }).success).toBe(false);
+      const leap = updateVehicleBodySchema.parse({ registeredAt: '2028-02-29' });
+      expect(leap.registeredAt).toEqual(new Date('2028-02-29T00:00:00.000Z'));
+    });
   });
 
   describe('unregisterVehicleQuerySchema', () => {
-    it('accepts empty query or valid ISO date string and rejects invalid date', () => {
+    it('accepts empty query or valid ISO date string and rejects invalid calendar date', () => {
       expect(unregisterVehicleQuerySchema.parse({})).toEqual({});
       expect(unregisterVehicleQuerySchema.parse({ unregisteredAt: '' })).toEqual({});
 
       const parsed = unregisterVehicleQuerySchema.parse({ unregisteredAt: '2026-12-20' });
-      expect(parsed.unregisteredAt).toBeInstanceOf(Date);
+      expect(parsed.unregisteredAt).toEqual(new Date('2026-12-20T00:00:00.000Z'));
 
+      const leap = unregisterVehicleQuerySchema.parse({ unregisteredAt: '2028-02-29' });
+      expect(leap.unregisteredAt).toEqual(new Date('2028-02-29T00:00:00.000Z'));
+
+      expect(unregisterVehicleQuerySchema.safeParse({ unregisteredAt: '2026-02-30' }).success).toBe(
+        false
+      );
+      expect(
+        unregisterVehicleQuerySchema.safeParse({ unregisteredAt: '2026-12-20T08:00:00Z' }).success
+      ).toBe(false);
       expect(unregisterVehicleQuerySchema.safeParse({ unregisteredAt: 'not-a-date' }).success).toBe(
         false
       );
