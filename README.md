@@ -128,6 +128,10 @@ Lệnh trên sẽ khởi chạy song song:
 # Backend Unit Tests (Jest)
 npm --prefix backend run test:unit
 
+# Backend Integration Tests (Jest + Supertest + PostgreSQL 15 / bluemoon_test)
+# Yêu cầu tạo backend/.env.test từ backend/.env.test.example trước khi chạy
+npm --prefix backend run test:it
+
 # Frontend UI Tests (Vitest + RTL)
 npm --prefix frontend test
 
@@ -137,7 +141,56 @@ npm run build:fe
 
 ---
 
-## 6. Quy ước Git & Đóng góp (Git Conventions)
+## 6. Hướng dẫn triển khai Cloud (Deployment Guide — Supabase + Render + Vercel)
+
+Xem chi tiết kiến trúc triển khai tại [Sơ đồ triển khai (Deployment Diagram)](docs/diagrams/deployment-diagram.md).
+
+![BlueMoon Deployment Diagram](docs/diagrams/deployment-diagram.png)
+
+### Bước 1: Tạo PostgreSQL trên Supabase
+1. Tạo project mới trên [Supabase](https://supabase.com) (khuyến nghị region **Southeast Asia — Singapore**).
+2. Lấy 2 chuỗi kết nối trong **Connect → ORMs (Prisma)**:
+   - **`DATABASE_URL` (Transaction Pooler, port `6543`):** thêm `?pgbouncer=true&connection_limit=1` ở cuối URL (dùng cho runtime trên Render).
+   - **`DIRECT_URL` (Direct Connection, port `5432`):** dùng cho `npx prisma migrate deploy` và `npm run prisma:seed`.
+3. Chạy `npm run prisma:seed` **1 lần duy nhất** từ máy local trỏ vào Supabase `DIRECT_URL` (hoặc trên Render Shell sau khi deploy) để tránh reset dữ liệu khi redeploy:
+   ```bash
+   DATABASE_URL="<DIRECT_URL>" DIRECT_URL="<DIRECT_URL>" npm --prefix backend run prisma:seed
+   ```
+
+### Bước 2: Deploy Backend trên Render (`render.yaml` Blueprint)
+1. Vào [Render](https://render.com) → **New → Blueprint**, chọn repo `hieuct26py/IT3180-bluemoon` (nhánh `main`). Render sẽ tự đọc file `render.yaml`:
+   - **Root Directory:** `backend`
+   - **Build Command:** `npm ci && npx prisma generate`
+   - **Start Command:** `npx prisma migrate deploy && npm start`
+   - **Health Check Path:** `/api/health`
+2. Điền các biến môi trường `sync: false`:
+   - `DATABASE_URL` (Supabase pooler `:6543?pgbouncer=true&connection_limit=1`)
+   - `DIRECT_URL` (Supabase direct `:5432`)
+   - `FRONTEND_URL` (URL Vercel production, VD: `https://bluemoon-fe.vercel.app`)
+   - `CORS_ORIGINS` (danh sách domain whitelist phân tách bằng dấu phẩy, **không dùng `*`**)
+   - `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` được Render tự sinh ngẫu nhiên (`generateValue: true`).
+3. Xác nhận health check trả về `200 OK` kèm trạng thái DB sẵn sàng tại `https://<render-service>.onrender.com/api/health`.
+
+### Bước 3: Deploy Frontend trên Vercel & Khóa CORS
+1. Vào [Vercel](https://vercel.com) → **Add New Project**, chọn repo `hieuct26py/IT3180-bluemoon`:
+   - **Root Directory:** `frontend`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+   - **Environment Variable:** `VITE_API_URL=https://<render-service>.onrender.com/api`
+2. Sau khi có domain Vercel chính thức, quay lại Render cập nhật `FRONTEND_URL` và `CORS_ORIGINS` chứa chính xác domain đó (và `http://localhost:5173` nếu cần test local).
+
+### Đường dẫn Demo Live & Lưu ý vận hành
+| Thành phần | Đường dẫn | Ghi chú |
+|---|---|---|
+| **Frontend (Vercel)** | `https://<ten-app>.vercel.app` | Cập nhật URL chính thức sau khi hoàn tất Bước 3 |
+| **Backend API (Render)** | `https://<ten-api>.onrender.com/api` | Cross-site Cookie tự động bật `HttpOnly; Secure; SameSite=None` |
+| **Health Check** | `https://<ten-api>.onrender.com/api/health` | Kiểm tra server + PostgreSQL (`SELECT 1`) |
+
+> **Lưu ý Render Free-Tier (Cold Start):** Dịch vụ miễn phí tự tạm ngủ sau 15 phút không có truy cập (~30–50 giây để khởi động lại). Trước giờ bảo vệ hoặc quay video demo, hãy mở trước đường dẫn `/api/health` 1–2 phút để đánh thức server.
+
+---
+
+## 7. Quy ước Git & Đóng góp (Git Conventions)
 
 Dự án áp dụng **Trunk-Based Development** với nhánh `main` được bảo vệ:
 - **Không push trực tiếp lên `main`**, mọi thay đổi phải đi qua Pull Request (PR) và vượt qua GitHub Actions CI.
