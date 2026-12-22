@@ -41,11 +41,21 @@ function createStatsController(statsService = new StatsService()) {
     }
   };
 
+  const getV2Summary = async (req, res, next) => {
+    try {
+      const data = await statsService.getV2Summary(req.query);
+      return sendSuccess(res, data, 200);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   return {
     getDashboardStats,
     getStatsByPeriod,
     getVoluntaryStats,
     getDebtors,
+    getV2Summary,
   };
 }
 

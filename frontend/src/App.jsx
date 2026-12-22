@@ -19,9 +19,10 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { VehicleManagementPage } from './pages/VehicleManagementPage';
+import { ParkingFeeSummaryPage } from './pages/ParkingFeeSummaryPage';
 import { UtilityImportPage } from './pages/UtilityImportPage';
 import { UtilityReconciliationPage } from './pages/UtilityReconciliationPage';
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
 
@@ -75,26 +76,10 @@ export function App() {
           <Route path="/fee-types/history" element={renderProtectedPage(<FeeRateHistoryPage />, [ROLES.ADMIN])} />
 
           {/* Extended Services (v2.0) */}
-          <Route
-            path="/vehicles"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Quản lý Phương tiện gửi xe"
-                description="Đăng ký, cập nhật và ngừng gửi xe máy, ô tô theo hộ."
-                version="v2.0"
-              />
-            )}
-          />
+          <Route path="/vehicles" element={renderProtectedPage(<VehicleManagementPage />)} />
           <Route
             path="/parking-fees"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Tổng hợp Phí gửi xe"
-                description="Tính và theo dõi phí gửi xe hàng tháng gộp vào kỳ thu."
-                version="v2.0"
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<ParkingFeeSummaryPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/utilities/import"
