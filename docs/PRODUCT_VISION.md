@@ -5,10 +5,10 @@
 |---|---|
 | **Tên dự án** | BlueMoon Apartment Management System |
 | **Học phần** | IT3180 – Nhập môn Công nghệ Phần mềm (HUST) |
-| **Phiên bản tài liệu** | v1.0 (Bao phủ lộ trình phát hành **v1.0** & **v2.0**) |
+| **Phiên bản tài liệu** | v2.0 (Final Release Sync — **v1.0** & **v2.0**) |
 | **Người chủ trì (Owner)** | TV2 — Backend Dev 2 (Cư dân, Thống kê & CI/CD) |
 | **Phối hợp rà soát** | TV1 (BE Lead), TV6 (QA Automation & PM) |
-| **Cập nhật lần cuối** | 2026-12-15 |
+| **Cập nhật lần cuối** | 2026-12-22 |
 
 ---
 
@@ -131,3 +131,18 @@ Hệ thống phục vụ **nội bộ Ban quản trị** (mọi chức năng đ�
 | Lỗi tính toán công nợ / ghi trùng giao dịch thu tiền | Cao | Bọc mọi thao tác tài chính và tách hộ trong `prisma.$transaction`, bắt buộc `Idempotency-Key` duy nhất trên `payments`, viết Unit Test phủ đầy đủ các ca biên. |
 | Lỗi Cookie cross-domain khi triển khai Vercel + Render | Trung bình | Cấu hình `app.set('trust proxy', 1)`, `SameSite=None; Secure; HttpOnly` ở production và whitelist chính xác domain Vercel trong `CORS_ORIGINS`. |
 | Rò rỉ quyền truy cập khi tài khoản bị vô hiệu hóa | Cao | Áp dụng đồng thời Soft-Disable (`status = DISABLED`), thu hồi `RefreshToken` và middleware `verifyActiveUser` kiểm tra mọi request. |
+
+---
+
+## 8. Trạng thái Hoàn thiện & Liên kết Chứng cứ Phát hành (v1.0 + v2.0)
+
+Tính đến **2026-12-22**, toàn bộ phạm vi v1.0 và v2.0 nêu trong tài liệu Tầm nhìn sản phẩm đã được hiện thực hóa và kiểm chứng đầy đủ trên repository:
+
+| Hạng mục | Trạng thái | Tài liệu / Đường dẫn chứng cứ chính |
+|---|---|---|
+| **CSDL chuẩn hóa (15 bảng + 15 enums)** | Hoàn tất | `backend/prisma/schema.prisma`, `backend/prisma/migrations/` |
+| **Backend REST API (59 APIs v1 + v2)** | Hoàn tất | `backend/src/routes/`, `docs/api/openapi.yaml`, `docs/api/bluemoon.postman_collection.json` |
+| **5 Design Patterns & UML** | Hoàn tất | `docs/DESIGN_PATTERNS.md`, `docs/diagrams/{class-diagram,sequence-diagrams,component-diagram,deployment-diagram,erd,use-cases}.md` |
+| **Kiểm thử tự động (Unit + Integration + FE)** | Hoàn tất | `backend/tests/unit/`, `backend/tests/integration/`, `frontend/src/__tests__/`, `tests/TEST_PLAN.md` |
+| **CI/CD Pipeline (GitHub Actions)** | Hoàn tất | `.github/workflows/ci.yml` (`backend`, `backend-integration` PostgreSQL 15, `frontend`) |
+| **Cấu hình Deploy Cloud (Render + Supabase + Vercel)** | Sẵn sàng Go-Live | `render.yaml`, `backend/.env.example`, `backend/src/lib/corsConfig.js`, `README.md` |
