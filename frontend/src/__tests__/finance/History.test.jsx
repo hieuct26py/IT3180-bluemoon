@@ -124,3 +124,24 @@ it('reloads the actual cancellation reason if someone else already voided the pa
   expect(api.voidPayment).toHaveBeenCalledOnce();
   expect(await screen.findByText('80.000 đ')).toBeVisible();
 });
+it('clears a failed cancellation message when the reason changes and waits for confirmation', async () => {
+  api.voidPayment.mockRejectedValueOnce(new Error('Không thể hủy phiếu lúc này.'));
+  open('/payments/a/void');
+  const reason = await screen.findByLabelText(/Lý do hủy/);
+  fireEvent.change(reason, { target: { value: 'Sai tên' } });
+  fireEvent.click(screen.getByText('Hủy phiếu'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không thể hủy phiếu lúc này.');
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+  expect(reason).toHaveAttribute('aria-invalid', 'true');
+
+  fireEvent.change(reason, { target: { value: 'Sai mã hộ' } });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(reason).not.toHaveAttribute('aria-invalid');
+  fireEvent.click(screen.getByText('Hủy phiếu'));
+  expect(api.voidPayment).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByText('80.000 đ')).toBeVisible();
+  expect(api.voidPayment).toHaveBeenCalledTimes(2);
+  expect(api.voidPayment).toHaveBeenLastCalledWith('a', 'Sai mã hộ');
+});

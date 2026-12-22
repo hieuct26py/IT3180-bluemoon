@@ -131,7 +131,10 @@ function VoidForm({ id }: { id: string }) {
               required
               label="Lý do hủy"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError('');
+              }}
               maxLength={500}
               error={!confirm ? error : ''}
             />
