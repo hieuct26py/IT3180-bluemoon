@@ -1,4 +1,5 @@
 import {
+  Tags,
   Building,
   Car,
   ClipboardList,
@@ -9,9 +10,12 @@ import {
   LayoutDashboard,
   ParkingSquare,
   Scale,
+  ScrollText,
   SearchCheck,
   ShieldCheck,
+  UserCog,
   Users,
+  UserRound,
 } from 'lucide-react';
 
 export const ROLES = {
@@ -32,6 +36,19 @@ export const NAV_GROUPS = [
         icon: LayoutDashboard,
         allowedRoles: ALL_ROLES,
       },
+      {
+        label: 'Hồ sơ cá nhân',
+        to: '/profile',
+        icon: UserRound,
+        allowedRoles: ALL_ROLES,
+      },
+    ],
+  },
+  {
+    group: 'Hệ thống',
+    items: [
+      { label: 'Quản lý tài khoản', to: '/users', icon: UserCog, allowedRoles: [ROLES.ADMIN] },
+      { label: 'Nhật ký kiểm toán', to: '/audit-logs', icon: ScrollText, allowedRoles: [ROLES.ADMIN] },
     ],
   },
   {
@@ -67,6 +84,12 @@ export const NAV_GROUPS = [
         icon: ClipboardList,
         allowedRoles: ALL_ROLES,
       },
+    ],
+  },
+  {
+    group: 'Tài chính',
+    items: [
+      { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
     ],
   },
   {

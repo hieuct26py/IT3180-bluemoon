@@ -70,10 +70,19 @@ const generateInvoicesBodySchema = z.preprocess(
   })
 );
 
+const calculateParkingBodySchema = z.preprocess(
+  (value) => (value === undefined || value === null ? {} : value),
+  z.object({
+    proRata: z.boolean().default(false),
+    recalculate: z.boolean().default(true),
+  })
+);
+
 module.exports = {
   BILLING_PERIOD_STATUSES,
   billingPeriodIdParamsSchema,
   listBillingPeriodsQuerySchema,
   createBillingPeriodBodySchema,
   generateInvoicesBodySchema,
+  calculateParkingBodySchema,
 };

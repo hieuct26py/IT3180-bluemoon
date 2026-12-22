@@ -5,13 +5,14 @@ info:
   description: |
     RESTful API Contract cho hệ thống quản lý thu phí và cư dân chung cư BlueMoon (IT3180).
 
-    **Trạng thái:** Đợt 1 và 2 — Auth, Tài khoản, Audit Log, Căn hộ, Hộ khẩu, Nhân khẩu,
-    Tạm trú/Tạm vắng (FR-01 đến FR-11, 28 API).
+    **Trạng thái:** Đợt 1 đến 3 — Auth, Tài khoản, Audit Log, Căn hộ, Hộ khẩu, Nhân khẩu,
+    Tạm trú/Tạm vắng, Khoản thu, Kỳ thu, Thu phí, Thống kê và Xuất báo cáo (FR-01 đến FR-20, v1.0).
 
     **Quy ước chung**
     - Mọi phản hồi JSON có dạng `{ success, data, meta, error }`.
     - Tên trường dùng `camelCase`, ID là UUID, thời gian theo ISO 8601 (UTC).
     - Trường chỉ có ngày (`format: date`) dùng dạng `YYYY-MM-DD`, không kèm giờ.
+    - Số tiền là số nguyên VND, không có phần thập phân.
     - API danh sách trả mảng trong `data`, thông tin phân trang trong `meta`.
     - Xác thực bằng cookie HttpOnly, client phải gửi kèm credentials.
     - `x-roles` liệt kê các vai trò được phép gọi API.
@@ -35,6 +36,14 @@ tags:
     description: Nhân khẩu, biến động và xuất dữ liệu cư trú
   - name: Temporary Residences
     description: Tạm trú và tạm vắng
+  - name: Fee Types
+    description: Danh mục khoản thu, đơn giá và đợt quỹ tự nguyện
+  - name: Billing
+    description: Kỳ thu tháng và hóa đơn
+  - name: Payments
+    description: Thu phí, biên lai và hủy phiếu
+  - name: Stats
+    description: Thống kê, tra cứu công nợ và xuất báo cáo
 security:
   - accessCookie: []
 
@@ -957,6 +966,814 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /fee-types:
+    get:
+      tags: [Fee Types]
+      operationId: listFeeTypes
+      summary: Danh mục khoản thu
+      description: FR-12. Gồm cả khoản thu đã ngừng áp dụng. Sắp xếp theo `category`, rồi ngày tạo.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo mã, tên hoặc mô tả
+          schema: { type: string, maxLength: 100 }
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/FeeCategory' }
+        - name: calculationMethod
+          in: query
+          schema: { $ref: '#/components/schemas/FeeCalculationMethod' }
+        - name: isActive
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Danh sách khoản thu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/FeeType' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Fee Types]
+      operationId: createFeeType
+      summary: Thêm khoản thu
+      description: |
+        FR-12. `code` được chuyển thành chữ in hoa. Khoản thu `BY_AREA` phải đúng khung giá:
+        `SERVICE_FEE` từ 2.500 đến 16.500 đ/m² (`INVALID_SERVICE_FEE_RANGE`), `MANAGEMENT_FEE` từ
+        7.000 đ/m² (`INVALID_MANAGEMENT_FEE_RANGE`).
+        Ghi Audit Log `FEE_TYPE_CREATED`.
+      x-roles: [ADMIN, ACCOUNTANT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFeeTypeRequest' }
+      responses:
+        '201':
+          description: Đã thêm khoản thu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeTypeResponse' }
+        '400': { $ref: '#/components/responses/InvalidUnitPrice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /fee-types/{id}:
+    patch:
+      tags: [Fee Types]
+      operationId: updateFeeType
+      summary: Sửa khoản thu hoặc đơn giá
+      description: |
+        FR-12. Không đổi được `code`. Đổi đơn giá chỉ áp dụng cho kỳ thu phát hành sau đó, hóa đơn cũ giữ
+        đơn giá đã lưu. Đổi `unitPrice` ghi Audit Log `FEE_PRICE_UPDATED`, chỉ đổi `isActive` ghi
+        `FEE_TYPE_STATUS_UPDATED`.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateFeeTypeRequest' }
+      responses:
+        '200':
+          description: Khoản thu sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeTypeResponse' }
+        '400': { $ref: '#/components/responses/InvalidUnitPrice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Fee Types]
+      operationId: deleteFeeType
+      summary: Ngừng áp dụng khoản thu
+      description: |
+        FR-12. Không xóa hẳn mà đặt `isActive = false`, vì hóa đơn và phiếu thu cũ vẫn tham chiếu tới.
+        Gọi lại với khoản đã ngừng vẫn trả 200. Ghi Audit Log `FEE_TYPE_DEACTIVATED`.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Khoản thu đã ngừng áp dụng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeTypeResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /voluntary-campaigns:
+    get:
+      tags: [Fee Types]
+      operationId: listVoluntaryCampaigns
+      summary: Danh sách đợt quỹ tự nguyện
+      description: FR-13. Là các khoản thu có `category` và `calculationMethod` đều bằng `VOLUNTARY`.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo mã, tên hoặc mô tả
+          schema: { type: string, maxLength: 100 }
+        - name: isActive
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Danh sách đợt quỹ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/FeeType' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Fee Types]
+      operationId: createVoluntaryCampaign
+      summary: Tạo đợt quỹ tự nguyện
+      description: |
+        FR-13. Tạo khoản thu với `category = VOLUNTARY`, `calculationMethod = VOLUNTARY`.
+        `unitPrice` là mức đóng gợi ý, hộ được đóng số tiền bất kỳ. Ghi Audit Log `VOLUNTARY_CAMPAIGN_CREATED`.
+      x-roles: [ADMIN, ACCOUNTANT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVoluntaryCampaignRequest' }
+      responses:
+        '201':
+          description: Đã tạo đợt quỹ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [campaign]
+                        properties:
+                          campaign: { $ref: '#/components/schemas/FeeType' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /billing-periods:
+    get:
+      tags: [Billing]
+      operationId: listBillingPeriods
+      summary: Danh sách kỳ thu
+      description: FR-14. Sắp xếp kỳ mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 2020, maximum: 2100 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BillingPeriodStatus' }
+        - name: search
+          in: query
+          description: Tìm theo mã hoặc tên kỳ thu
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Danh sách kỳ thu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/BillingPeriod' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Billing]
+      operationId: createBillingPeriod
+      summary: Tạo kỳ thu tháng
+      description: |
+        FR-14. Kỳ mới có `status = OPEN` và chưa có hóa đơn. Mỗi tháng chỉ có một kỳ (409).
+        Bỏ trống `code` thì dùng `YYYY-MM`, bỏ trống `name` thì dùng `Kỳ thu tháng MM/YYYY`.
+      x-roles: [ADMIN, ACCOUNTANT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBillingPeriodRequest' }
+      responses:
+        '201':
+          description: Đã tạo kỳ thu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingPeriodResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/DuplicateEntry' }
+
+  /billing-periods/{id}/generate:
+    post:
+      tags: [Billing]
+      operationId: generateInvoices
+      summary: Phát hành hóa đơn cho kỳ thu
+      description: |
+        FR-14. Lập một hóa đơn cho mỗi hộ `ACTIVE` trong một transaction. Mỗi dòng hóa đơn lưu lại tên
+        và đơn giá lúc phát hành, nên sửa khoản thu sau đó không làm đổi hóa đơn cũ.
+
+        - Không gửi `feeTypeIds` thì dùng mọi khoản `MANDATORY` đang áp dụng.
+        - Chỉ hỗ trợ khoản thu `BY_AREA` (diện tích × đơn giá) và `FIXED`.
+        - Kỳ đã có hóa đơn thì trả 409, trừ khi gửi `skipExisting = true` để lập thêm cho hộ mới.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GenerateInvoicesRequest' }
+      responses:
+        '201':
+          description: Đã phát hành hóa đơn
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [billingPeriod, generatedCount, invoices]
+                        properties:
+                          billingPeriod: { $ref: '#/components/schemas/BillingPeriod' }
+                          generatedCount: { type: integer, minimum: 1 }
+                          invoices:
+                            type: array
+                            items: { $ref: '#/components/schemas/Invoice' }
+        '400':
+          description: |
+            Dữ liệu không hợp lệ (`VALIDATION_ERROR`), khoản thu không tồn tại (`INVALID_FEE_TYPES`),
+            đã ngừng áp dụng (`INACTIVE_FEE_TYPES`), không có khoản bắt buộc nào đang áp dụng
+            (`NO_ACTIVE_FEE_TYPES`), không có hộ đang cư trú (`NO_ACTIVE_HOUSEHOLDS`) hoặc khoản thu
+            không tính tự động được (`UNSUPPORTED_FEE_METHOD`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: INACTIVE_FEE_TYPES
+                  message: Không thể phát hành hóa đơn với khoản thu đã ngừng áp dụng.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            Kỳ đã chốt sổ (`BILLING_PERIOD_CLOSED`) hoặc đã phát hành (`DUPLICATE_PERIOD_GENERATION`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: DUPLICATE_PERIOD_GENERATION
+                  message: Kỳ thu này đã được phát hành hóa đơn trước đó.
+
+  /billing-periods/{id}/close:
+    patch:
+      tags: [Billing]
+      operationId: closeBillingPeriod
+      summary: Chốt sổ kỳ thu
+      description: |
+        FR-14. Kỳ đã chốt không phát hành thêm hóa đơn được. Vẫn thu tiền và hủy phiếu cho hóa đơn của
+        kỳ này được, để thu nợ tháng cũ.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kỳ thu đã chốt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingPeriodResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Kỳ đã chốt trước đó (`BILLING_PERIOD_ALREADY_CLOSED`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: BILLING_PERIOD_ALREADY_CLOSED
+                  message: Kỳ thu này đã được chốt sổ trước đó.
+
+  /invoices:
+    get:
+      tags: [Billing]
+      operationId: listInvoices
+      summary: Danh sách hóa đơn
+      description: FR-14. Sắp xếp hóa đơn mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: billingPeriodId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: householdId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/InvoiceStatus' }
+        - name: category
+          in: query
+          description: Hóa đơn có ít nhất một dòng thuộc nhóm khoản thu này
+          schema: { $ref: '#/components/schemas/FeeCategory' }
+        - name: search
+          in: query
+          description: Tìm theo mã hóa đơn, mã hộ, mã căn hộ hoặc tên chủ hộ
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Danh sách hóa đơn
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /invoices/{id}:
+    get:
+      tags: [Billing]
+      operationId: getInvoice
+      summary: Chi tiết hóa đơn
+      description: FR-14. Kèm mọi phiếu thu của hóa đơn, kể cả phiếu đã hủy, mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Hóa đơn và các phiếu thu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [invoice]
+                        properties:
+                          invoice: { $ref: '#/components/schemas/InvoiceDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /payments:
+    get:
+      tags: [Payments]
+      operationId: listPayments
+      summary: Danh sách phiếu thu
+      description: FR-15. Sắp xếp theo `paymentDate` mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          description: Tìm theo mã phiếu, tên người nộp, mã hộ hoặc mã căn hộ
+          schema: { type: string, maxLength: 100 }
+        - name: householdId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: invoiceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: feeTypeId
+          in: query
+          description: Phiếu góp vào quỹ này
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PaymentStatus' }
+        - name: method
+          in: query
+          schema: { $ref: '#/components/schemas/PaymentMethod' }
+      responses:
+        '200':
+          description: Danh sách phiếu thu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PaymentDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Payments]
+      operationId: createPayment
+      summary: Thu phí hoặc ghi nhận góp quỹ
+      description: |
+        FR-15. Gửi đúng một trong hai trường: `invoiceId` để thu hóa đơn, `feeTypeId` để góp quỹ tự nguyện.
+        Ghi phiếu thu, cập nhật hóa đơn và Audit Log trong cùng một transaction.
+
+        - Thu hóa đơn: hóa đơn phải thuộc `householdId` đã gửi. Được nộp đủ hoặc nộp một phần,
+          không vượt số còn nợ (`totalAmount - paidAmount`). Hóa đơn chuyển `UNPAID → PARTIAL → PAID`.
+        - Góp quỹ: `feeTypeId` phải là quỹ `VOLUNTARY` đang áp dụng. Số tiền bất kỳ lớn hơn 0.
+        - Chống ghi trùng: client tạo một khóa cho mỗi lần lập phiếu, gửi ở header `Idempotency-Key`
+          (hoặc trường `idempotencyKey` trong body) và gửi lại đúng khóa đó khi thử lại.
+          Cùng khóa, cùng hộ, cùng số tiền và cùng hóa đơn hoặc quỹ thì trả lại phiếu đã ghi
+          (200, `idempotentReplay: true`), không ghi thêm. Cùng khóa nhưng khác nội dung thì trả 409.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePaymentRequest' }
+      responses:
+        '201':
+          description: Đã ghi phiếu thu, `idempotentReplay = false`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentResponse' }
+        '200':
+          description: Khóa đã dùng với cùng nội dung, trả lại phiếu đã ghi trước đó, `idempotentReplay = true`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentResponse' }
+        '400':
+          description: |
+            Dữ liệu không hợp lệ hoặc gửi cả hai, không gửi cái nào trong `invoiceId`, `feeTypeId`
+            (`VALIDATION_ERROR`), thiếu khóa chống trùng (`MISSING_IDEMPOTENCY_KEY`), hóa đơn không
+            thuộc hộ đã chọn (`INVOICE_HOUSEHOLD_MISMATCH`) hoặc `feeTypeId` không phải quỹ tự nguyện
+            (`INVALID_VOLUNTARY_FEE`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: MISSING_IDEMPOTENCY_KEY
+                  message: Thiếu khóa chống trùng lặp Idempotency-Key.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Không tìm thấy hộ, hóa đơn hoặc quỹ (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: |
+            Hóa đơn đã nộp đủ (`INVOICE_ALREADY_PAID`), nộp vượt số còn nợ (`OVERPAYMENT`),
+            quỹ đã ngừng (`INACTIVE_FEE_TYPE`) hoặc khóa đã dùng cho nội dung khác
+            (`IDEMPOTENCY_KEY_CONFLICT`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: OVERPAYMENT
+                  message: Số tiền thu vượt quá công nợ còn lại của hóa đơn.
+
+  /payments/{id}/receipt:
+    get:
+      tags: [Payments]
+      operationId: getPaymentReceipt
+      summary: Dữ liệu in biên lai
+      description: |
+        FR-15. Trả JSON để frontend dựng trang in. Phiếu đã hủy vẫn xem được, `status = VOIDED`
+        để frontend đóng dấu "Đã hủy".
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Dữ liệu biên lai
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [receipt]
+                        properties:
+                          receipt: { $ref: '#/components/schemas/Receipt' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /payments/{id}/void:
+    post:
+      tags: [Payments]
+      operationId: voidPayment
+      summary: Hủy phiếu thu
+      description: |
+        FR-16. Chỉ hủy phiếu `COMPLETED`. Trong một transaction: phiếu chuyển `VOIDED`, trừ lại
+        `paidAmount` và tính lại trạng thái hóa đơn, ghi Audit Log `PAYMENT_VOIDED`.
+        Phiếu đã hủy vẫn được giữ lại để đối soát.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoidPaymentRequest' }
+      responses:
+        '200':
+          description: Đã hủy phiếu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Phiếu đã hủy trước đó (`PAYMENT_ALREADY_VOIDED`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                success: false
+                data: null
+                meta: null
+                error:
+                  code: PAYMENT_ALREADY_VOIDED
+                  message: Phiếu thu này đã bị hủy trước đó.
+
+  /households/{id}/payment-history:
+    get:
+      tags: [Payments]
+      operationId: getHouseholdPaymentHistory
+      summary: Lịch sử nộp phí của hộ
+      description: FR-15. Gồm thu hóa đơn và góp quỹ, kể cả phiếu đã hủy. Mới nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PaymentStatus' }
+      responses:
+        '200':
+          description: Phiếu thu của hộ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PaymentDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /stats/dashboard:
+    get:
+      tags: [Stats]
+      operationId: getDashboardStats
+      summary: Số liệu tổng quan
+      description: |
+        FR-17. Tiền tính theo mọi hóa đơn. `completionRate` là % đã thu của kỳ gần nhất, làm tròn
+        một chữ số thập phân. `voluntaryTotal` chỉ tính phiếu góp quỹ `COMPLETED`.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      responses:
+        '200':
+          description: Số liệu tổng quan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/DashboardStats' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /stats/by-period:
+    get:
+      tags: [Stats]
+      operationId: getStatsByPeriod
+      summary: Thống kê theo kỳ thu
+      description: FR-18. Mỗi kỳ một dòng, sắp xếp từ kỳ cũ đến mới để vẽ biểu đồ.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+      responses:
+        '200':
+          description: Thống kê các kỳ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [periods]
+                        properties:
+                          periods:
+                            type: array
+                            items: { $ref: '#/components/schemas/PeriodStats' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /stats/voluntary:
+    get:
+      tags: [Stats]
+      operationId: getVoluntaryStats
+      summary: Thống kê quỹ tự nguyện
+      description: FR-18. Chỉ tính phiếu `COMPLETED`. Quỹ chưa có ai góp vẫn có trong danh sách với số 0.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - name: feeTypeId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          description: Từ ngày nộp (bao gồm)
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Đến ngày nộp (bao gồm), không được trước `from`
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Thống kê các quỹ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/VoluntaryStats' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /stats/debtors:
+    get:
+      tags: [Stats]
+      operationId: listDebtors
+      summary: Tra cứu công nợ
+      description: |
+        FR-19. Mỗi dòng là một hóa đơn còn nợ (`UNPAID` hoặc `PARTIAL`), một hộ nợ nhiều kỳ có nhiều dòng.
+        Sắp xếp theo hạn nộp sớm nhất trước.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: billingPeriodId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Floor'
+        - name: status
+          in: query
+          schema: { type: string, enum: [UNPAID, PARTIAL] }
+        - name: search
+          in: query
+          description: Tìm theo mã hóa đơn, mã hộ, mã căn hộ hoặc tên chủ hộ
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Danh sách hóa đơn còn nợ
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Debtor' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /reports/export/monthly:
+    get:
+      tags: [Stats]
+      operationId: exportMonthlyReport
+      summary: Xuất báo cáo thu phí theo kỳ
+      description: |
+        FR-20. Mỗi hóa đơn của kỳ một dòng: STT, Căn hộ, Mã hộ, Chủ hộ, mỗi khoản thu một cột,
+        Tổng phải thu, Đã thu, Còn nợ, Trạng thái.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - name: billingPeriodId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/ExportFormat'
+      responses:
+        '200': { $ref: '#/components/responses/ExportFile' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/export/voluntary:
+    get:
+      tags: [Stats]
+      operationId: exportVoluntaryReport
+      summary: Xuất sổ góp quỹ tự nguyện
+      description: |
+        FR-20. Theo mẫu Hình 1-1: STT, Căn hộ/Chủ hộ, mỗi quỹ một cột, Tổng cộng, Ký nhận (để trống).
+        Mỗi hộ có góp một dòng, chỉ tính phiếu `COMPLETED`. Bỏ trống `feeTypeId` thì gồm mọi quỹ.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - name: feeTypeId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/ExportFormat'
+      responses:
+        '200': { $ref: '#/components/responses/ExportFile' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     accessCookie:
@@ -988,6 +1805,18 @@ components:
       name: floor
       in: query
       schema: { type: integer, minimum: 1, maximum: 30 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        Khóa duy nhất cho một lần lập phiếu, nên dùng UUID. Gửi lại đúng khóa này khi thử lại.
+        Bắt buộc gửi ở header này hoặc ở trường `idempotencyKey` trong body, nếu thiếu cả hai thì trả 400
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    ExportFormat:
+      name: format
+      in: query
+      schema: { type: string, enum: [xlsx, csv], default: xlsx }
     UserId:
       name: id
       in: path
@@ -1430,6 +2259,647 @@ components:
               properties:
                 temporaryResidence: { $ref: '#/components/schemas/TemporaryResidence' }
 
+    FeeCategory:
+      type: string
+      enum: [MANDATORY, VOLUNTARY, PARKING, UTILITY]
+    FeeCalculationMethod:
+      type: string
+      enum: [BY_AREA, FIXED, PER_VEHICLE, UTILITY_IMPORT, VOLUNTARY]
+    BillingPeriodStatus:
+      type: string
+      enum: [OPEN, CLOSED]
+    InvoiceStatus:
+      type: string
+      enum: [UNPAID, PARTIAL, PAID]
+    PaymentMethod:
+      type: string
+      enum: [CASH, BANK_TRANSFER]
+    PaymentStatus:
+      type: string
+      enum: [COMPLETED, VOIDED]
+    Money:
+      type: integer
+      minimum: 0
+      description: Số tiền VND nguyên đồng
+      example: 535000
+
+    FeeType:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - category
+        - calculationMethod
+        - unitPrice
+        - unit
+        - isActive
+        - description
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, maxLength: 50, example: SERVICE_FEE }
+        name: { type: string, maxLength: 150, example: Phí dịch vụ chung cư }
+        category: { $ref: '#/components/schemas/FeeCategory' }
+        calculationMethod: { $ref: '#/components/schemas/FeeCalculationMethod' }
+        unitPrice:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Đơn giá. Với quỹ tự nguyện là mức đóng gợi ý
+        unit: { type: string, nullable: true, maxLength: 40, example: m² }
+        isActive: { type: boolean }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    BillingPeriod:
+      type: object
+      required: [id, code, name, year, month, dueDate, status, createdAt, updatedAt, _count]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, maxLength: 20, example: 2026-12 }
+        name: { type: string, maxLength: 120, example: Kỳ thu tháng 12/2026 }
+        year: { type: integer, example: 2026 }
+        month: { type: integer, minimum: 1, maximum: 12, example: 12 }
+        dueDate: { type: string, format: date, description: Hạn nộp }
+        status: { $ref: '#/components/schemas/BillingPeriodStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        _count:
+          type: object
+          required: [invoices, utilityBills]
+          properties:
+            invoices: { type: integer, minimum: 0, description: Số hóa đơn đã phát hành }
+            utilityBills: { type: integer, minimum: 0, description: Dùng từ v2.0 }
+    InvoiceItem:
+      type: object
+      required: [id, invoiceId, feeTypeId, feeName, quantity, unitPrice, amount, note, feeType]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        feeTypeId: { type: string, format: uuid }
+        feeName: { type: string, description: Tên khoản thu lúc phát hành }
+        quantity:
+          { type: number, description: 'Diện tích m² với `BY_AREA`, 1 với `FIXED`', example: 75.5 }
+        unitPrice:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Đơn giá lúc phát hành
+        amount: { $ref: '#/components/schemas/Money' }
+        note: { type: string, nullable: true, example: 75.5 m² }
+        feeType:
+          type: object
+          required: [id, code, category, calculationMethod, unit]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            category: { $ref: '#/components/schemas/FeeCategory' }
+            calculationMethod: { $ref: '#/components/schemas/FeeCalculationMethod' }
+            unit: { type: string, nullable: true }
+    Invoice:
+      type: object
+      required:
+        - id
+        - invoiceCode
+        - billingPeriodId
+        - householdId
+        - totalAmount
+        - paidAmount
+        - status
+        - dueDate
+        - createdAt
+        - updatedAt
+        - billingPeriod
+        - household
+        - items
+        - _count
+      properties:
+        id: { type: string, format: uuid }
+        invoiceCode: { type: string, example: INV-2026-12-HK-601 }
+        billingPeriodId: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        totalAmount: { $ref: '#/components/schemas/Money' }
+        paidAmount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Tổng các phiếu `COMPLETED`. Còn nợ là `totalAmount - paidAmount`
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        dueDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        billingPeriod:
+          type: object
+          required: [id, code, name, year, month, status]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            year: { type: integer }
+            month: { type: integer }
+            status: { $ref: '#/components/schemas/BillingPeriodStatus' }
+        household:
+          type: object
+          required: [id, householdCode, apartment, headResident]
+          properties:
+            id: { type: string, format: uuid }
+            householdCode: { type: string }
+            apartment:
+              type: object
+              required: [id, code, floor, areaSqm, type]
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string }
+                floor: { type: integer }
+                areaSqm: { type: number }
+                type: { $ref: '#/components/schemas/ApartmentType' }
+            headResident:
+              type: object
+              nullable: true
+              required: [id, fullName, phone]
+              properties:
+                id: { type: string, format: uuid }
+                fullName: { type: string }
+                phone: { type: string, nullable: true }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceItem' }
+        _count:
+          type: object
+          required: [payments]
+          properties:
+            payments: { type: integer, minimum: 0, description: 'Số phiếu thu, kể cả phiếu đã hủy' }
+    InvoiceDetail:
+      allOf:
+        - $ref: '#/components/schemas/Invoice'
+        - type: object
+          required: [payments]
+          properties:
+            payments:
+              type: array
+              items: { $ref: '#/components/schemas/Payment' }
+    Payment:
+      type: object
+      required:
+        - id
+        - receiptCode
+        - householdId
+        - invoiceId
+        - feeTypeId
+        - payerName
+        - amount
+        - method
+        - paymentDate
+        - status
+        - voidReason
+        - voidedAt
+        - collectedById
+        - createdAt
+        - updatedAt
+        - collectedBy
+      properties:
+        id: { type: string, format: uuid }
+        receiptCode:
+          type: string
+          description: '`PT-` + năm tháng nộp + 6 ký tự ngẫu nhiên'
+          example: PT-202612-A1B2C3
+        idempotencyKey: { type: string, maxLength: 100 }
+        householdId: { type: string, format: uuid }
+        invoiceId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Có giá trị khi thu hóa đơn, `null` khi góp quỹ
+        feeTypeId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Có giá trị khi góp quỹ, `null` khi thu hóa đơn
+        payerName: { type: string, maxLength: 120 }
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          minimum: 1
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        paymentDate: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        voidReason: { type: string, nullable: true }
+        voidedAt: { type: string, format: date-time, nullable: true }
+        collectedById: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        collectedBy:
+          type: object
+          required: [id, username, fullName]
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            fullName: { type: string }
+    PaymentHousehold:
+      type: object
+      description: Hộ nộp tiền kèm căn hộ và chủ hộ
+      required: [id, householdCode, apartment, headResident]
+      properties:
+        id: { type: string, format: uuid }
+        householdCode: { type: string }
+        apartment:
+          type: object
+          required: [id, code, floor]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            floor: { type: integer }
+        headResident:
+          type: object
+          nullable: true
+          required: [id, fullName, phone]
+          properties:
+            id: { type: string, format: uuid }
+            fullName: { type: string }
+            phone: { type: string, nullable: true }
+    PaymentInvoice:
+      type: object
+      description: Hóa đơn của phiếu thu, số liệu ở thời điểm đọc
+      required: [id, invoiceCode, totalAmount, paidAmount, status, billingPeriod]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceCode: { type: string }
+        totalAmount: { $ref: '#/components/schemas/Money' }
+        paidAmount: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        billingPeriod:
+          type: object
+          required: [id, code, name]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string, example: 2026-12 }
+            name: { type: string }
+    PaymentFeeType:
+      type: object
+      required: [id, code, name, category]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/FeeCategory' }
+    PaymentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Payment'
+        - type: object
+          required: [household, invoice, feeType]
+          properties:
+            household: { $ref: '#/components/schemas/PaymentHousehold' }
+            invoice:
+              type: object
+              nullable: true
+              description: '`null` khi góp quỹ'
+              allOf: [{ $ref: '#/components/schemas/PaymentInvoice' }]
+            feeType:
+              type: object
+              nullable: true
+              description: '`null` khi thu hóa đơn'
+              allOf: [{ $ref: '#/components/schemas/PaymentFeeType' }]
+    Receipt:
+      type: object
+      required:
+        - id
+        - receiptCode
+        - paymentDate
+        - payerName
+        - amount
+        - method
+        - status
+        - voidReason
+        - voidedAt
+        - household
+        - invoice
+        - feeType
+        - collectedBy
+      properties:
+        id: { type: string, format: uuid }
+        receiptCode: { type: string }
+        paymentDate: { type: string, format: date-time }
+        payerName: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        voidReason: { type: string, nullable: true }
+        voidedAt: { type: string, format: date-time, nullable: true }
+        household: { $ref: '#/components/schemas/PaymentHousehold' }
+        invoice:
+          type: object
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/PaymentInvoice' }]
+        feeType:
+          type: object
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/PaymentFeeType' }]
+        collectedBy:
+          type: object
+          required: [id, username, fullName, role]
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            fullName: { type: string }
+            role: { $ref: '#/components/schemas/UserRole' }
+    StatsAmounts:
+      type: object
+      required: [totalDue, totalCollected, totalOutstanding, completionRate]
+      properties:
+        totalDue: { $ref: '#/components/schemas/Money' }
+        totalCollected: { $ref: '#/components/schemas/Money' }
+        totalOutstanding: { $ref: '#/components/schemas/Money' }
+        completionRate:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Phần trăm đã thu, làm tròn một chữ số thập phân
+          example: 62.5
+    DashboardStats:
+      allOf:
+        - $ref: '#/components/schemas/StatsAmounts'
+        - type: object
+          required:
+            - totalApartments
+            - occupiedApartments
+            - vacantApartments
+            - activeHouseholds
+            - activeResidents
+            - activeVehicles
+            - latestPeriod
+            - voluntaryTotal
+          properties:
+            totalApartments: { type: integer, minimum: 0 }
+            occupiedApartments: { type: integer, minimum: 0 }
+            vacantApartments: { type: integer, minimum: 0 }
+            activeHouseholds: { type: integer, minimum: 0 }
+            activeResidents: { type: integer, minimum: 0 }
+            activeVehicles: { type: integer, minimum: 0, description: Luôn là 0 trước v2.0 }
+            latestPeriod:
+              type: object
+              nullable: true
+              allOf:
+                - $ref: '#/components/schemas/StatsAmounts'
+                - type: object
+                  required: [id, code, name, year, month, status, dueDate]
+                  properties:
+                    id: { type: string, format: uuid }
+                    code: { type: string }
+                    name: { type: string }
+                    year: { type: integer }
+                    month: { type: integer }
+                    status: { $ref: '#/components/schemas/BillingPeriodStatus' }
+                    dueDate: { type: string, format: date }
+            voluntaryTotal: { $ref: '#/components/schemas/Money' }
+    PeriodStats:
+      allOf:
+        - $ref: '#/components/schemas/StatsAmounts'
+        - type: object
+          required:
+            [
+              billingPeriodId,
+              code,
+              name,
+              year,
+              month,
+              status,
+              dueDate,
+              invoiceCount,
+              paidInvoiceCount,
+            ]
+          properties:
+            billingPeriodId: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            year: { type: integer }
+            month: { type: integer }
+            status: { $ref: '#/components/schemas/BillingPeriodStatus' }
+            dueDate: { type: string, format: date }
+            invoiceCount: { type: integer, minimum: 0 }
+            paidInvoiceCount: { type: integer, minimum: 0 }
+    VoluntaryStats:
+      type: object
+      required: [totalAmount, totalContributions, campaigns]
+      properties:
+        totalAmount: { $ref: '#/components/schemas/Money' }
+        totalContributions: { type: integer, minimum: 0, description: Số phiếu góp quỹ }
+        campaigns:
+          type: array
+          items:
+            type: object
+            required:
+              - feeTypeId
+              - code
+              - name
+              - isActive
+              - description
+              - totalAmount
+              - contributionCount
+              - participatingHouseholds
+            properties:
+              feeTypeId: { type: string, format: uuid }
+              code: { type: string }
+              name: { type: string }
+              isActive: { type: boolean }
+              description: { type: string, nullable: true }
+              totalAmount: { $ref: '#/components/schemas/Money' }
+              contributionCount: { type: integer, minimum: 0 }
+              participatingHouseholds: { type: integer, minimum: 0, description: Số hộ đã góp }
+    Debtor:
+      type: object
+      required:
+        - id
+        - invoiceCode
+        - billingPeriodId
+        - householdId
+        - totalAmount
+        - paidAmount
+        - remainingAmount
+        - status
+        - dueDate
+        - createdAt
+        - updatedAt
+        - billingPeriod
+        - household
+      properties:
+        id: { type: string, format: uuid, description: ID hóa đơn }
+        invoiceCode: { type: string }
+        billingPeriodId: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        totalAmount: { $ref: '#/components/schemas/Money' }
+        paidAmount: { $ref: '#/components/schemas/Money' }
+        remainingAmount: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [UNPAID, PARTIAL] }
+        dueDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        billingPeriod:
+          type: object
+          required: [id, code, name, year, month, dueDate]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            year: { type: integer }
+            month: { type: integer }
+            dueDate: { type: string, format: date }
+        household:
+          type: object
+          required: [id, householdCode, apartment, headResident]
+          properties:
+            id: { type: string, format: uuid }
+            householdCode: { type: string }
+            apartment:
+              type: object
+              required: [id, code, floor]
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string }
+                floor: { type: integer }
+            headResident:
+              type: object
+              nullable: true
+              required: [id, fullName, phone]
+              properties:
+                id: { type: string, format: uuid }
+                fullName: { type: string }
+                phone: { type: string, nullable: true }
+
+    FeeCodeInput:
+      type: string
+      minLength: 2
+      maxLength: 50
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: Chữ, số, `_` hoặc `-`. Được chuyển thành chữ in hoa
+      example: SERVICE_FEE
+    CreateFeeTypeRequest:
+      type: object
+      required: [code, name, category, calculationMethod, unitPrice]
+      properties:
+        code: { $ref: '#/components/schemas/FeeCodeInput' }
+        name: { type: string, minLength: 1, maxLength: 150 }
+        category: { $ref: '#/components/schemas/FeeCategory' }
+        calculationMethod: { $ref: '#/components/schemas/FeeCalculationMethod' }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        unit: { type: string, maxLength: 40, nullable: true }
+        isActive: { type: boolean, default: true }
+        description: { type: string, maxLength: 1000, nullable: true }
+    UpdateFeeTypeRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150 }
+        category: { $ref: '#/components/schemas/FeeCategory' }
+        calculationMethod: { $ref: '#/components/schemas/FeeCalculationMethod' }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        unit: { type: string, maxLength: 40, nullable: true }
+        isActive: { type: boolean }
+        description: { type: string, maxLength: 1000, nullable: true }
+    CreateVoluntaryCampaignRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { $ref: '#/components/schemas/FeeCodeInput' }
+        name: { type: string, minLength: 1, maxLength: 150, example: Quỹ vì người nghèo 2026 }
+        unitPrice:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          default: 0
+          description: Mức đóng gợi ý
+        unit: { type: string, maxLength: 40, default: VND }
+        isActive: { type: boolean, default: true }
+        description: { type: string, maxLength: 1000, nullable: true }
+    CreateBillingPeriodRequest:
+      type: object
+      required: [year, month, dueDate]
+      properties:
+        year: { type: integer, minimum: 2020, maximum: 2100 }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        dueDate: { type: string, format: date }
+        code: { type: string, minLength: 3, maxLength: 20, description: Mặc định `YYYY-MM` }
+        name:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 120,
+            description: Mặc định `Kỳ thu tháng MM/YYYY`,
+          }
+    GenerateInvoicesRequest:
+      type: object
+      properties:
+        feeTypeIds:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
+          description: Mặc định là mọi khoản `MANDATORY` đang áp dụng
+        skipExisting:
+          type: boolean
+          default: false
+          description: Chỉ lập hóa đơn cho hộ chưa có hóa đơn trong kỳ
+    CreatePaymentRequest:
+      type: object
+      required: [householdId, payerName, amount]
+      description: Gửi đúng một trong hai trường `invoiceId` hoặc `feeTypeId`
+      properties:
+        householdId: { type: string, format: uuid, description: Hộ nộp tiền }
+        invoiceId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Hóa đơn cần thu, phải thuộc `householdId`
+        feeTypeId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Quỹ tự nguyện đang áp dụng
+        payerName: { type: string, minLength: 1, maxLength: 120 }
+        amount: { type: integer, minimum: 1, description: Số tiền VND nguyên đồng }
+        method:
+          allOf: [{ $ref: '#/components/schemas/PaymentMethod' }]
+          default: CASH
+        paymentDate:
+          type: string
+          format: date-time
+          description: Mặc định là thời điểm gửi
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Chỉ dùng khi không gửi được header `Idempotency-Key`
+    VoidPaymentRequest:
+      type: object
+      required: [voidReason]
+      properties:
+        voidReason: { type: string, minLength: 3, maxLength: 500, example: Ghi nhầm số tiền }
+
+    FeeTypeResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [feeType]
+              properties:
+                feeType: { $ref: '#/components/schemas/FeeType' }
+    BillingPeriodResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [billingPeriod]
+              properties:
+                billingPeriod: { $ref: '#/components/schemas/BillingPeriod' }
+    PaymentResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [payment]
+              properties:
+                payment: { $ref: '#/components/schemas/PaymentDetail' }
+                idempotentReplay:
+                  type: boolean
+                  description: Chỉ có ở `POST /payments`. `true` khi trả lại phiếu đã ghi bằng cùng khóa
+
     SuccessEnvelope:
       type: object
       required: [success, data, meta, error]
@@ -1597,3 +3067,28 @@ components:
             error:
               code: TOO_MANY_REQUESTS
               message: Bạn thao tác quá nhiều lần, vui lòng thử lại sau
+    InvalidUnitPrice:
+      description: |
+        Dữ liệu không hợp lệ (`VALIDATION_ERROR`) hoặc đơn giá ngoài khung cho phép
+        (`INVALID_SERVICE_FEE_RANGE`, `INVALID_MANAGEMENT_FEE_RANGE`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            meta: null
+            error:
+              code: INVALID_SERVICE_FEE_RANGE
+              message: Đơn giá phí dịch vụ phải nằm trong khoảng 2500 - 16500 VND/m²
+    ExportFile:
+      description: File tải về
+      headers:
+        Content-Disposition:
+          description: Tên file
+          schema: { type: string, example: attachment; filename="bluemoon-2026-12.xlsx" }
+      content:
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema: { type: string, format: binary }
+        text/csv:
+          schema: { type: string, description: UTF-8 có BOM }

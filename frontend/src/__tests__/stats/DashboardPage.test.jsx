@@ -2,6 +2,7 @@ import { cloneElement, isValidElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardPage } from '../../pages/DashboardPage';
+import * as AuthContext from '../../context/AuthContext';
 import { statsService } from '../../services/statsService';
 
 vi.mock('recharts', async (importOriginal) => {
@@ -112,6 +113,9 @@ function createDeferred() {
 describe('DashboardPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user: { role: 'ADMIN', fullName: 'Quản trị viên' },
+    });
   });
 
   it('renders KPI overview cards and Recharts period & voluntary charts', async () => {
@@ -145,7 +149,10 @@ describe('DashboardPage', () => {
 
     expect(dashboardSpy).toHaveBeenCalledTimes(1);
     expect(periodSpy).toHaveBeenCalledWith({ year: CURRENT_YEAR });
-    expect(voluntarySpy).toHaveBeenCalledWith({ year: CURRENT_YEAR });
+    expect(voluntarySpy).toHaveBeenCalledWith({
+      from: `${CURRENT_YEAR}-01-01`,
+      to: `${CURRENT_YEAR}-12-31`,
+    });
 
     const periodChart = await screen.findByTestId('period-revenue-chart');
     expect(periodChart).toBeInTheDocument();
@@ -206,8 +213,8 @@ describe('DashboardPage', () => {
 
     const voluntarySpy = vi
       .spyOn(statsService, 'getVoluntaryStats')
-      .mockImplementation(({ year }) => {
-        if (year === PREVIOUS_YEAR) {
+      .mockImplementation(({ from }) => {
+        if (from === `${PREVIOUS_YEAR}-01-01`) {
           return Promise.resolve({
             data: {
               campaigns: [
@@ -241,7 +248,10 @@ describe('DashboardPage', () => {
 
     await waitFor(() => {
       expect(periodSpy).toHaveBeenCalledWith({ year: PREVIOUS_YEAR });
-      expect(voluntarySpy).toHaveBeenCalledWith({ year: PREVIOUS_YEAR });
+      expect(voluntarySpy).toHaveBeenCalledWith({
+        from: `${PREVIOUS_YEAR}-01-01`,
+        to: `${PREVIOUS_YEAR}-12-31`,
+      });
     });
 
     // Switch back to CURRENT_YEAR before PREVIOUS_YEAR period request resolves
@@ -449,5 +459,60 @@ describe('DashboardPage', () => {
       expect(periodSpy).toHaveBeenCalledTimes(2);
       expect(voluntarySpy).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('loads and displays charts for ACCOUNTANT with date range filter for voluntary stats', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user: { role: 'ACCOUNTANT', fullName: 'Kế toán' },
+    });
+    vi.spyOn(statsService, 'getDashboardStats').mockResolvedValue(DASHBOARD_STATS_RESPONSE);
+    const periodSpy = vi
+      .spyOn(statsService, 'getStatsByPeriod')
+      .mockResolvedValue(PERIOD_STATS_RESPONSE);
+    const voluntarySpy = vi
+      .spyOn(statsService, 'getVoluntaryStats')
+      .mockResolvedValue(VOLUNTARY_STATS_RESPONSE);
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByTestId('period-revenue-chart')).toBeInTheDocument();
+    expect(await screen.findByTestId('voluntary-fund-chart')).toBeInTheDocument();
+    expect(periodSpy).toHaveBeenCalledWith({ year: CURRENT_YEAR });
+    expect(voluntarySpy).toHaveBeenCalledWith({
+      from: `${CURRENT_YEAR}-01-01`,
+      to: `${CURRENT_YEAR}-12-31`,
+    });
+  });
+
+  it('keeps KPI overview cards for STAFF without calling or rendering chart APIs', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      user: { role: 'STAFF', fullName: 'Cán bộ' },
+    });
+    const dashboardSpy = vi
+      .spyOn(statsService, 'getDashboardStats')
+      .mockResolvedValue(DASHBOARD_STATS_RESPONSE);
+    const periodSpy = vi.spyOn(statsService, 'getStatsByPeriod');
+    const voluntarySpy = vi.spyOn(statsService, 'getVoluntaryStats');
+
+    render(<DashboardPage />);
+
+    expect(await screen.findByText('45 / 50')).toBeInTheDocument();
+    expect(screen.getByText('120.000.000 đ')).toBeInTheDocument();
+    expect(screen.getByText('15.500.000 đ')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Biểu đồ thống kê thu phí và quỹ tự nguyện' })
+    ).not.toBeInTheDocument();
+    expect(periodSpy).not.toHaveBeenCalled();
+    expect(voluntarySpy).not.toHaveBeenCalled();
+
+    const refreshButton = screen.getByRole('button', { name: /Làm mới/i });
+    expect(refreshButton).not.toBeDisabled();
+    fireEvent.click(refreshButton);
+
+    await waitFor(() => {
+      expect(dashboardSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(periodSpy).not.toHaveBeenCalled();
+    expect(voluntarySpy).not.toHaveBeenCalled();
   });
 });

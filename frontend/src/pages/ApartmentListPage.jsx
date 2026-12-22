@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
@@ -46,8 +46,10 @@ export function ApartmentListPage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const requestIdRef = useRef(0);
 
   const loadApartments = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
@@ -56,19 +58,26 @@ export function ApartmentListPage() {
         page,
         limit: 20,
       });
+      if (requestId !== requestIdRef.current) return;
       setApartments(Array.isArray(res.data) ? res.data : []);
       if (res.meta) {
         setMeta(res.meta);
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.response?.data?.error?.message || 'Không thể tải danh sách căn hộ.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [filters, page]);
 
   useEffect(() => {
     void loadApartments();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadApartments]);
 
   const handleFilterChange = (field, value) => {
@@ -145,7 +154,7 @@ export function ApartmentListPage() {
               setFormError('');
               setModalOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer self-start sm:self-auto"
           >
             <Plus className="h-4 w-4" />
             <span>Thêm căn hộ</span>
@@ -216,7 +225,7 @@ export function ApartmentListPage() {
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-3">
           <span>{error}</span>
           <button
             type="button"
@@ -284,7 +293,7 @@ export function ApartmentListPage() {
           </table>
         </div>
 
-        <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-sm text-slate-600">
+        <div className="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
           <span>
             Trang {page} / {totalPages}
           </span>
@@ -311,7 +320,7 @@ export function ApartmentListPage() {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-md w-full p-6 space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-md w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-slate-900">Thêm căn hộ mới</h2>
               <button
@@ -346,7 +355,7 @@ export function ApartmentListPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="apt-floor" className="block text-sm font-medium text-slate-700 mb-1">
                     Tầng (1–30)
@@ -381,7 +390,7 @@ export function ApartmentListPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="apt-type" className="block text-sm font-medium text-slate-700 mb-1">
                     Loại căn hộ
@@ -415,7 +424,7 @@ export function ApartmentListPage() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}

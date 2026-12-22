@@ -203,7 +203,7 @@ export function ResidentHistoryPage() {
       {error && (
         <div
           role="alert"
-          className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4"
+          className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-3"
         >
           <span>{error}</span>
           <button
@@ -289,7 +289,7 @@ export function ResidentHistoryPage() {
           </table>
         </div>
 
-        <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-sm text-slate-600">
+        <div className="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
           <span>
             Trang {page} / {totalPages}
           </span>

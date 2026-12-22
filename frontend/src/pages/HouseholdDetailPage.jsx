@@ -164,7 +164,7 @@ export function HouseholdDetailPage() {
       </div>
 
       {splitSuccessInfo && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-3">
           <span>
             Đã tách thành công hộ mới <strong>{splitSuccessInfo.householdCode}</strong>.
           </span>
@@ -218,11 +218,11 @@ export function HouseholdDetailPage() {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 px-4 flex gap-4">
+        <div className="border-b border-slate-200 px-4 flex gap-4 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('members')}
-            className={`inline-flex items-center gap-2 py-3 text-sm font-medium border-b-2 cursor-pointer ${
+            className={`inline-flex items-center gap-2 py-3 text-sm font-medium border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'members'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -235,7 +235,7 @@ export function HouseholdDetailPage() {
           <button
             type="button"
             onClick={() => setActiveTab('payments')}
-            className={`inline-flex items-center gap-2 py-3 text-sm font-medium border-b-2 cursor-pointer ${
+            className={`inline-flex items-center gap-2 py-3 text-sm font-medium border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'payments'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
