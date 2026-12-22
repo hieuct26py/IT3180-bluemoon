@@ -10,6 +10,8 @@ import { UserManagementPage } from './pages/UserManagementPage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
+import { FeeTypeListPage } from './pages/FeeTypeListPage';
+import { FeeRateHistoryPage } from './pages/FeeRateHistoryPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
@@ -68,6 +70,9 @@ export function App() {
             path="/reports/authority"
             element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
+
+          <Route path="/fee-types" element={renderProtectedPage(<FeeTypeListPage />)} />
+          <Route path="/fee-types/history" element={renderProtectedPage(<FeeRateHistoryPage />, [ROLES.ADMIN])} />
 
           {/* Extended Services (v2.0) */}
           <Route
