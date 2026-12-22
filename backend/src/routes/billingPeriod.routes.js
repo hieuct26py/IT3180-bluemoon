@@ -6,6 +6,7 @@ const {
   listBillingPeriodsQuerySchema,
   createBillingPeriodBodySchema,
   generateInvoicesBodySchema,
+  calculateParkingBodySchema,
 } = require('../validators/billingPeriod.validator');
 const defaultController = require('../controllers/billingPeriod.controller');
 
@@ -40,6 +41,13 @@ function createBillingPeriodRoutes({
     requireRole('ADMIN', 'ACCOUNTANT'),
     validateRequest({ params: billingPeriodIdParamsSchema, body: generateInvoicesBodySchema }),
     billingPeriodController.generateInvoices
+  );
+
+  router.post(
+    '/:id/calculate-parking',
+    requireRole('ADMIN', 'ACCOUNTANT'),
+    validateRequest({ params: billingPeriodIdParamsSchema, body: calculateParkingBodySchema }),
+    billingPeriodController.calculateParkingFees
   );
 
   router.patch(

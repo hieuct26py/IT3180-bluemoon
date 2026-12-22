@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import * as AuthContext from '../../context/AuthContext';
 import { VehicleManagementPage } from '../../pages/VehicleManagementPage';
+import { VehicleFormModal } from '../../components/v2/VehicleFormModal';
 import { residentService } from '../../services/residentService';
 import { v2Service } from '../../services/v2Service';
 
@@ -418,6 +419,96 @@ describe('VehicleManagementPage', () => {
     expect(await screen.findByText('Đã ghi nhận ngừng gửi phương tiện.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(getVehiclesSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides stale vehicle rows and actions when changing filter fails, then recovers on retry', async () => {
+    const getVehiclesSpy = vi
+      .spyOn(v2Service, 'getVehicles')
+      .mockResolvedValueOnce({
+        data: [ACTIVE_CAR],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      })
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi tải danh sách xe đã ngừng gửi' } } },
+      })
+      .mockResolvedValueOnce({
+        data: [INACTIVE_MOTORBIKE],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      });
+
+    renderPage();
+    expect(await screen.findByText('29A-123.45')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sửa xe 29A-123.45')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ngừng gửi xe 29A-123.45')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Lọc theo trạng thái gửi xe'), {
+      target: { value: 'false' },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Lỗi tải danh sách xe đã ngừng gửi')).toBeInTheDocument();
+    expect(screen.queryByText('29A-123.45')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Sửa xe 29A-123.45')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Ngừng gửi xe 29A-123.45')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('29C1-777.88')).toBeInTheDocument();
+    expect(getVehiclesSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('disables cancel/close while submitting and ignores stale save response after switching vehicles', async () => {
+    const updateADeferred = createDeferred();
+    const updateSpy = vi
+      .spyOn(v2Service, 'updateVehicle')
+      .mockImplementationOnce(() => updateADeferred.promise);
+    const onClose = vi.fn();
+    const onSuccess = vi.fn();
+
+    const { rerender } = render(
+      <VehicleFormModal
+        isOpen
+        mode="edit"
+        vehicle={ACTIVE_CAR}
+        onClose={onClose}
+        onSuccess={onSuccess}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(1));
+    expect(within(dialog).getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'Đóng hộp thoại phương tiện' })
+    ).toBeDisabled();
+
+    // Simulate switching to vehicle B while vehicle A's update Promise is still pending
+    rerender(
+      <VehicleFormModal
+        isOpen
+        mode="edit"
+        vehicle={ACTIVE_MOTORBIKE}
+        onClose={onClose}
+        onSuccess={onSuccess}
+      />
+    );
+
+    const plateInput = within(screen.getByRole('dialog')).getByLabelText('Biển số xe');
+    expect(plateInput).toHaveValue('29B1-555.66');
+    fireEvent.change(plateInput, { target: { value: '29B1-888.99' } });
+
+    updateADeferred.resolve({ data: ACTIVE_CAR });
+
+    await waitFor(() => {
+      expect(onClose).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByLabelText('Biển số xe')).toHaveValue(
+      '29B1-888.99'
+    );
   });
 });
 

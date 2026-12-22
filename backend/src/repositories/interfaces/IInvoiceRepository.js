@@ -27,6 +27,18 @@ class IInvoiceRepository {
       'IInvoiceRepository.createInvoicesWithItemsTransaction() must be implemented by subclass'
     );
   }
+
+  async findActiveHouseholdsWithVehicles() {
+    throw new Error(
+      'IInvoiceRepository.findActiveHouseholdsWithVehicles() must be implemented by subclass'
+    );
+  }
+
+  async upsertInvoiceItemsByCategoryTransaction(_billingPeriod, _entries, _category) {
+    throw new Error(
+      'IInvoiceRepository.upsertInvoiceItemsByCategoryTransaction() must be implemented by subclass'
+    );
+  }
 }
 
 module.exports = { IInvoiceRepository };

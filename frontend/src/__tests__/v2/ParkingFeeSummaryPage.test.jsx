@@ -167,8 +167,8 @@ describe('ParkingFeeSummaryPage', () => {
 
     expect(periodsSpy).toHaveBeenCalledTimes(2);
     expect(vehiclesSpy).toHaveBeenCalledTimes(2);
-    expect(vehiclesSpy).toHaveBeenNthCalledWith(1, { isActive: true, page: 1, limit: 100 });
-    expect(vehiclesSpy).toHaveBeenNthCalledWith(2, { isActive: true, page: 2, limit: 100 });
+    expect(vehiclesSpy).toHaveBeenNthCalledWith(1, { page: 1, limit: 100 });
+    expect(vehiclesSpy).toHaveBeenNthCalledWith(2, { page: 2, limit: 100 });
   });
 
   it('disables calculation when selecting a CLOSED period and enables it for OPEN period', async () => {
@@ -372,6 +372,143 @@ describe('ParkingFeeSummaryPage', () => {
     );
     expect(periodsSpy).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('filters estimated parking fees by registeredAt, unregisteredAt, and household status across periods', async () => {
+    vi.spyOn(v2Service, 'getBillingPeriods').mockResolvedValue({
+      data: [
+        {
+          id: 'bp-nov',
+          code: '2026-11',
+          name: 'Kỳ thu 11/2026',
+          year: 2026,
+          month: 11,
+          status: 'OPEN',
+          dueDate: '2026-11-30T00:00:00.000Z',
+        },
+        {
+          id: 'bp-dec',
+          code: '2026-12',
+          name: 'Kỳ thu 12/2026',
+          year: 2026,
+          month: 12,
+          status: 'OPEN',
+          dueDate: '2026-12-31T00:00:00.000Z',
+        },
+      ],
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
+
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue({
+      data: [
+        {
+          id: 'veh-dec-car',
+          householdId: 'hh-1',
+          licensePlate: '29A-123.45',
+          vehicleType: 'CAR',
+          isActive: true,
+          registeredAt: '2026-12-01T00:00:00.000Z',
+          unregisteredAt: null,
+          household: {
+            id: 'hh-1',
+            householdCode: 'HK-601',
+            status: 'ACTIVE',
+            apartment: { code: '601' },
+            headResident: { fullName: 'Nguyễn Văn An' },
+          },
+        },
+        {
+          id: 'veh-nov-bike',
+          householdId: 'hh-2',
+          licensePlate: '29B1-333.44',
+          vehicleType: 'MOTORBIKE',
+          isActive: false,
+          registeredAt: '2026-01-15T00:00:00.000Z',
+          unregisteredAt: '2026-11-15T00:00:00.000Z',
+          household: {
+            id: 'hh-2',
+            householdCode: 'HK-602',
+            status: 'ACTIVE',
+            apartment: { code: '602' },
+            headResident: { fullName: 'Trần Thị Bình' },
+          },
+        },
+        {
+          id: 'veh-moved-out',
+          householdId: 'hh-3',
+          licensePlate: '29C-999.00',
+          vehicleType: 'CAR',
+          isActive: true,
+          registeredAt: '2026-01-01T00:00:00.000Z',
+          unregisteredAt: null,
+          household: {
+            id: 'hh-3',
+            householdCode: 'HK-603',
+            status: 'MOVED_OUT',
+            apartment: { code: '603' },
+            headResident: { fullName: 'Lê Văn Cường' },
+          },
+        },
+      ],
+      meta: { total: 3, page: 1, limit: 100, totalPages: 1 },
+    });
+
+    renderPage();
+
+    const periodSelect = await screen.findByLabelText('Chọn kỳ thu áp dụng');
+    await waitFor(() => expect(periodSelect).toHaveValue('bp-nov'));
+
+    // In 11/2026: only veh-nov-bike (unregistered mid-Nov) is billable -> 70.000 đ
+    const calcBtn = screen.getByRole('button', { name: /Tính phí gửi xe kỳ thu/i });
+    await waitFor(() => expect(calcBtn).toBeEnabled());
+    expect((await screen.findAllByText('70.000 đ')).length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(calcBtn);
+    const novDialog = screen.getByRole('dialog');
+    expect(within(novDialog).getByText('70.000 đ')).toBeInTheDocument();
+    expect(within(novDialog).queryByText('1.200.000 đ')).not.toBeInTheDocument();
+    fireEvent.click(within(novDialog).getByRole('button', { name: 'Hủy' }));
+
+    // Switch to 12/2026: only veh-dec-car is billable -> 1.200.000 đ
+    fireEvent.change(periodSelect, { target: { value: 'bp-dec' } });
+    expect((await screen.findAllByText('1.200.000 đ')).length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(calcBtn);
+    const decDialog = screen.getByRole('dialog');
+    expect(within(decDialog).getByText('1.200.000 đ')).toBeInTheDocument();
+    expect(within(decDialog).queryByText('70.000 đ')).not.toBeInTheDocument();
+  });
+
+  it('hides estimated total in confirmation dialog when billing period lacks year/month metadata', async () => {
+    vi.spyOn(v2Service, 'getBillingPeriods').mockResolvedValue({
+      data: [
+        {
+          id: 'bp-unknown',
+          code: 'CUSTOM',
+          name: 'Kỳ đặc biệt',
+          status: 'OPEN',
+          dueDate: '2026-12-31T00:00:00.000Z',
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue({
+      data: VEHICLES_PAGE_1,
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
+
+    renderPage();
+
+    const calcBtn = await screen.findByRole('button', { name: /Tính phí gửi xe kỳ thu/i });
+    await waitFor(() => expect(calcBtn).toBeEnabled());
+    expect(
+      await screen.findByText('Chưa đủ thông tin tháng/năm của kỳ thu để tính dự toán.')
+    ).toBeInTheDocument();
+
+    fireEvent.click(calcBtn);
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/Chưa đủ thông tin tháng\/năm của kỳ thu nên tạm ẩn tổng phí dự kiến/i)
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('Tổng phí dự kiến:')).not.toBeInTheDocument();
   });
 });
 

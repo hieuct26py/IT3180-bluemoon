@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { fetchAllHouseholds } from '../../services/residentService';
 import { v2Service } from '../../services/v2Service';
@@ -84,17 +84,22 @@ export function VehicleFormModal({
   const [householdsError, setHouseholdsError] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const sessionIdRef = useRef(0);
 
   const isEdit = mode === 'edit';
   const isUnregister = mode === 'unregister';
   const isCreate = !isEdit && !isUnregister;
 
   useEffect(() => {
+    sessionIdRef.current += 1;
     if (!isOpen) return;
     setForm(buildInitialForm(mode, vehicle));
     setError('');
     setHouseholdsError('');
     setSubmitting(false);
+    return () => {
+      sessionIdRef.current += 1;
+    };
   }, [isOpen, mode, vehicle]);
 
   useEffect(() => {
@@ -174,15 +179,21 @@ export function VehicleFormModal({
         return;
       }
 
+      const sessionId = sessionIdRef.current;
       setSubmitting(true);
       try {
         await v2Service.unregisterVehicle(vehicle.id);
+        if (sessionId !== sessionIdRef.current) return;
         await onSuccess?.('unregister');
+        if (sessionId !== sessionIdRef.current) return;
         onClose();
       } catch (err) {
+        if (sessionId !== sessionIdRef.current) return;
         setError(extractApiError(err, 'Không thể ngừng gửi phương tiện.'));
       } finally {
-        setSubmitting(false);
+        if (sessionId === sessionIdRef.current) {
+          setSubmitting(false);
+        }
       }
       return;
     }
@@ -194,6 +205,7 @@ export function VehicleFormModal({
     }
 
     const normalizedPlate = normalizeLicensePlate(form.licensePlate);
+    const sessionId = sessionIdRef.current;
 
     setSubmitting(true);
     try {
@@ -203,6 +215,7 @@ export function VehicleFormModal({
           vehicleType: form.vehicleType,
           registeredAt: form.registeredAt,
         });
+        if (sessionId !== sessionIdRef.current) return;
         await onSuccess?.('edit');
       } else {
         await v2Service.createVehicle({
@@ -211,10 +224,13 @@ export function VehicleFormModal({
           vehicleType: form.vehicleType,
           registeredAt: form.registeredAt,
         });
+        if (sessionId !== sessionIdRef.current) return;
         await onSuccess?.('create');
       }
+      if (sessionId !== sessionIdRef.current) return;
       onClose();
     } catch (err) {
+      if (sessionId !== sessionIdRef.current) return;
       setError(
         extractApiError(
           err,
@@ -222,7 +238,9 @@ export function VehicleFormModal({
         )
       );
     } finally {
-      setSubmitting(false);
+      if (sessionId === sessionIdRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -250,7 +268,8 @@ export function VehicleFormModal({
             type="button"
             aria-label="Đóng hộp thoại phương tiện"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 cursor-pointer"
+            disabled={submitting}
+            className="text-slate-400 hover:text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -293,7 +312,8 @@ export function VehicleFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer"
+                disabled={submitting}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 Hủy
               </button>
@@ -413,7 +433,8 @@ export function VehicleFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer"
+                disabled={submitting}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 Hủy
               </button>

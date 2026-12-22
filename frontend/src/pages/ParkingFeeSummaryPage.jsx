@@ -52,6 +52,58 @@ function getPeriodLabel(period) {
   return period.name || period.code || period.id;
 }
 
+function getPeriodYearMonth(period) {
+  if (!period) return null;
+  const year = Number(period.year);
+  const month = Number(period.month);
+  if (Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12) {
+    return { year, month };
+  }
+  if (typeof period.code === 'string') {
+    const match = /^(\d{4})-(\d{1,2})$/.exec(period.code.trim());
+    if (match) {
+      const parsedYear = Number(match[1]);
+      const parsedMonth = Number(match[2]);
+      if (parsedMonth >= 1 && parsedMonth <= 12) {
+        return { year: parsedYear, month: parsedMonth };
+      }
+    }
+  }
+  return null;
+}
+
+function toDateOnly(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+/**
+ * Khớp logic lọc của ParkingFeeStrategy.isVehicleBillableForPeriod và BillingPeriodService.calculateParkingFees.
+ */
+function isVehicleBillableForPeriod(vehicle, periodYearMonth) {
+  if (!vehicle || !periodYearMonth) return false;
+  if (vehicle.household?.status && vehicle.household.status !== 'ACTIVE') return false;
+
+  const { year, month } = periodYearMonth;
+  const periodStart = new Date(Date.UTC(year, month - 1, 1));
+  const periodEnd = new Date(Date.UTC(year, month, 0));
+
+  const registeredAt = toDateOnly(vehicle.registeredAt);
+  const unregisteredAt = toDateOnly(vehicle.unregisteredAt);
+
+  if (registeredAt && registeredAt > periodEnd) {
+    return false;
+  }
+
+  if (unregisteredAt) {
+    return unregisteredAt >= periodStart;
+  }
+
+  return vehicle.isActive !== false;
+}
+
 function SummaryKpiCard({ title, value, subtitle, icon: Icon, tone = 'slate' }) {
   const toneClasses = {
     blue: 'bg-blue-50 text-blue-600 border-blue-100',
@@ -152,7 +204,7 @@ export function ParkingFeeSummaryPage() {
     setVehiclesLoading(true);
     setVehiclesError('');
     try {
-      const firstPage = await v2Service.getVehicles({ isActive: true, page: 1, limit: 100 });
+      const firstPage = await v2Service.getVehicles({ page: 1, limit: 100 });
       if (requestId !== vehiclesRequestIdRef.current) return;
 
       const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
@@ -161,7 +213,6 @@ export function ParkingFeeSummaryPage() {
       for (let currentPage = 2; currentPage <= totalPages; currentPage += 1) {
         if (requestId !== vehiclesRequestIdRef.current) return;
         const nextPage = await v2Service.getVehicles({
-          isActive: true,
           page: currentPage,
           limit: 100,
         });
@@ -171,7 +222,7 @@ export function ParkingFeeSummaryPage() {
         }
       }
 
-      setActiveVehicles(collected.filter((vehicle) => vehicle?.isActive !== false));
+      setActiveVehicles(collected);
       setVehiclesLoaded(true);
     } catch (err) {
       if (requestId !== vehiclesRequestIdRef.current) return;
@@ -211,13 +262,34 @@ export function ParkingFeeSummaryPage() {
 
   const isPeriodClosed = selectedPeriod?.status === 'CLOSED';
   const showVehicleMetrics = vehiclesLoaded && !vehiclesError;
+  const periodYearMonth = useMemo(() => getPeriodYearMonth(selectedPeriod), [selectedPeriod]);
+  const hasPeriodEstimate = Boolean(periodYearMonth);
+
+  const currentActiveSummary = useMemo(() => {
+    let motorbikeCount = 0;
+    let carCount = 0;
+    for (const vehicle of activeVehicles) {
+      if (vehicle?.isActive === false) continue;
+      if (vehicle?.vehicleType === 'MOTORBIKE') motorbikeCount += 1;
+      else if (vehicle?.vehicleType === 'CAR') carCount += 1;
+    }
+    return {
+      motorbikeCount,
+      carCount,
+      totalVehicles: motorbikeCount + carCount,
+    };
+  }, [activeVehicles]);
 
   const summary = useMemo(() => {
     let motorbikeCount = 0;
     let carCount = 0;
     const byHouseholdMap = new Map();
 
-    for (const vehicle of activeVehicles) {
+    const billableVehicles = hasPeriodEstimate
+      ? activeVehicles.filter((vehicle) => isVehicleBillableForPeriod(vehicle, periodYearMonth))
+      : [];
+
+    for (const vehicle of billableVehicles) {
       const type = vehicle?.vehicleType;
       if (type === 'MOTORBIKE') motorbikeCount += 1;
       else if (type === 'CAR') carCount += 1;
@@ -259,7 +331,7 @@ export function ParkingFeeSummaryPage() {
         String(a.householdCode).localeCompare(String(b.householdCode))
       ),
     };
-  }, [activeVehicles]);
+  }, [activeVehicles, hasPeriodEstimate, periodYearMonth]);
 
   const handlePeriodChange = (periodId) => {
     setSelectedPeriodId(periodId);
@@ -473,30 +545,50 @@ export function ParkingFeeSummaryPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <SummaryKpiCard
-          title="Xe máy đang gửi"
-          value={showVehicleMetrics ? formatNumber(summary.motorbikeCount) : '—'}
-          subtitle="Đơn giá 70.000 đ/xe/tháng"
+          title="Xe máy tính phí kỳ chọn"
+          value={showVehicleMetrics && hasPeriodEstimate ? formatNumber(summary.motorbikeCount) : '—'}
+          subtitle={
+            showVehicleMetrics
+              ? `Hiện đang gửi: ${formatNumber(currentActiveSummary.motorbikeCount)} • 70.000 đ/xe`
+              : 'Đơn giá 70.000 đ/xe/tháng'
+          }
           icon={Bike}
           tone="blue"
         />
         <SummaryKpiCard
-          title="Ô tô đang gửi"
-          value={showVehicleMetrics ? formatNumber(summary.carCount) : '—'}
-          subtitle="Đơn giá 1.200.000 đ/xe/tháng"
+          title="Ô tô tính phí kỳ chọn"
+          value={showVehicleMetrics && hasPeriodEstimate ? formatNumber(summary.carCount) : '—'}
+          subtitle={
+            showVehicleMetrics
+              ? `Hiện đang gửi: ${formatNumber(currentActiveSummary.carCount)} • 1.200.000 đ/xe`
+              : 'Đơn giá 1.200.000 đ/xe/tháng'
+          }
           icon={Car}
           tone="amber"
         />
         <SummaryKpiCard
-          title="Tổng phương tiện đang gửi"
-          value={showVehicleMetrics ? formatNumber(summary.totalVehicles) : '—'}
-          subtitle="Tính theo xe đang hoạt động"
+          title="Tổng xe phát sinh phí kỳ chọn"
+          value={showVehicleMetrics && hasPeriodEstimate ? formatNumber(summary.totalVehicles) : '—'}
+          subtitle={
+            showVehicleMetrics
+              ? `Tổng xe đang gửi hiện tại: ${formatNumber(currentActiveSummary.totalVehicles)}`
+              : 'Lọc theo ngày đăng ký / ngừng gửi'
+          }
           icon={ParkingSquare}
           tone="slate"
         />
         <SummaryKpiCard
           title="Phí gửi xe dự kiến tháng"
-          value={showVehicleMetrics ? formatCurrency(summary.totalEstimatedFee) : '—'}
-          subtitle="Tạm tính trước khi gộp hóa đơn"
+          value={
+            showVehicleMetrics && hasPeriodEstimate
+              ? formatCurrency(summary.totalEstimatedFee)
+              : '—'
+          }
+          subtitle={
+            hasPeriodEstimate
+              ? 'Tạm tính theo kỳ thu đang chọn'
+              : 'Chưa xác định tháng/năm kỳ thu'
+          }
           icon={Wallet}
           tone="emerald"
         />
@@ -581,6 +673,12 @@ export function ParkingFeeSummaryPage() {
                     Không thể tính dự toán do lỗi tải dữ liệu phương tiện.
                   </td>
                 </tr>
+              ) : !hasPeriodEstimate ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
+                    Chưa đủ thông tin tháng/năm của kỳ thu để tính dự toán.
+                  </td>
+                </tr>
               ) : (
                 <>
                   <tr className="hover:bg-slate-50">
@@ -658,6 +756,12 @@ export function ParkingFeeSummaryPage() {
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
                     Không thể hiển thị chi tiết hộ gửi xe do lỗi kết nối.
+                  </td>
+                </tr>
+              ) : !hasPeriodEstimate ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                    Chưa đủ thông tin tháng/năm của kỳ thu để lọc chi tiết hộ gửi xe.
                   </td>
                 </tr>
               ) : summary.households.length === 0 ? (
@@ -749,15 +853,29 @@ export function ParkingFeeSummaryPage() {
               {showVehicleMetrics && (
                 <>
                   <div className="text-slate-700">
-                    Số lượng hiện tại: <strong>{formatNumber(summary.motorbikeCount)}</strong> xe
-                    máy, <strong>{formatNumber(summary.carCount)}</strong> ô tô
+                    Số lượng đang gửi hiện tại:{' '}
+                    <strong>{formatNumber(currentActiveSummary.motorbikeCount)}</strong> xe máy,{' '}
+                    <strong>{formatNumber(currentActiveSummary.carCount)}</strong> ô tô
                   </div>
-                  <div className="text-slate-700">
-                    Tổng phí dự kiến:{' '}
-                    <strong className="text-blue-700">
-                      {formatCurrency(summary.totalEstimatedFee)}
-                    </strong>
-                  </div>
+                  {hasPeriodEstimate ? (
+                    <>
+                      <div className="text-slate-700">
+                        Xe phát sinh phí trong kỳ:{' '}
+                        <strong>{formatNumber(summary.motorbikeCount)}</strong> xe máy,{' '}
+                        <strong>{formatNumber(summary.carCount)}</strong> ô tô
+                      </div>
+                      <div className="text-slate-700">
+                        Tổng phí dự kiến:{' '}
+                        <strong className="text-blue-700">
+                          {formatCurrency(summary.totalEstimatedFee)}
+                        </strong>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-slate-500">
+                      Chưa đủ thông tin tháng/năm của kỳ thu nên tạm ẩn tổng phí dự kiến.
+                    </div>
+                  )}
                 </>
               )}
             </div>

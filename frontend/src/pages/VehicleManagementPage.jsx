@@ -93,6 +93,7 @@ export function VehicleManagementPage() {
       setHasLoaded(true);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
+      setVehicles([]);
       setError(err?.response?.data?.error?.message || 'Không thể tải danh sách phương tiện.');
     } finally {
       if (requestId === requestIdRef.current) {
@@ -290,7 +291,7 @@ export function VehicleManagementPage() {
                     Đang tải danh sách phương tiện...
                   </td>
                 </tr>
-              ) : error && vehicles.length === 0 ? (
+              ) : error ? (
                 <tr>
                   <td colSpan={tableColSpan} className="px-4 py-8 text-center text-slate-500">
                     Không thể hiển thị dữ liệu phương tiện do lỗi kết nối.

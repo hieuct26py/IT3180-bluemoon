@@ -1,5 +1,7 @@
 const { PrismaService } = require('../../lib/prisma');
 const { DEFAULT_LIMIT, DEFAULT_PAGE } = require('../../lib/pagination');
+const { AppError } = require('../../middlewares/errorHandler');
+const { InvoiceStatusObserver } = require('../../events/observers/InvoiceStatusObserver');
 const { IInvoiceRepository } = require('../interfaces/IInvoiceRepository');
 
 const INVOICE_SUMMARY_INCLUDE = Object.freeze({
@@ -189,6 +191,132 @@ class PrismaInvoiceRepository extends IInvoiceRepository {
         created.push(invoice);
       }
       return created;
+    });
+  }
+
+  async findActiveHouseholdsWithVehicles() {
+    return this.prisma.household.findMany({
+      where: { status: 'ACTIVE' },
+      include: {
+        apartment: {
+          select: {
+            id: true,
+            code: true,
+            floor: true,
+            areaSqm: true,
+            type: true,
+          },
+        },
+        vehicles: true,
+      },
+      orderBy: [{ householdCode: 'asc' }],
+    });
+  }
+
+  async upsertInvoiceItemsByCategoryTransaction(billingPeriod, entries = [], category = 'PARKING') {
+    return this.prisma.$transaction(async (tx) => {
+      const updatedInvoices = [];
+
+      for (const entry of entries) {
+        const { household, items } = entry;
+        const existingInvoice = await tx.invoice.findUnique({
+          where: {
+            billingPeriodId_householdId: {
+              billingPeriodId: billingPeriod.id,
+              householdId: household.id,
+            },
+          },
+          include: {
+            items: {
+              include: {
+                feeType: {
+                  select: {
+                    id: true,
+                    category: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        if (!existingInvoice) {
+          if (!items || items.length === 0) {
+            continue;
+          }
+          const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
+          const created = await tx.invoice.create({
+            data: {
+              invoiceCode: `INV-${billingPeriod.code}-${household.householdCode}`,
+              billingPeriodId: billingPeriod.id,
+              householdId: household.id,
+              totalAmount,
+              paidAmount: 0,
+              status: 'UNPAID',
+              dueDate: billingPeriod.dueDate,
+              items: {
+                create: items,
+              },
+            },
+            include: INVOICE_SUMMARY_INCLUDE,
+          });
+          updatedInvoices.push(created);
+          continue;
+        }
+
+        const otherItems = (existingInvoice.items || []).filter(
+          (item) => item.feeType?.category !== category
+        );
+        const otherTotal = otherItems.reduce((sum, item) => sum + item.amount, 0);
+        const newCategoryTotal = items.reduce((sum, item) => sum + item.amount, 0);
+        const nextTotalAmount = otherTotal + newCategoryTotal;
+
+        if (nextTotalAmount < existingInvoice.paidAmount) {
+          throw new AppError(
+            409,
+            'INVOICE_TOTAL_BELOW_PAID',
+            `Tổng hóa đơn của hộ '${household.householdCode}' sau khi tính lại nhỏ hơn số tiền đã thanh toán.`
+          );
+        }
+
+        const oldCategoryItemIds = (existingInvoice.items || [])
+          .filter((item) => item.feeType?.category === category)
+          .map((item) => item.id);
+
+        if (oldCategoryItemIds.length > 0) {
+          await tx.invoiceItem.deleteMany({
+            where: {
+              id: { in: oldCategoryItemIds },
+            },
+          });
+        }
+
+        if (items.length > 0) {
+          await tx.invoiceItem.createMany({
+            data: items.map((item) => ({
+              invoiceId: existingInvoice.id,
+              ...item,
+            })),
+          });
+        }
+
+        const nextStatus = InvoiceStatusObserver.resolveStatus(
+          nextTotalAmount,
+          existingInvoice.paidAmount
+        );
+
+        const updated = await tx.invoice.update({
+          where: { id: existingInvoice.id },
+          data: {
+            totalAmount: nextTotalAmount,
+            status: nextStatus,
+          },
+          include: INVOICE_SUMMARY_INCLUDE,
+        });
+        updatedInvoices.push(updated);
+      }
+
+      return updatedInvoices;
     });
   }
 }

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="886" viewBox="0 0 1360 886" role="img" aria-labelledby="title desc">
+<title id="title">Tổng quan hệ thống BlueMoon</title><desc id="desc">Các nghiệp vụ gửi xe và thu hộ thuộc phiên bản 2. Các chức năng còn lại thuộc phiên bản 1. Người nộp tiền là đối tượng được ghi nhận trên phiếu, thành viên ban quản trị trực tiếp thao tác với phần mềm.</desc>
+<rect width="1360" height="886" fill="#fff"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#142a47">
+<text x="38" y="54" font-weight="700" font-size="34" fill="#122846" text-anchor="start">Tổng quan hệ thống BlueMoon</text>
+<text x="39" y="93" font-weight="400" font-size="20" fill="#465d77" text-anchor="start">Tất cả phân hệ · FR-01 đến FR-24</text>
+<text x="1314" y="55" font-weight="700" font-size="18" fill="#1b559a" text-anchor="end">BLUEMOON    /    01</text>
+<rect x="297" y="147" width="1022" height="690" rx="6" stroke="#526b85" stroke-width="2" fill="#f8fbff"/>
+<text x="325" y="177" font-weight="600" font-size="18" fill="#245285" text-anchor="start">Hệ thống quản lý chung cư BlueMoon</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,270)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="324" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Thành viên BQT</text>
+<text x="154" y="346" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">Mọi vai trò</text>
+<path d="M179 254 L364 270" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 254 L268 207 H824 V225" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 254 L268 333 H1140 V315" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="508" cy="270" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="508" y="264.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Quản lý phiên</text>
+<text x="508" y="287.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và hồ sơ cá nhân</text>
+<ellipse cx="824" cy="270" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="824" y="264.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Tra cứu cư dân</text>
+<text x="824" y="287.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và hóa đơn</text>
+<ellipse cx="1140" cy="270" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1140" y="264.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Xem tổng quan</text>
+<text x="1140" y="287.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và công nợ</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,430)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="484" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Quản trị viên</text>
+<text x="154" y="506" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">ADMIN</text>
+<path d="M179 414 L467 430" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 414 L268 367 H1042 V385" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="611" cy="430" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="611" y="424.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Quản lý tài khoản</text>
+<text x="611" y="447.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và phân quyền</text>
+<ellipse cx="1042" cy="430" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1042" y="424.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Kiểm tra nhật ký</text>
+<text x="1042" y="447.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">thao tác</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,590)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="644" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Phụ trách cư dân</text>
+<text x="154" y="666" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">ADMIN, STAFF</text>
+<path d="M179 574 L364 590" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 574 L268 527 H824 V545" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 574 L268 653 H1140 V635" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="508" cy="590" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="508" y="584.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Quản lý căn hộ,</text>
+<text x="508" y="607.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">hộ khẩu và nhân khẩu</text>
+<ellipse cx="824" cy="590" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="824" y="584.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Khai báo tạm trú,</text>
+<text x="824" y="607.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">tạm vắng</text>
+<ellipse cx="1140" cy="590" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1140" y="584.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Quản lý xe</text>
+<text x="1140" y="607.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">đăng ký gửi</text>
+<g stroke="#204f81" fill="none" stroke-width="3.2" stroke-linecap="round" transform="translate(154,750)"><circle cy="-38" r="11"/><path d="M0 -27V5 M-23 -16H23 M0 5L-19 26 M0 5L19 26"/></g>
+<text x="154" y="804" font-weight="650" font-size="19" fill="#142a47" text-anchor="middle">Phụ trách thu</text>
+<text x="154" y="826" font-weight="500" font-size="15" fill="#455a71" text-anchor="middle">ADMIN, ACCOUNTANT</text>
+<path d="M179 734 L364 750" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 734 L268 687 H824 V705" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<path d="M179 734 L268 813 H1140 V795" fill="none" stroke="#4f6a84" stroke-width="2"/>
+<ellipse cx="508" cy="750" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="508" y="744.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Thiết lập khoản thu</text>
+<text x="508" y="767.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và phát hành hóa đơn</text>
+<ellipse cx="824" cy="750" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="824" y="744.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Thu tiền, quản lý quỹ</text>
+<text x="824" y="767.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và hủy phiếu</text>
+<ellipse cx="1140" cy="750" rx="144" ry="45" fill="#fff" stroke="#235fa7" stroke-width="2"/>
+<text x="1140" y="744.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">Đối soát thu hộ</text>
+<text x="1140" y="767.5" font-weight="550" font-size="18" fill="#142a47" text-anchor="middle">và xuất báo cáo</text>
+</g></svg>
