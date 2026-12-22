@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Gửi xe và thu hộ
+actor "Thành viên BQT\n(Mọi vai trò)" as A0
+actor "Phụ trách cư dân\n(ADMIN, STAFF)" as A1
+actor "Phụ trách thu\n(ADMIN, ACCOUNTANT)" as A2
+actor "Phụ trách thu hộ\n(ADMIN, ACCOUNTANT)" as A3
+rectangle "BlueMoon" {
+  usecase "Tra cứu phương tiện\ntheo hộ và căn hộ" as U00
+  usecase "Đăng ký phương tiện" as U10
+  usecase "Cập nhật thông tin xe" as U11
+  usecase "Ngừng gửi xe" as U12
+  usecase "Tính phí gửi xe\ntheo từng loại xe" as U20
+  usecase "Gộp phí gửi xe\nvào kỳ thu" as U21
+  usecase "Đối chiếu tiền gửi xe\ntheo tháng" as U22
+  usecase "Tải mẫu và kiểm tra\nbảng điện, nước, mạng" as U30
+  usecase "Xác nhận bảng kê\nthu hộ theo căn hộ" as U31
+  usecase "Đối soát và xuất\nbáo cáo thu hộ" as U32
+}
+A0 -- U00
+A1 -- U10
+A1 -- U11
+A1 -- U12
+A2 -- U20
+A2 -- U21
+A2 -- U22
+A3 -- U30
+A3 -- U31
+A3 -- U32
+@enduml

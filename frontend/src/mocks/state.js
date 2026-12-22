@@ -5,6 +5,10 @@ import householdsSeed from './data/households.json';
 import residentsSeed from './data/residents.json';
 import residentHistoriesSeed from './data/residentHistories.json';
 import temporaryResidencesSeed from './data/temporaryResidences.json';
+import feeTypesSeed from './data/feeTypes.json';
+import billingPeriodsSeed from './data/billingPeriods.json';
+import invoicesSeed from './data/invoices.json';
+import paymentsSeed from './data/payments.json';
 import { fail } from './utils';
 
 const MOCK_PASSWORD = 'BlueMoon@2026';
@@ -20,6 +24,10 @@ export const db = {
   residents: [],
   residentHistories: [],
   temporaryResidences: [],
+  feeTypes: [],
+  billingPeriods: [],
+  invoices: [],
+  payments: [],
 };
 
 function loadSeed() {
@@ -30,6 +38,10 @@ function loadSeed() {
   db.residents = structuredClone(residentsSeed);
   db.residentHistories = structuredClone(residentHistoriesSeed);
   db.temporaryResidences = structuredClone(temporaryResidencesSeed);
+  db.feeTypes = structuredClone(feeTypesSeed);
+  db.billingPeriods = structuredClone(billingPeriodsSeed);
+  db.invoices = structuredClone(invoicesSeed);
+  db.payments = structuredClone(paymentsSeed);
   db.passwords = new Map(db.users.map((user) => [user.id, MOCK_PASSWORD]));
 }
 

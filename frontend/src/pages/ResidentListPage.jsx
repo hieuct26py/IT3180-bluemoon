@@ -192,7 +192,7 @@ export function ResidentListPage() {
       </div>
 
       {notice && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-3">
           <span>{notice}</span>
           <button
             type="button"
@@ -205,7 +205,7 @@ export function ResidentListPage() {
       )}
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-3">
           <span>{error}</span>
           <button
             type="button"
@@ -334,7 +334,7 @@ export function ResidentListPage() {
           </table>
         </div>
 
-        <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-sm text-slate-600">
+        <div className="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
           <span>
             Trang {page} / {totalPages}
           </span>

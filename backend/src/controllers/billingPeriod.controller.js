@@ -38,6 +38,20 @@ function createBillingPeriodController(billingPeriodService = new BillingPeriodS
     }
   };
 
+  const calculateParkingFees = async (req, res, next) => {
+    try {
+      const actorUserId = req.user?.sub || req.user?.userId || null;
+      const result = await billingPeriodService.calculateParkingFees(
+        req.params.id,
+        req.body,
+        actorUserId
+      );
+      return sendSuccess(res, result, 200);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   const closeBillingPeriod = async (req, res, next) => {
     try {
       const actorUserId = req.user?.sub || req.user?.userId || null;
@@ -52,6 +66,7 @@ function createBillingPeriodController(billingPeriodService = new BillingPeriodS
     listBillingPeriods,
     createBillingPeriod,
     generateInvoices,
+    calculateParkingFees,
     closeBillingPeriod,
   };
 }

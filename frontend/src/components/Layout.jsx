@@ -1,12 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Building2, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { NAV_GROUPS } from '../config/navigation';
+import { Breadcrumbs } from './Breadcrumbs';
 
 export function Layout({ children }) {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const menu = useRef(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen || !window.matchMedia) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) menu.current?.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [mobileMenuOpen]);
 
   const visibleGroups = NAV_GROUPS.map((group) => ({
     ...group,
@@ -28,7 +41,7 @@ export function Layout({ children }) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/'}
+                end={item.to !== '/households'}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -49,23 +62,32 @@ export function Layout({ children }) {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-2.5">
+    <div className="min-h-screen flex flex-col bg-slate-50 overflow-x-clip">
+      <header className="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            onClick={() => {
+              menu.current.showModal();
+              setMobileMenuOpen(true);
+            }}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav"
+            aria-haspopup="dialog"
             aria-label="Mở menu điều hướng"
             className="lg:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <Menu aria-hidden="true" className="h-5 w-5" />
           </button>
           <Building2 className="h-6 w-6 text-blue-600" />
-          <span className="font-semibold text-lg text-slate-900">BlueMoon Management</span>
+          <span className="font-semibold text-lg text-slate-900">BlueMoon<span className="hidden md:inline"> Management</span></span>
+          {import.meta.env.VITE_USE_MOCK === 'true' && (
+            <span className="rounded-md bg-amber-100 px-2 py-1 text-xs text-amber-900">Mẫu</span>
+          )}
         </div>
         {user && (
           <div className="flex items-center gap-3 sm:gap-4 text-sm">
-            <span className="text-slate-600 hidden sm:inline">
+            <span className="text-slate-600 hidden sm:inline max-w-60 truncate">
               {user.fullName}{' '}
               <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">
                 {user.role}
@@ -88,19 +110,36 @@ export function Layout({ children }) {
           {renderNavLinks()}
         </aside>
 
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-30 lg:hidden flex">
-            <div
-              className="fixed inset-0 bg-slate-900/40"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <aside className="relative z-40 w-64 max-w-[80vw] bg-white h-full p-4 overflow-y-auto shadow-lg">
-              {renderNavLinks(() => setMobileMenuOpen(false))}
-            </aside>
+        <dialog
+          id="mobile-nav"
+          ref={menu}
+          aria-label="Menu"
+          onClose={() => setMobileMenuOpen(false)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) menu.current.close();
+          }}
+          className="m-0 h-dvh max-h-dvh w-72 max-w-[88vw] bg-white shadow-xl backdrop:bg-slate-900/40"
+        >
+          <div className="min-h-full p-4">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <span className="truncate font-semibold">{user?.fullName}</span>
+              <button
+                type="button"
+                aria-label="Đóng menu"
+                className="rounded-lg p-2 hover:bg-slate-100"
+                onClick={() => menu.current.close()}
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+            {mobileMenuOpen && renderNavLinks(() => menu.current.close())}
           </div>
-        )}
+        </dialog>
 
-        <main className="flex-1 p-4 sm:p-6 min-w-0">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 min-w-0 w-full">
+          <Breadcrumbs groups={visibleGroups} />
+          {children}
+        </main>
       </div>
     </div>
   );
