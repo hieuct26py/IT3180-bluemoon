@@ -5,10 +5,11 @@
 |---|---|
 | **Tên hệ thống** | BlueMoon Apartment Management System |
 | **Học phần** | IT3180 – Nhập môn Công nghệ Phần mềm (HUST) |
-| **Phiên bản tài liệu** | v1.0 (Đặc tả đầy đủ **v1.0** & **v2.0**) |
+| **Phiên bản tài liệu** | v2.0 (Final Release Sync — **v1.0** & **v2.0**) |
 | **Người chủ trì (Owner)** | TV2 — Backend Dev 2 (Cư dân, Thống kê & CI/CD) |
 | **Phối hợp rà soát** | TV1 (BE Lead — DB & Security), TV3 (BE Tài chính), TV6 (QA/PM) |
-| **Tài liệu liên quan** | `docs/PRODUCT_VISION.md`, `backend/prisma/schema.prisma`, `docs/api/openapi.yaml` |
+| **Tài liệu liên quan** | `docs/PRODUCT_VISION.md`, `backend/prisma/schema.prisma`, `docs/api/openapi.yaml`, `docs/diagrams/deployment-diagram.md` |
+| **Cập nhật lần cuối** | 2026-12-22 |
 
 ---
 
@@ -219,3 +220,23 @@ Toàn bộ mô hình dữ liệu được khóa và quản lý bởi `backend/pr
 | **P5 — Dashboard, Thống kê & Xuất Excel/CSV** | FR-17 .. FR-20 | Sprint 1 (v1.0) | 6 *(+2 ở v2)* | Đọc tổng hợp nhóm 2 & 3 | TV2 / TV5 |
 | **P6 — Phương tiện gửi xe & Thu hộ Dịch vụ** | FR-21 .. FR-24 | Sprint 2 (v2.0) | 10 *(4 TV2 + 4 TV3 + 2 Stats/Export TV2)* | `vehicles`, `utility_bills` | TV2, TV3 / TV5, TV4 |
 | **Tổng cộng** | **24 nhóm FR + 10 NFR** | **v1.0 + v2.0** | **59 APIs** | **15 bảng chuẩn hóa** | **3 BE – 2 FE – 1 QA** |
+
+---
+
+## 8. Bổ sung Ràng buộc Kỹ thuật đã Khóa ở Bản Phát hành v2.0
+
+Qua rà soát chéo và kiểm thử thực tế với PostgreSQL 15/17 ở cuối Sprint 2, các ràng buộc kỹ thuật sau được chuẩn hóa chính thức vào SRS:
+
+1. **Chống trùng biển số xe đồng thời (Concurrency-safe Partial Unique Index):**
+   - Bổ sung migration `vehicles_active_license_plate_unique_idx` trên `UPPER("license_plate") WHERE "is_active" = true` kết hợp ánh xạ lỗi Prisma `P2002` sang `409 DUPLICATE_LICENSE_PLATE` ở cả `POST /api/vehicles` và `PATCH /api/vehicles/:id`. Sau khi ngừng gửi (`is_active = false`), biển số cũ vẫn có thể đăng ký lại hợp lệ.
+2. **Chuẩn hóa ngày lịch & múi giờ Việt Nam (`Asia/Ho_Chi_Minh`):**
+   - Các tham số lọc khoảng ngày (`from`, `to` của `/api/stats/voluntary` và `/api/reports/export/voluntary`) và ngày phương tiện (`registeredAt`, `unregisteredAt`) kiểm tra chặt định dạng `YYYY-MM-DD` có thật trên lịch (từ chối `2026-02-30` và chuỗi datetime với HTTP `400`, chấp nhận `2028-02-29`).
+   - Bộ lọc khoảng ngày dùng nửa khoảng `[gte 00:00Z ngày bắt đầu, lt 00:00Z ngày kế tiếp ngày kết thúc)` dùng chung qua `backend/src/lib/dateRange.js` để số liệu thống kê và file xuất báo cáo khớp tuyệt đối.
+   - Khi bỏ trống `registeredAt` hoặc `unregisteredAt` lúc tạo/ngừng gửi phương tiện, hệ thống lấy ngày hiện tại theo múi giờ **`Asia/Ho_Chi_Minh`** trước khi neo về `00:00:00Z`.
+3. **An toàn kết xuất Excel/CSV (`IReportExportStrategy`):**
+   - `ExcelExportStrategy` tự động loại bỏ các ký tự cấm trên tên sheet (`* ? : \ / [ ]`) và giới hạn 31 ký tự; `ReportService` làm sạch tên file tải xuống khi mã kỳ thu chứa ký tự đặc biệt (VD: `12/2026` → sheet `Ky 12-2026`, file `bluemoon-12-2026.xlsx`).
+   - Cột khoản thu động được định danh theo `feeTypeId` (không gộp theo `feeName`); nếu hai khoản thu trùng tên sẽ tự gắn hậu tố mã khoản thu `(FEE_CODE)`.
+4. **Cấu hình Production Cloud Hardening (`render.yaml` & `corsConfig.js`):**
+   - Backend bật `app.set('trust proxy', 1)` để tương thích reverse proxy của Render và cookie `HttpOnly; Secure; SameSite=None`.
+   - Cấu hình CORS hỗ trợ whitelist nhiều domain qua `CORS_ORIGINS` (phân tách bằng dấu phẩy, loại bỏ `*` khi bật `credentials: true`).
+   - Tách rõ `DATABASE_URL` (Supabase Transaction Pooler `:6543?pgbouncer=true&connection_limit=1`) và `DIRECT_URL` (Direct Connection `:5432` cho `prisma migrate deploy`).
