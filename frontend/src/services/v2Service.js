@@ -24,6 +24,11 @@ export const v2Service = {
   },
 
   // Billing Periods & Parking Calculation (FR-22)
+  async getFeeTypes(params) {
+    const res = await apiClient.get('/fee-types', { params: cleanParams(params) });
+    return unwrapResponse(res);
+  },
+
   async getBillingPeriods(params) {
     const res = await apiClient.get('/billing-periods', { params: cleanParams(params) });
     return unwrapResponse(res);

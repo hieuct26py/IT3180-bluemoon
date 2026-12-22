@@ -110,12 +110,35 @@ function renderPage() {
   );
 }
 
+const DEFAULT_PARKING_FEE_TYPES = {
+  data: [
+    {
+      id: 'ft-parking-motorbike',
+      code: 'PARKING_MOTORBIKE',
+      name: 'Phí gửi xe máy',
+      category: 'PARKING',
+      unitPrice: 70000,
+      isActive: true,
+    },
+    {
+      id: 'ft-parking-car',
+      code: 'PARKING_CAR',
+      name: 'Phí gửi ô tô',
+      category: 'PARKING',
+      unitPrice: 1200000,
+      isActive: true,
+    },
+  ],
+  meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+};
+
 describe('ParkingFeeSummaryPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: { fullName: 'Kế toán B', role: 'ACCOUNTANT' },
     });
+    vi.spyOn(v2Service, 'getFeeTypes').mockResolvedValue(DEFAULT_PARKING_FEE_TYPES);
   });
 
   it('auto-selects first OPEN period, loads paginated periods and vehicles, and computes breakdown', async () => {
@@ -510,6 +533,137 @@ describe('ParkingFeeSummaryPage', () => {
     ).toBeInTheDocument();
     expect(within(dialog).queryByText('Tổng phí dự kiến:')).not.toBeInTheDocument();
   });
+
+  it('uses active PARKING unit prices from /fee-types and matches calculated total after rate change', async () => {
+    vi.spyOn(v2Service, 'getFeeTypes').mockResolvedValue({
+      data: [
+        {
+          id: 'ft-parking-motorbike',
+          code: 'PARKING_MOTORBIKE',
+          name: 'Phí gửi xe máy',
+          category: 'PARKING',
+          unitPrice: 70000,
+          isActive: true,
+        },
+        {
+          id: 'ft-parking-car',
+          code: 'PARKING_CAR',
+          name: 'Phí gửi ô tô',
+          category: 'PARKING',
+          unitPrice: 1350000,
+          isActive: true,
+        },
+      ],
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.spyOn(v2Service, 'getBillingPeriods').mockResolvedValue({
+      data: [
+        {
+          id: 'bp-dec',
+          code: '2026-12',
+          name: 'Kỳ thu 12/2026',
+          year: 2026,
+          month: 12,
+          status: 'OPEN',
+          dueDate: '2026-12-31T00:00:00.000Z',
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue({
+      data: [
+        {
+          id: 'veh-car-1',
+          householdId: 'hh-1',
+          licensePlate: '29A-123.45',
+          vehicleType: 'CAR',
+          isActive: true,
+          registeredAt: '2026-01-10T00:00:00.000Z',
+          unregisteredAt: null,
+          household: {
+            id: 'hh-1',
+            householdCode: 'HK-601',
+            status: 'ACTIVE',
+            apartment: { code: '601' },
+            headResident: { fullName: 'Nguyễn Văn An' },
+          },
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.spyOn(v2Service, 'calculateParkingFees').mockResolvedValueOnce({
+      data: {
+        summary: {
+          processedHouseholds: 1,
+          affectedInvoices: 1,
+          totalMotorbikes: 0,
+          totalCars: 1,
+          totalParkingAmount: 1350000,
+        },
+      },
+    });
+
+    renderPage();
+
+    expect((await screen.findAllByText('1.350.000 đ')).length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText('1.200.000 đ')).not.toBeInTheDocument();
+
+    const calcBtn = screen.getByRole('button', { name: /Tính phí gửi xe kỳ thu/i });
+    await waitFor(() => expect(calcBtn).toBeEnabled());
+    fireEvent.click(calcBtn);
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('1.350.000 đ')).toBeInTheDocument();
+    expect(within(dialog).getByText(/1\.350\.000 đ\/tháng/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/1\.200\.000 đ/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận tính phí' }));
+    const resultSection = await screen.findByLabelText('Kết quả tính phí gửi xe');
+    expect(within(resultSection).getByText('1.350.000 đ')).toBeInTheDocument();
+  });
+
+  it('hides default price estimates when /fee-types fails and recovers on retry', async () => {
+    const feeTypesSpy = vi
+      .spyOn(v2Service, 'getFeeTypes')
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Không thể tải cấu hình đơn giá gửi xe' } } },
+      })
+      .mockResolvedValueOnce(DEFAULT_PARKING_FEE_TYPES);
+    vi.spyOn(v2Service, 'getBillingPeriods').mockResolvedValue({
+      data: BILLING_PERIODS_PAGE_1,
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.spyOn(v2Service, 'getVehicles').mockResolvedValue({
+      data: [VEHICLES_PAGE_1[0]],
+      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    });
+
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Không thể tải cấu hình đơn giá gửi xe')).toBeInTheDocument();
+    expect(
+      screen.getByText('Chưa có dự toán do chưa tải được đơn giá phí gửi xe đang hoạt động.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('1.200.000 đ')).not.toBeInTheDocument();
+
+    const calcBtn = screen.getByRole('button', { name: /Tính phí gửi xe kỳ thu/i });
+    await waitFor(() => expect(calcBtn).toBeEnabled());
+    fireEvent.click(calcBtn);
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        /Chưa có đủ đơn giá phí gửi xe đang hoạt động nên tạm ẩn tổng phí dự kiến/i
+      )
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/70\.000 đ/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/1\.200\.000 đ/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+    expect((await screen.findAllByText('1.200.000 đ')).length).toBeGreaterThanOrEqual(2);
+    expect(feeTypesSpy).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('App route permissions for /parking-fees', () => {
@@ -529,6 +683,7 @@ describe('App route permissions for /parking-fees', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.history.pushState({}, '', '/');
+    vi.spyOn(v2Service, 'getFeeTypes').mockResolvedValue(DEFAULT_PARKING_FEE_TYPES);
     vi.spyOn(v2Service, 'getBillingPeriods').mockResolvedValue({
       data: BILLING_PERIODS_PAGE_1,
       meta: { total: 2, page: 1, limit: 100, totalPages: 1 },

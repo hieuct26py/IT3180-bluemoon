@@ -17,8 +17,8 @@ import { v2Service } from '../services/v2Service';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusBadge } from '../components/ui/StatusBadge';
 
-const MOTORBIKE_RATE = 70000;
-const CAR_RATE = 1200000;
+const PARKING_MOTORBIKE_CODE = 'PARKING_MOTORBIKE';
+const PARKING_CAR_CODE = 'PARKING_CAR';
 
 const PERIOD_STATUS_META = {
   OPEN: { label: 'Đang mở thu', tone: 'info' },
@@ -141,6 +141,11 @@ export function ParkingFeeSummaryPage() {
   const [vehiclesLoaded, setVehiclesLoaded] = useState(false);
   const [vehiclesError, setVehiclesError] = useState('');
 
+  const [parkingRates, setParkingRates] = useState({ MOTORBIKE: null, CAR: null });
+  const [feeTypesLoading, setFeeTypesLoading] = useState(true);
+  const [feeTypesLoaded, setFeeTypesLoaded] = useState(false);
+  const [feeTypesError, setFeeTypesError] = useState('');
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [calcError, setCalcError] = useState('');
@@ -149,6 +154,7 @@ export function ParkingFeeSummaryPage() {
 
   const periodsRequestIdRef = useRef(0);
   const vehiclesRequestIdRef = useRef(0);
+  const feeTypesRequestIdRef = useRef(0);
   const calculatingRef = useRef(false);
   const isMountedRef = useRef(true);
 
@@ -236,6 +242,67 @@ export function ParkingFeeSummaryPage() {
     }
   }, []);
 
+  const loadParkingRates = useCallback(async () => {
+    const requestId = ++feeTypesRequestIdRef.current;
+    setFeeTypesLoading(true);
+    setFeeTypesError('');
+    try {
+      const firstPage = await v2Service.getFeeTypes({
+        category: 'PARKING',
+        isActive: true,
+        page: 1,
+        limit: 100,
+      });
+      if (requestId !== feeTypesRequestIdRef.current) return;
+
+      const collected = Array.isArray(firstPage?.data) ? [...firstPage.data] : [];
+      const totalPages = Math.max(1, Number(firstPage?.meta?.totalPages) || 1);
+
+      for (let currentPage = 2; currentPage <= totalPages; currentPage += 1) {
+        if (requestId !== feeTypesRequestIdRef.current) return;
+        const nextPage = await v2Service.getFeeTypes({
+          category: 'PARKING',
+          isActive: true,
+          page: currentPage,
+          limit: 100,
+        });
+        if (requestId !== feeTypesRequestIdRef.current) return;
+        if (Array.isArray(nextPage?.data)) {
+          collected.push(...nextPage.data);
+        }
+      }
+
+      const activeFeeTypes = collected.filter(
+        (ft) => ft?.isActive !== false && (ft?.category === 'PARKING' || !ft?.category)
+      );
+      const motorbikeFee = activeFeeTypes.find((ft) => ft?.code === PARKING_MOTORBIKE_CODE);
+      const carFee = activeFeeTypes.find((ft) => ft?.code === PARKING_CAR_CODE);
+
+      const parseRate = (feeType) => {
+        if (!feeType || feeType.unitPrice === null || feeType.unitPrice === undefined) return null;
+        const num = Number(feeType.unitPrice);
+        return Number.isFinite(num) && num >= 0 ? Math.round(num) : null;
+      };
+
+      setParkingRates({
+        MOTORBIKE: parseRate(motorbikeFee),
+        CAR: parseRate(carFee),
+      });
+      setFeeTypesLoaded(true);
+    } catch (err) {
+      if (requestId !== feeTypesRequestIdRef.current) return;
+      setParkingRates({ MOTORBIKE: null, CAR: null });
+      setFeeTypesLoaded(false);
+      setFeeTypesError(
+        err?.response?.data?.error?.message || 'Không thể tải đơn giá phí gửi xe hiện hành.'
+      );
+    } finally {
+      if (requestId === feeTypesRequestIdRef.current) {
+        setFeeTypesLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     void loadBillingPeriods();
     return () => {
@@ -250,9 +317,17 @@ export function ParkingFeeSummaryPage() {
     };
   }, [loadActiveVehicles]);
 
+  useEffect(() => {
+    void loadParkingRates();
+    return () => {
+      feeTypesRequestIdRef.current += 1;
+    };
+  }, [loadParkingRates]);
+
   const handleRefreshAll = () => {
     void loadBillingPeriods();
     void loadActiveVehicles();
+    void loadParkingRates();
   };
 
   const selectedPeriod = useMemo(
@@ -264,6 +339,10 @@ export function ParkingFeeSummaryPage() {
   const showVehicleMetrics = vehiclesLoaded && !vehiclesError;
   const periodYearMonth = useMemo(() => getPeriodYearMonth(selectedPeriod), [selectedPeriod]);
   const hasPeriodEstimate = Boolean(periodYearMonth);
+  const motorbikeRate = parkingRates.MOTORBIKE;
+  const carRate = parkingRates.CAR;
+  const hasAnyParkingRate = motorbikeRate !== null || carRate !== null;
+  const ratesReady = feeTypesLoaded && !feeTypesError && hasAnyParkingRate;
 
   const currentActiveSummary = useMemo(() => {
     let motorbikeCount = 0;
@@ -308,17 +387,24 @@ export function ParkingFeeSummaryPage() {
 
       if (type === 'MOTORBIKE') {
         current.motorbikeCount += 1;
-        current.estimatedAmount += MOTORBIKE_RATE;
+        if (motorbikeRate !== null) {
+          current.estimatedAmount += motorbikeRate;
+        }
       } else if (type === 'CAR') {
         current.carCount += 1;
-        current.estimatedAmount += CAR_RATE;
+        if (carRate !== null) {
+          current.estimatedAmount += carRate;
+        }
       }
 
       byHouseholdMap.set(householdId, current);
     }
 
-    const motorbikeFee = motorbikeCount * MOTORBIKE_RATE;
-    const carFee = carCount * CAR_RATE;
+    const motorbikeFee = motorbikeRate !== null ? motorbikeCount * motorbikeRate : null;
+    const carFee = carRate !== null ? carCount * carRate : null;
+    const missingRequiredRate =
+      (motorbikeCount > 0 && motorbikeRate === null) || (carCount > 0 && carRate === null);
+    const hasFeeEstimate = ratesReady && !missingRequiredRate;
 
     return {
       motorbikeCount,
@@ -326,12 +412,24 @@ export function ParkingFeeSummaryPage() {
       totalVehicles: motorbikeCount + carCount,
       motorbikeFee,
       carFee,
-      totalEstimatedFee: motorbikeFee + carFee,
+      hasFeeEstimate,
+      missingRequiredRate,
+      totalEstimatedFee: hasFeeEstimate ? (motorbikeFee ?? 0) + (carFee ?? 0) : null,
       households: Array.from(byHouseholdMap.values()).sort((a, b) =>
         String(a.householdCode).localeCompare(String(b.householdCode))
       ),
     };
-  }, [activeVehicles, hasPeriodEstimate, periodYearMonth]);
+  }, [activeVehicles, carRate, hasPeriodEstimate, motorbikeRate, periodYearMonth, ratesReady]);
+
+  const canShowFeeEstimate = showVehicleMetrics && hasPeriodEstimate && summary.hasFeeEstimate;
+
+  const rateDescriptionParts = [];
+  if (motorbikeRate !== null) {
+    rateDescriptionParts.push(`xe máy (${formatCurrency(motorbikeRate)}/tháng)`);
+  }
+  if (carRate !== null) {
+    rateDescriptionParts.push(`ô tô (${formatCurrency(carRate)}/tháng)`);
+  }
 
   const handlePeriodChange = (periodId) => {
     setSelectedPeriodId(periodId);
@@ -403,8 +501,9 @@ export function ParkingFeeSummaryPage() {
             <span>Tổng hợp Phí gửi xe</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Thống kê xe máy (70.000 đ/tháng), ô tô (1.200.000 đ/tháng) đang gửi và gộp phí vào kỳ
-            thu tháng.
+            {ratesReady && rateDescriptionParts.length > 0
+              ? `Thống kê ${rateDescriptionParts.join(', ')} và gộp phí theo đơn giá đang áp dụng vào kỳ thu tháng.`
+              : 'Thống kê phương tiện gửi xe và gộp phí theo đơn giá đang áp dụng vào kỳ thu tháng.'}
           </p>
         </div>
 
@@ -412,11 +511,11 @@ export function ParkingFeeSummaryPage() {
           <button
             type="button"
             onClick={handleRefreshAll}
-            disabled={periodsLoading || vehiclesLoading}
+            disabled={periodsLoading || vehiclesLoading || feeTypesLoading}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
           >
             <RefreshCw
-              className={`h-4 w-4 ${periodsLoading || vehiclesLoading ? 'animate-spin' : ''}`}
+              className={`h-4 w-4 ${periodsLoading || vehiclesLoading || feeTypesLoading ? 'animate-spin' : ''}`}
             />
             <span>Làm mới</span>
           </button>
@@ -457,6 +556,22 @@ export function ParkingFeeSummaryPage() {
           <button
             type="button"
             onClick={() => void loadActiveVehicles()}
+            className="text-xs font-semibold underline cursor-pointer shrink-0"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {feeTypesError && (
+        <div
+          role="alert"
+          className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-4"
+        >
+          <span>{feeTypesError}</span>
+          <button
+            type="button"
+            onClick={() => void loadParkingRates()}
             className="text-xs font-semibold underline cursor-pointer shrink-0"
           >
             Thử lại
@@ -549,8 +664,12 @@ export function ParkingFeeSummaryPage() {
           value={showVehicleMetrics && hasPeriodEstimate ? formatNumber(summary.motorbikeCount) : '—'}
           subtitle={
             showVehicleMetrics
-              ? `Hiện đang gửi: ${formatNumber(currentActiveSummary.motorbikeCount)} • 70.000 đ/xe`
-              : 'Đơn giá 70.000 đ/xe/tháng'
+              ? `Hiện đang gửi: ${formatNumber(currentActiveSummary.motorbikeCount)}${
+                  motorbikeRate !== null ? ` • ${formatCurrency(motorbikeRate)}/xe` : ''
+                }`
+              : motorbikeRate !== null
+                ? `Đơn giá ${formatCurrency(motorbikeRate)}/xe/tháng`
+                : 'Chưa có đơn giá xe máy'
           }
           icon={Bike}
           tone="blue"
@@ -560,8 +679,12 @@ export function ParkingFeeSummaryPage() {
           value={showVehicleMetrics && hasPeriodEstimate ? formatNumber(summary.carCount) : '—'}
           subtitle={
             showVehicleMetrics
-              ? `Hiện đang gửi: ${formatNumber(currentActiveSummary.carCount)} • 1.200.000 đ/xe`
-              : 'Đơn giá 1.200.000 đ/xe/tháng'
+              ? `Hiện đang gửi: ${formatNumber(currentActiveSummary.carCount)}${
+                  carRate !== null ? ` • ${formatCurrency(carRate)}/xe` : ''
+                }`
+              : carRate !== null
+                ? `Đơn giá ${formatCurrency(carRate)}/xe/tháng`
+                : 'Chưa có đơn giá ô tô'
           }
           icon={Car}
           tone="amber"
@@ -579,15 +702,13 @@ export function ParkingFeeSummaryPage() {
         />
         <SummaryKpiCard
           title="Phí gửi xe dự kiến tháng"
-          value={
-            showVehicleMetrics && hasPeriodEstimate
-              ? formatCurrency(summary.totalEstimatedFee)
-              : '—'
-          }
+          value={canShowFeeEstimate ? formatCurrency(summary.totalEstimatedFee) : '—'}
           subtitle={
-            hasPeriodEstimate
-              ? 'Tạm tính theo kỳ thu đang chọn'
-              : 'Chưa xác định tháng/năm kỳ thu'
+            !hasPeriodEstimate
+              ? 'Chưa xác định tháng/năm kỳ thu'
+              : !ratesReady || summary.missingRequiredRate
+                ? 'Chưa đủ đơn giá gửi xe để dự toán'
+                : 'Tạm tính theo kỳ thu đang chọn'
           }
           icon={Wallet}
           tone="emerald"
@@ -673,6 +794,18 @@ export function ParkingFeeSummaryPage() {
                     Không thể tính dự toán do lỗi tải dữ liệu phương tiện.
                   </td>
                 </tr>
+              ) : feeTypesLoading && !feeTypesLoaded ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
+                    Đang tải đơn giá phí gửi xe hiện hành...
+                  </td>
+                </tr>
+              ) : feeTypesError || !hasAnyParkingRate ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
+                    Chưa có dự toán do chưa tải được đơn giá phí gửi xe đang hoạt động.
+                  </td>
+                </tr>
               ) : !hasPeriodEstimate ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
@@ -684,25 +817,25 @@ export function ParkingFeeSummaryPage() {
                   <tr className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-900">Xe máy (MOTORBIKE)</td>
                     <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
-                      {formatCurrency(MOTORBIKE_RATE)}
+                      {motorbikeRate !== null ? formatCurrency(motorbikeRate) : '—'}
                     </td>
                     <td className="px-4 py-3 text-right font-medium text-slate-900 tabular-nums">
                       {formatNumber(summary.motorbikeCount)}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900 tabular-nums">
-                      {formatCurrency(summary.motorbikeFee)}
+                      {summary.motorbikeFee !== null ? formatCurrency(summary.motorbikeFee) : '—'}
                     </td>
                   </tr>
                   <tr className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-900">Ô tô (CAR)</td>
                     <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
-                      {formatCurrency(CAR_RATE)}
+                      {carRate !== null ? formatCurrency(carRate) : '—'}
                     </td>
                     <td className="px-4 py-3 text-right font-medium text-slate-900 tabular-nums">
                       {formatNumber(summary.carCount)}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900 tabular-nums">
-                      {formatCurrency(summary.carFee)}
+                      {summary.carFee !== null ? formatCurrency(summary.carFee) : '—'}
                     </td>
                   </tr>
                   <tr className="bg-slate-50 font-semibold text-slate-900">
@@ -712,7 +845,9 @@ export function ParkingFeeSummaryPage() {
                       {formatNumber(summary.totalVehicles)}
                     </td>
                     <td className="px-4 py-3 text-right text-blue-700 tabular-nums">
-                      {formatCurrency(summary.totalEstimatedFee)}
+                      {summary.totalEstimatedFee !== null
+                        ? formatCurrency(summary.totalEstimatedFee)
+                        : '—'}
                     </td>
                   </tr>
                 </>
@@ -800,7 +935,11 @@ export function ParkingFeeSummaryPage() {
                       {formatNumber(hh.carCount)}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
-                      {formatCurrency(hh.estimatedAmount)}
+                      {summary.hasFeeEstimate &&
+                      (hh.motorbikeCount === 0 || motorbikeRate !== null) &&
+                      (hh.carCount === 0 || carRate !== null)
+                        ? formatCurrency(hh.estimatedAmount)
+                        : '—'}
                     </td>
                   </tr>
                 ))
@@ -857,7 +996,15 @@ export function ParkingFeeSummaryPage() {
                     <strong>{formatNumber(currentActiveSummary.motorbikeCount)}</strong> xe máy,{' '}
                     <strong>{formatNumber(currentActiveSummary.carCount)}</strong> ô tô
                   </div>
-                  {hasPeriodEstimate ? (
+                  {!hasPeriodEstimate ? (
+                    <div className="text-xs text-slate-500">
+                      Chưa đủ thông tin tháng/năm của kỳ thu nên tạm ẩn tổng phí dự kiến.
+                    </div>
+                  ) : !summary.hasFeeEstimate ? (
+                    <div className="text-xs text-slate-500">
+                      Chưa có đủ đơn giá phí gửi xe đang hoạt động nên tạm ẩn tổng phí dự kiến.
+                    </div>
+                  ) : (
                     <>
                       <div className="text-slate-700">
                         Xe phát sinh phí trong kỳ:{' '}
@@ -871,10 +1018,6 @@ export function ParkingFeeSummaryPage() {
                         </strong>
                       </div>
                     </>
-                  ) : (
-                    <div className="text-xs text-slate-500">
-                      Chưa đủ thông tin tháng/năm của kỳ thu nên tạm ẩn tổng phí dự kiến.
-                    </div>
                   )}
                 </>
               )}
@@ -883,8 +1026,9 @@ export function ParkingFeeSummaryPage() {
             <div className="bg-amber-50 border border-amber-200 text-amber-900 text-sm px-3 py-3 rounded-lg flex items-start gap-2.5">
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <p>
-                Hệ thống sẽ tính phí gửi xe theo đơn giá 70.000 đ/xe máy và 1.200.000 đ/ô tô cho
-                các xe đang gửi và gộp vào hóa đơn của từng hộ trong kỳ thu đã chọn.
+                {ratesReady && rateDescriptionParts.length > 0
+                  ? `Hệ thống sẽ tính phí gửi xe theo đơn giá đang áp dụng (${rateDescriptionParts.join(' và ')}) cho các xe phát sinh phí trong kỳ và gộp vào hóa đơn của từng hộ.`
+                  : 'Hệ thống sẽ tính phí gửi xe theo đơn giá cấu hình đang hoạt động trên máy chủ cho các xe phát sinh phí trong kỳ và gộp vào hóa đơn của từng hộ.'}
               </p>
             </div>
 

@@ -79,11 +79,30 @@ function renderPage() {
   );
 }
 
+const HOUSEHOLDS_FIXTURE = [
+  {
+    id: 'hh-1',
+    householdCode: 'HK-601',
+    apartment: { id: 'apt-601', code: '601' },
+    headResident: { fullName: 'Nguyễn Văn An' },
+  },
+  {
+    id: 'hh-2',
+    householdCode: 'HK-1202',
+    apartment: { id: 'apt-1202', code: '1202' },
+    headResident: { fullName: 'Trần Thị Bình' },
+  },
+];
+
 describe('VehicleManagementPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: { fullName: 'Cán bộ A', role: 'STAFF' },
+    });
+    vi.spyOn(residentService, 'getHouseholds').mockResolvedValue({
+      data: HOUSEHOLDS_FIXTURE,
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
     });
   });
 
@@ -272,27 +291,23 @@ describe('VehicleManagementPage', () => {
       vi.spyOn(v2Service, 'getVehicles').mockResolvedValue(VEHICLE_LIST_RESPONSE);
       const getHouseholdsSpy = vi
         .spyOn(residentService, 'getHouseholds')
-        .mockResolvedValueOnce({
-          data: [
-            {
-              id: 'hh-1',
-              householdCode: 'HK-601',
-              apartment: { code: '601' },
-              headResident: { fullName: 'Nguyễn Văn An' },
-            },
-          ],
-          meta: { total: 2, page: 1, limit: 100, totalPages: 2 },
-        })
-        .mockResolvedValueOnce({
-          data: [
-            {
-              id: 'hh-2',
-              householdCode: 'HK-1202',
-              apartment: { code: '1202' },
-              headResident: { fullName: 'Trần Thị Bình' },
-            },
-          ],
-          meta: { total: 2, page: 2, limit: 100, totalPages: 2 },
+        .mockImplementation((params) => {
+          if (params.status === 'ACTIVE' && params.page === 1) {
+            return Promise.resolve({
+              data: [HOUSEHOLDS_FIXTURE[0]],
+              meta: { total: 2, page: 1, limit: 100, totalPages: 2 },
+            });
+          }
+          if (params.status === 'ACTIVE' && params.page === 2) {
+            return Promise.resolve({
+              data: [HOUSEHOLDS_FIXTURE[1]],
+              meta: { total: 2, page: 2, limit: 100, totalPages: 2 },
+            });
+          }
+          return Promise.resolve({
+            data: HOUSEHOLDS_FIXTURE,
+            meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+          });
         });
       const createSpy = vi.spyOn(v2Service, 'createVehicle').mockResolvedValue({
         data: { id: 'veh-new' },
@@ -307,9 +322,10 @@ describe('VehicleManagementPage', () => {
       expect(
         await within(dialog).findByRole('option', { name: 'HK-1202 (1202) - Trần Thị Bình' })
       ).toBeInTheDocument();
-      expect(getHouseholdsSpy).toHaveBeenCalledTimes(2);
-      expect(getHouseholdsSpy).toHaveBeenNthCalledWith(1, { status: 'ACTIVE', page: 1, limit: 100 });
-      expect(getHouseholdsSpy).toHaveBeenNthCalledWith(2, { status: 'ACTIVE', page: 2, limit: 100 });
+      const activeCalls = getHouseholdsSpy.mock.calls.filter(([p]) => p.status === 'ACTIVE');
+      expect(activeCalls).toHaveLength(2);
+      expect(activeCalls[0][0]).toEqual({ status: 'ACTIVE', page: 1, limit: 100 });
+      expect(activeCalls[1][0]).toEqual({ status: 'ACTIVE', page: 2, limit: 100 });
 
       const registeredAtInput = within(dialog).getByLabelText('Ngày đăng ký');
       expect(registeredAtInput).toHaveValue('2026-12-22');
@@ -510,6 +526,104 @@ describe('VehicleManagementPage', () => {
       '29B1-888.99'
     );
   });
+
+  it('filters vehicles by householdId, resets to page 1 on change, and clears on reset', async () => {
+    const HH1_CAR = {
+      ...ACTIVE_CAR,
+      id: 'veh-hh1-car',
+      householdId: 'hh-1',
+      licensePlate: '29A-111.11',
+    };
+    const HH2_CAR = {
+      ...ACTIVE_CAR,
+      id: 'veh-hh2-car',
+      householdId: 'hh-2',
+      licensePlate: '29A-222.22',
+      household: {
+        id: 'hh-2',
+        householdCode: 'HK-1202',
+        apartment: { id: 'apt-1202', code: '1202' },
+        headResident: { fullName: 'Trần Thị Bình' },
+      },
+    };
+
+    const getVehiclesSpy = vi.spyOn(v2Service, 'getVehicles').mockImplementation((params) => {
+      if (params.householdId === 'hh-1') {
+        return Promise.resolve({
+          data: [HH1_CAR],
+          meta: { total: 1, page: params.page, limit: 20, totalPages: 1 },
+        });
+      }
+      if (params.householdId === 'hh-2') {
+        return Promise.resolve({
+          data: [HH2_CAR],
+          meta: { total: 1, page: params.page, limit: 20, totalPages: 1 },
+        });
+      }
+      return Promise.resolve({
+        data: [HH1_CAR, HH2_CAR],
+        meta: { total: 25, page: params.page, limit: 20, totalPages: 2 },
+      });
+    });
+
+    renderPage();
+    expect(await screen.findByText('29A-111.11')).toBeInTheDocument();
+    expect(screen.getByText('29A-222.22')).toBeInTheDocument();
+
+    // Move to page 2 first so we can verify changing household resets to page 1
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    expect(await screen.findByText('Trang 2 / 2')).toBeInTheDocument();
+
+    const householdSelect = screen.getByLabelText('Lọc theo hộ khẩu');
+    expect(
+      await within(householdSelect).findByRole('option', {
+        name: 'HK-601 (601) - Nguyễn Văn An',
+      })
+    ).toBeInTheDocument();
+
+    fireEvent.change(householdSelect, { target: { value: 'hh-1' } });
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: '',
+        isActive: '',
+        householdId: 'hh-1',
+        page: 1,
+        limit: 20,
+      })
+    );
+    expect(await screen.findByText('29A-111.11')).toBeInTheDocument();
+    expect(screen.queryByText('29A-222.22')).not.toBeInTheDocument();
+    expect(screen.getByText('Trang 1 / 1')).toBeInTheDocument();
+
+    fireEvent.change(householdSelect, { target: { value: 'hh-2' } });
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: '',
+        isActive: '',
+        householdId: 'hh-2',
+        page: 1,
+        limit: 20,
+      })
+    );
+    expect(await screen.findByText('29A-222.22')).toBeInTheDocument();
+    expect(screen.queryByText('29A-111.11')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
+    expect(householdSelect).toHaveValue('');
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: '',
+        isActive: '',
+        page: 1,
+        limit: 20,
+      })
+    );
+    expect(await screen.findByText('29A-111.11')).toBeInTheDocument();
+    expect(screen.getByText('29A-222.22')).toBeInTheDocument();
+  });
 });
 
 describe('App route permissions for /vehicles', () => {
@@ -529,6 +643,10 @@ describe('App route permissions for /vehicles', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.history.pushState({}, '', '/');
+    vi.spyOn(residentService, 'getHouseholds').mockResolvedValue({
+      data: HOUSEHOLDS_FIXTURE,
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
   });
 
   it('allows STAFF and ACCOUNTANT to access /vehicles via App router', async () => {

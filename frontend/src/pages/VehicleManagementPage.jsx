@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Ban, Bike, Car, Eye, Pencil, Plus, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/navigation';
+import { fetchAllHouseholds } from '../services/residentService';
 import { v2Service } from '../services/v2Service';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -35,10 +36,21 @@ const VEHICLE_STATUS_META = {
 };
 
 const INITIAL_FILTERS = {
+  householdId: '',
   licensePlate: '',
   vehicleType: '',
   isActive: '',
 };
+
+function formatHouseholdOptionLabel(household) {
+  if (!household) return '—';
+  const apartmentCode = household.apartment?.code || household.apartmentCode;
+  const headName = household.headResident?.fullName;
+  const base = apartmentCode
+    ? `${household.householdCode || household.id} (${apartmentCode})`
+    : household.householdCode || household.id;
+  return headName ? `${base} - ${headName}` : base;
+}
 
 function formatDate(value) {
   if (!value) return '—';
@@ -53,7 +65,9 @@ function formatCurrency(value) {
 }
 
 function hasActiveFilters(filters) {
-  return Boolean(filters.licensePlate || filters.vehicleType || filters.isActive);
+  return Boolean(
+    filters.householdId || filters.licensePlate || filters.vehicleType || filters.isActive
+  );
 }
 
 export function VehicleManagementPage() {
@@ -61,6 +75,8 @@ export function VehicleManagementPage() {
   const canManage = user?.role === ROLES.ADMIN || user?.role === ROLES.STAFF;
 
   const [vehicles, setVehicles] = useState([]);
+  const [households, setHouseholds] = useState([]);
+  const [householdsLoading, setHouseholdsLoading] = useState(true);
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
@@ -75,16 +91,45 @@ export function VehicleManagementPage() {
   });
   const requestIdRef = useRef(0);
 
+  useEffect(() => {
+    let cancelled = false;
+    setHouseholdsLoading(true);
+    fetchAllHouseholds({}, { isCancelled: () => cancelled })
+      .then((list) => {
+        if (!cancelled) {
+          setHouseholds(list);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHouseholds([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setHouseholdsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadVehicles = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
-      const res = await v2Service.getVehicles({
-        ...filters,
+      const query = {
+        licensePlate: filters.licensePlate,
+        vehicleType: filters.vehicleType,
+        isActive: filters.isActive,
+        ...(filters.householdId ? { householdId: filters.householdId } : {}),
         page,
         limit: 20,
-      });
+      };
+      const res = await v2Service.getVehicles(query);
       if (requestId !== requestIdRef.current) return;
 
       const list = Array.isArray(res?.data) ? res.data : [];
@@ -192,7 +237,7 @@ export function VehicleManagementPage() {
         </span>
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="relative">
           <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -204,6 +249,25 @@ export function VehicleManagementPage() {
             className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
+
+        <select
+          aria-label="Lọc theo hộ khẩu"
+          value={filters.householdId}
+          onChange={(e) => handleFilterChange('householdId', e.target.value)}
+          disabled={householdsLoading && households.length === 0}
+          className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50"
+        >
+          <option value="">
+            {householdsLoading && households.length === 0
+              ? 'Đang tải hộ khẩu...'
+              : 'Tất cả hộ khẩu'}
+          </option>
+          {households.map((hh) => (
+            <option key={hh.id} value={hh.id}>
+              {formatHouseholdOptionLabel(hh)}
+            </option>
+          ))}
+        </select>
 
         <select
           aria-label="Lọc theo loại xe"
