@@ -24,16 +24,45 @@
 
 ---
 
-## 2. Tổng hợp 6 Epics & Lộ trình Phát hành
+## 2. Tổng hợp 6 Epics, Trạng thái & Lộ trình Phát hành
 
-| Epic ID | Tên Epic | Phân hệ SRS | Số PBI | Phiên bản | Sprint |
-|---|---|---|---:|---|---|
-| **EP-01** | Xác thực Dual-Token, Tài khoản BQT & Kiểm toán | P1 (FR-01 .. FR-04) | 4 | v1.0 | Sprint 1 |
-| **EP-02** | Quản lý Căn hộ, Hộ khẩu, Nhân khẩu & Tạm trú/Tạm vắng | P2 (FR-05 .. FR-11) | 5 | v1.0 | Sprint 1 |
-| **EP-03** | Danh mục Khoản thu, Định mức & Quỹ tự nguyện | P3 (FR-12 .. FR-13) | 2 | v1.0 | Sprint 1 |
-| **EP-04** | Lập Kỳ thu, Thu phí ACID, Biên lai & Hủy phiếu | P4 (FR-14 .. FR-16) | 3 | v1.0 | Sprint 1 |
-| **EP-05** | Dashboard KPI, Tra cứu công nợ & Xuất Báo cáo Excel/CSV | P5 (FR-17 .. FR-20) | 3 *(2 ở v1, 1 mở rộng v2)* | v1.0 & v2.0 | Sprint 1–2 |
-| **EP-06** | Mở rộng v2.0: Phương tiện gửi xe & Thu hộ Điện–Nước–Internet | P6 (FR-21 .. FR-24) + NFR | 7 | v2.0 | Sprint 2 |
+| Epic ID | Tên Epic | Phân hệ SRS | Số PBI | Phiên bản | Sprint | Trạng thái hiện tại |
+|---|---|---|---:|---|---|---|
+| **EP-01** | Xác thực Dual-Token, Tài khoản BQT & Kiểm toán | P1 (FR-01 .. FR-04) | 4 | v1.0 | Sprint 1 | **Done** (`PBI-01`–`04` đã merge `main`) |
+| **EP-02** | Quản lý Căn hộ, Hộ khẩu, Nhân khẩu & Tạm trú/Tạm vắng | P2 (FR-05 .. FR-11) | 5 | v1.0 | Sprint 1 | **Done** (`PBI-05`–`09` đã merge `main`) |
+| **EP-03** | Danh mục Khoản thu, Định mức & Quỹ tự nguyện | P3 (FR-12 .. FR-13) | 2 | v1.0 | Sprint 1 | **BE Done / FE In Review** (PR `#53`, `#56`) |
+| **EP-04** | Lập Kỳ thu, Thu phí ACID, Biên lai & Hủy phiếu | P4 (FR-14 .. FR-16) | 3 | v1.0 | Sprint 1 | **BE Done / FE In Review** (PR `#54`, `#57`, `#59`) |
+| **EP-05** | Dashboard KPI, Tra cứu công nợ & Xuất Báo cáo Excel/CSV | P5 (FR-17 .. FR-20) | 3 *(2 ở v1, 1 mở rộng v2)* | v1.0 & v2.0 | Sprint 1–2 | **FE Done / BE Export In Review** (PR `#36`, `#38`, `#47`, `#50`, `#43`) |
+| **EP-06** | Mở rộng v2.0: Phương tiện gửi xe & Thu hộ Điện–Nước–Internet | P6 (FR-21 .. FR-24) + NFR | 7 | v2.0 | Sprint 2 | **In Progress / In Review** (`PBI-17`–`21` xong FE, `PBI-22`–`24` đang hoàn tất) |
+
+### Bảng Theo dõi Trạng thái Chi tiết 24 PBI (Sync cuối Sprint 2)
+
+| PBI | Tên hạng mục | Trạng thái Backend | Trạng thái Frontend | Tài liệu / Kiểm thử | Trạng thái chung |
+|---|---|---|---|---|---|
+| `PBI-01` | Đăng nhập, Đăng xuất & Dual-Token | Done (PR `#8`, `#11`) | Done (PR `#24`, `#48`) | Unit + IT (PR `#41`) | **Done** |
+| `PBI-02` | Hồ sơ cá nhân & Đổi mật khẩu | Done (PR `#12`) | Done (PR `#48`) | Unit + IT (PR `#41`) | **Done** |
+| `PBI-03` | Quản lý Tài khoản BQT & Soft-Disable | Done (PR `#12`) | Done (PR `#49`) | Unit + IT (PR `#41`) | **Done** |
+| `PBI-04` | Tra cứu Nhật ký kiểm toán (`AuditLog`) | Done (PR `#17`) | Done (PR `#49`) | Unit + IT (PR `#41`) | **Done** |
+| `PBI-05` | Quản lý Danh mục Căn hộ (30 tầng) | Done (PR `#10`) | Done (PR `#18`, `#42`) | Jest + Vitest pass | **Done** |
+| `PBI-06` | Quản lý Hộ khẩu & Đồng bộ Căn hộ | Done (PR `#13`) | Done (PR `#18`, `#20`, `#42`) | Jest + Vitest pass | **Done** |
+| `PBI-07` | Nghiệp vụ Tách hộ & Đổi chủ hộ | Done (PR `#21`) | Done (PR `#20`, `#35`) | Jest + Vitest pass | **Done** |
+| `PBI-08` | Quản lý Nhân khẩu & Lịch sử Biến động | Done (PR `#22`) | Done (PR `#23`) | Jest + Vitest pass | **Done** |
+| `PBI-09` | Tạm trú / Tạm vắng & Xuất Cơ quan chức năng | Done (PR `#29`) | Done (PR `#25`, `#36`) | Jest + Vitest pass | **Done** |
+| `PBI-10` | Danh mục Khoản thu & Định mức Đơn giá | Done (PR `#15`) | In Review (PR `#53`) | Jest + Vitest | **In Review** |
+| `PBI-11` | Đợt đóng góp Quỹ tự nguyện | Done (PR `#15`) | In Review (PR `#56`) | Jest + Vitest | **In Review** |
+| `PBI-12` | Tạo, Phát hành & Chốt sổ Kỳ thu tháng | Done (PR `#19`) | In Review (PR `#54`) | Jest + Vitest | **In Review** |
+| `PBI-13` | Thu phí ACID, Idempotency & Biên lai | Done (PR `#33`) | In Review (PR `#57`) | Jest + Vitest | **In Review** |
+| `PBI-14` | Hủy phiếu thu & Hoàn nguyên Công nợ | Done (PR `#33`) | In Review (PR `#59`) | Jest + Vitest | **In Review** |
+| `PBI-15` | Dashboard Tổng quan KPI & Biểu đồ v1.0 | Done (PR `#38`) | Done (PR `#36`, `#50`) | Jest + Vitest pass | **Done** |
+| `PBI-16` | Tra cứu Công nợ & Xuất Báo cáo Excel/CSV | Stats Done (PR `#38`), Export In Review (PR `#43`) | Done (PR `#47`) | Jest + Vitest pass | **FE Done / BE In Review** |
+| `PBI-17` | Quản lý Phương tiện gửi xe | In Review (PR `#52`) | In Review (PR `#58`) | Jest + Vitest (`VehicleManagementPage`) | **In Review** |
+| `PBI-18` | Tính Phí gửi xe hàng tháng (`ParkingFeeStrategy`) | Done (PR `#51`) | In Review (PR `#58`) | Jest + Vitest (`ParkingFeeSummaryPage`) | **In Review** |
+| `PBI-19` | Import Bảng kê Thu hộ Điện–Nước–Internet | Done (PR `#51`) | Ready for PR (`feat/fe-utilities-responsive-docs`) | Jest + Vitest (`UtilityImportPage`) | **In Review** |
+| `PBI-20` | Thu phí Tổng hợp v2.0 | Done (PR `#19`, `#33`, `#51`) | In Review (PR `#57`) | Jest + Vitest | **In Review** |
+| `PBI-21` | Thống kê & Đối soát Thu hộ tách bạch BQT | In Review (PR `#43` / pending `v2-summary`) | Ready for PR (`feat/fe-utilities-responsive-docs`) | Vitest (`UtilityReconciliationPage`) | **In Review** |
+| `PBI-22` | Hardening RBAC, Responsive & Kiểm thử Hồi quy | CI PG Container (PR `#46`) | Responsive polish hoàn tất trên tất cả trang | Vitest FE + Jest BE + RBAC Matrix (PR `#40`) | **In Progress** |
+| `PBI-23` | Tài liệu Thiết kế, 6 loại UML & Báo cáo Test | Architecture/ERD/Component (PR `#17`) | Use Cases (PR `#45`), Activity 6 sơ đồ, Backlog sync | Test Plan (PR `#40`); chờ bộ báo cáo thực thi | **In Progress** |
+| `PBI-24` | Triển khai Live Production, Slide & Video Demo | Planned | Planned | Nghiệm thu cuối kỳ | **Planned** |
 
 ---
 

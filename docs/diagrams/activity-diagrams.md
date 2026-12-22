@@ -4,7 +4,7 @@
 |---|---|
 | **Người chủ trì (Owner)** | **TV5** — Frontend Dev 2 (Cư dân, Thống kê & v2 UI) |
 | **Phối hợp** | **TV3** (BE Lõi Tài chính & Thu phí) |
-| **Phạm vi** | **5 Sơ đồ Activity dạng Swimlane** bao phủ 4 luồng lõi v1.0 & luồng Import thu hộ v2.0 |
+| **Phạm vi** | **6 Sơ đồ Activity dạng Swimlane** bao phủ 4 luồng lõi v1.0 & 2 luồng v2.0 (Import thu hộ & Đối soát tách bạch doanh thu BQT) |
 | **Tài liệu tham chiếu** | `docs/SRS.md`, `docs/PRODUCT_BACKLOG.md`, `docs/diagrams/erd.md` |
 
 ---
@@ -247,4 +247,52 @@ flowchart TD
     B3 -- "0 lỗi" --> F2 --> A6 --> F3 --> B4
     B4 -- "Đã CLOSED (409)" --> A4
     B4 -- "OPEN" --> B5 --> B6 --> B7 --> D2 --> A7
+```
+
+---
+
+## 6. Activity Diagram 6 — Thống kê & Đối soát Thu hộ Điện–Nước–Internet tách bạch Doanh thu BQT (v2.0)
+
+Mô tả luồng nghiệp vụ v2.0 trên `UtilityReconciliationPage.jsx`: lọc theo kỳ thu (`GET /api/billing-periods`), truy vấn tổng hợp tách bạch doanh thu gửi xe của BQT và tiền thu hộ Điện–Nước–Internet (`GET /api/stats/v2-summary`), tách riêng trạng thái lỗi/rỗng và xuất bảng đối soát `.xlsx`/`.csv` (`GET /api/reports/export/utilities`).
+
+```mermaid
+flowchart TD
+    subgraph Acc["Kế toán ACCOUNTANT / ADMIN"]
+        A1(["Bắt đầu tại UtilityReconciliationPage"]) --> A2["Chọn kỳ thu tháng hoặc Tất cả kỳ thu"]
+        A3["Xem khối Doanh thu BQT (Phí gửi xe) tách biệt khối Thu hộ (Điện–Nước–Internet)"]
+        A4["Xem thông báo lỗi tải số liệu và nhấn Thử lại"]
+        A5["Xem EmptyState và điều hướng sang Import bảng kê"]
+        A6["Chọn định dạng (.xlsx / .csv) và nhấn Xuất bảng đối soát"]
+        A7(["Nhận file bảng đối soát thu hộ"])
+    end
+
+    subgraph FE["Frontend React"]
+        F1["Tải danh sách kỳ thu phân trang & gọi GET /api/stats/v2-summary"]
+        F2["Áp dụng requestIdRef loại bỏ phản hồi cũ đến muộn"]
+        F3["Hiển thị KPI gửi xe, bảng phân loại Điện/Nước/Internet & IMPORTED/BILLED/PAID"]
+        F4["Gửi GET /api/reports/export/utilities?billingPeriodId&format"]
+    end
+
+    subgraph BE["Backend Stats & Export Strategy"]
+        B1["Kiểm tra RBAC (ADMIN hoặc ACCOUNTANT)"]
+        B2["Tổng hợp Vehicle đang gửi & InvoiceItem (PARKING): totalDue, totalCollected, totalOutstanding"]
+        B3["Tổng hợp UtilityBill theo loại (ELECTRICITY/WATER/INTERNET) và trạng thái (IMPORTED/BILLED/PAID)"]
+        B4{"Có dữ liệu thống kê?"}
+        B5["IReportExportStrategy: chọn ExcelExportStrategy (.xlsx) hoặc CsvExportStrategy (.csv UTF-8 BOM)"]
+        B6["Trả file stream kèm Content-Disposition"]
+    end
+
+    subgraph DB["PostgreSQL"]
+        D1[("Đọc vehicles, invoices, invoice_items")]
+        D2[("Đọc utility_bills, apartments, billing_periods")]
+    end
+
+    A2 --> F1 --> B1 --> B2 --> D1
+    B1 --> B3 --> D2
+    D1 --> F2
+    D2 --> F2
+    F2 -- "Lỗi API" --> A4 --> F1
+    F2 -- "Thành công" --> B4
+    B4 -- "Không có dữ liệu" --> A5
+    B4 -- "Có dữ liệu" --> F3 --> A3 --> A6 --> F4 --> B5 --> D2 --> B6 --> A7
 ```
