@@ -475,7 +475,7 @@ export function UtilityReconciliationPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <Link
             to="/utilities/import"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -605,7 +605,7 @@ export function UtilityReconciliationPage() {
         {exportNotice && (
           <div
             role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
           >
             <span className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -625,7 +625,7 @@ export function UtilityReconciliationPage() {
         {exportError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             <span className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -706,7 +706,7 @@ export function UtilityReconciliationPage() {
               aria-labelledby="bqt-parking-revenue-heading"
               className="rounded-xl border border-emerald-200 bg-white shadow-xs overflow-hidden"
             >
-              <div className="border-b border-emerald-100 bg-emerald-50/70 px-5 py-4 flex items-center justify-between gap-3">
+              <div className="border-b border-emerald-100 bg-emerald-50/70 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <Car className="h-5 w-5 text-emerald-700" aria-hidden="true" />
@@ -766,7 +766,7 @@ export function UtilityReconciliationPage() {
               aria-labelledby="passthrough-utility-heading"
               className="rounded-xl border border-indigo-200 bg-white shadow-xs overflow-hidden"
             >
-              <div className="border-b border-indigo-100 bg-indigo-50/70 px-5 py-4 flex items-center justify-between gap-3">
+              <div className="border-b border-indigo-100 bg-indigo-50/70 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <Wallet className="h-5 w-5 text-indigo-700" aria-hidden="true" />
