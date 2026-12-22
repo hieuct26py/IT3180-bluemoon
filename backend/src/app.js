@@ -15,7 +15,9 @@ const feeTypeRoutes = require('./routes/feeType.routes');
 const voluntaryCampaignRoutes = require('./routes/voluntaryCampaign.routes');
 const billingPeriodRoutes = require('./routes/billingPeriod.routes');
 const invoiceRoutes = require('./routes/invoice.routes');
+const statsRoutes = require('./routes/stats.routes');
 const paymentRoutes = require('./routes/payment.routes');
+const utilityRoutes = require('./routes/utility.routes');
 const vehicleRoutes = require('./routes/vehicle.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
@@ -53,7 +55,9 @@ function createApp() {
   app.use('/api/voluntary-campaigns', voluntaryCampaignRoutes);
   app.use('/api/billing-periods', billingPeriodRoutes);
   app.use('/api/invoices', invoiceRoutes);
+  app.use('/api/stats', statsRoutes);
   app.use('/api/payments', paymentRoutes);
+  app.use('/api/utilities', utilityRoutes);
   app.use('/api/vehicles', vehicleRoutes);
 
   app.use(notFoundHandler);

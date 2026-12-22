@@ -10,6 +10,8 @@ import { UserManagementPage } from './pages/UserManagementPage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { ApartmentListPage } from './pages/ApartmentListPage';
 import { HouseholdListPage } from './pages/HouseholdListPage';
+import { FeeTypeListPage } from './pages/FeeTypeListPage';
+import { FeeRateHistoryPage } from './pages/FeeRateHistoryPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
 import { TemporaryResidencePage } from './pages/TemporaryResidencePage';
@@ -17,6 +19,8 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { UtilityImportPage } from './pages/UtilityImportPage';
+import { UtilityReconciliationPage } from './pages/UtilityReconciliationPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -67,6 +71,9 @@ export function App() {
             element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
 
+          <Route path="/fee-types" element={renderProtectedPage(<FeeTypeListPage />)} />
+          <Route path="/fee-types/history" element={renderProtectedPage(<FeeRateHistoryPage />, [ROLES.ADMIN])} />
+
           {/* Extended Services (v2.0) */}
           <Route
             path="/vehicles"
@@ -91,23 +98,12 @@ export function App() {
           />
           <Route
             path="/utilities/import"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Import Thu hộ Điện - Nước - Internet"
-                description="Tải file mẫu, kiểm tra lỗi từng dòng và phát hành bảng kê thu hộ."
-                version="v2.0"
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<UtilityImportPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/utilities/reconciliation"
             element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Đối soát Thu hộ Dịch vụ"
-                description="Thống kê và xuất bảng đối soát thu hộ tách bạch doanh thu BQT."
-                version="v2.0"
-              />,
+              <UtilityReconciliationPage />,
               [ROLES.ADMIN, ROLES.ACCOUNTANT]
             )}
           />
