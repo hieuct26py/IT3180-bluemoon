@@ -17,6 +17,8 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { UtilityImportPage } from './pages/UtilityImportPage';
+import { UtilityReconciliationPage } from './pages/UtilityReconciliationPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
@@ -91,23 +93,12 @@ export function App() {
           />
           <Route
             path="/utilities/import"
-            element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Import Thu hộ Điện - Nước - Internet"
-                description="Tải file mẫu, kiểm tra lỗi từng dòng và phát hành bảng kê thu hộ."
-                version="v2.0"
-              />,
-              [ROLES.ADMIN, ROLES.ACCOUNTANT]
-            )}
+            element={renderProtectedPage(<UtilityImportPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])}
           />
           <Route
             path="/utilities/reconciliation"
             element={renderProtectedPage(
-              <ModulePlaceholderPage
-                title="Đối soát Thu hộ Dịch vụ"
-                description="Thống kê và xuất bảng đối soát thu hộ tách bạch doanh thu BQT."
-                version="v2.0"
-              />,
+              <UtilityReconciliationPage />,
               [ROLES.ADMIN, ROLES.ACCOUNTANT]
             )}
           />
