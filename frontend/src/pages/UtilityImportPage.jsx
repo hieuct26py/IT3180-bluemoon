@@ -203,6 +203,7 @@ export function UtilityImportPage() {
 
   const resetPreviewAndCommit = () => {
     previewRequestIdRef.current += 1;
+    setPreviewing(false);
     setPreviewResult(null);
     setPreviewPeriodId('');
     setPreviewError('');
@@ -315,9 +316,12 @@ export function UtilityImportPage() {
     const requestId = ++previewRequestIdRef.current;
     const targetPeriodId = selectedPeriodId;
     setPreviewing(true);
+    setPreviewResult(null);
+    setPreviewPeriodId('');
     setPreviewError('');
     setCommitError('');
     setCommitResult(null);
+    setConfirmOpen(false);
     setSkipDuplicates(false);
 
     try {
@@ -329,8 +333,22 @@ export function UtilityImportPage() {
       if (requestId !== previewRequestIdRef.current || !isMountedRef.current) return;
 
       const data = res?.data || null;
+      const refreshedPeriod = data?.billingPeriod;
+      if (refreshedPeriod?.id) {
+        setBillingPeriods((prev) =>
+          prev.map((period) =>
+            period.id === refreshedPeriod.id
+              ? {
+                  ...period,
+                  ...refreshedPeriod,
+                  _count: refreshedPeriod._count ?? period._count,
+                }
+              : period
+          )
+        );
+      }
       setPreviewResult(data);
-      setPreviewPeriodId(data?.billingPeriod?.id || targetPeriodId);
+      setPreviewPeriodId(refreshedPeriod?.id || targetPeriodId);
     } catch (err) {
       if (requestId !== previewRequestIdRef.current || !isMountedRef.current) return;
       setPreviewResult(null);
@@ -414,6 +432,7 @@ export function UtilityImportPage() {
 
   const canCommit =
     Boolean(previewResult) &&
+    !previewing &&
     previewStats.validCount > 0 &&
     !previewStats.hasBlockingErrors &&
     !isPeriodClosed &&

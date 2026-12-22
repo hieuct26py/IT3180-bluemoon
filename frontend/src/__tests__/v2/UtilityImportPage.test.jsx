@@ -504,29 +504,193 @@ describe('UtilityImportPage', () => {
     expect(closedPreviewCommitBtn).toBeDisabled();
   });
 
-  it('ignores stale preview response when period changes before preview resolves', async () => {
-    const staleDeferred = createDeferred();
-    vi.spyOn(v2Service, 'previewUtilityImport').mockImplementationOnce(() => staleDeferred.promise);
+  it('resets previewing state and ignores stale response when period or file changes mid-flight', async () => {
+    const stalePeriodDeferred = createDeferred();
+    const secondPeriodDeferred = createDeferred();
+    const staleFileDeferred = createDeferred();
+    const secondFileDeferred = createDeferred();
+    const previewSpy = vi
+      .spyOn(v2Service, 'previewUtilityImport')
+      .mockImplementationOnce(() => stalePeriodDeferred.promise)
+      .mockImplementationOnce(() => secondPeriodDeferred.promise)
+      .mockImplementationOnce(() => staleFileDeferred.promise)
+      .mockImplementationOnce(() => secondFileDeferred.promise);
 
     renderPage();
     await screen.findByRole('option', { name: 'Kỳ thu 12/2026 (2026-12)' });
 
-    const file = new File(['data'], 'stale.csv', { type: 'text/csv' });
+    const fileInput = screen.getByLabelText('Chọn file bảng kê thu hộ');
+    const fileA = new File(['data-a'], 'file-a.csv', { type: 'text/csv' });
+    const fileB = new File(['data-b'], 'file-b.csv', { type: 'text/csv' });
+
+    // Case 1: Change period while first preview is in flight
+    fireEvent.change(fileInput, { target: { files: [fileA] } });
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Xem trước/i }));
+    expect(screen.getByRole('button', { name: /Đang kiểm tra dữ liệu/i })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Kỳ thu tháng áp dụng'), {
+      target: { value: 'bp-closed' },
+    });
+
+    const previewBtnAfterPeriodChange = screen.getByRole('button', {
+      name: /Kiểm tra & Xem trước/i,
+    });
+    expect(previewBtnAfterPeriodChange).not.toBeDisabled();
+
+    stalePeriodDeferred.resolve(PREVIEW_ALL_VALID);
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Kết quả kiểm tra xem trước')).not.toBeInTheDocument();
+    });
+
+    // Clicking preview again sends the newly selected period
+    fireEvent.click(previewBtnAfterPeriodChange);
+    await waitFor(() => expect(previewSpy).toHaveBeenCalledTimes(2));
+    expect(previewSpy.mock.calls[1][0].get('billingPeriodId')).toBe('bp-closed');
+    expect(previewSpy.mock.calls[1][0].get('file')).toBe(fileA);
+    secondPeriodDeferred.resolve({
+      data: {
+        ...PREVIEW_ALL_VALID.data,
+        billingPeriod: { id: 'bp-closed', code: '2026-11', name: 'Kỳ thu 11/2026', status: 'CLOSED' },
+      },
+    });
+    await screen.findByLabelText('Kết quả kiểm tra xem trước');
+
+    // Case 2: Change file while a new preview is in flight
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Xem trước/i }));
+    expect(screen.getByRole('button', { name: /Đang kiểm tra dữ liệu/i })).toBeDisabled();
+
+    fireEvent.change(fileInput, { target: { files: [fileB] } });
+
+    const previewBtnAfterFileChange = screen.getByRole('button', {
+      name: /Kiểm tra & Xem trước/i,
+    });
+    expect(previewBtnAfterFileChange).not.toBeDisabled();
+
+    // Start new preview for fileB, then resolve stale fileA request -> button must stay loading
+    fireEvent.click(previewBtnAfterFileChange);
+    await waitFor(() => expect(previewSpy).toHaveBeenCalledTimes(4));
+    expect(previewSpy.mock.calls[3][0].get('file')).toBe(fileB);
+
+    staleFileDeferred.resolve(PREVIEW_ALL_VALID);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Đang kiểm tra dữ liệu/i })).toBeDisabled();
+    });
+    expect(screen.queryByLabelText('Kết quả kiểm tra xem trước')).not.toBeInTheDocument();
+
+    secondFileDeferred.resolve(PREVIEW_ALL_VALID);
+    expect(await screen.findByLabelText('Kết quả kiểm tra xem trước')).toBeInTheDocument();
+  });
+
+  it('invalidates previous preview and prevents commit while re-previewing', async () => {
+    const secondPreviewDeferred = createDeferred();
+    const previewSpy = vi
+      .spyOn(v2Service, 'previewUtilityImport')
+      .mockResolvedValueOnce({
+        data: {
+          billingPeriod: { id: 'bp-open', code: '2026-12', name: 'Kỳ thu 12/2026', status: 'OPEN' },
+          totalRows: 1,
+          validCount: 1,
+          errorCount: 0,
+          rows: [
+            {
+              rowNumber: 2,
+              apartmentCode: '601',
+              household: { householdCode: 'HK-601' },
+              utilityType: 'WATER',
+              oldIndex: 10,
+              newIndex: 25,
+              amount: 150000,
+              isValid: true,
+              duplicate: false,
+              errors: [],
+            },
+          ],
+          validRows: [
+            {
+              rowNumber: 2,
+              apartmentCode: '601',
+              utilityType: 'WATER',
+              oldIndex: 10,
+              newIndex: 25,
+              amount: 150000,
+            },
+          ],
+          errors: [],
+        },
+      })
+      .mockImplementationOnce(() => secondPreviewDeferred.promise);
+    const commitSpy = vi.spyOn(v2Service, 'commitUtilityImport');
+
+    renderPage();
+    await screen.findByRole('option', { name: 'Kỳ thu 12/2026 (2026-12)' });
+
+    const file = new File(['data'], 'repreview.csv', { type: 'text/csv' });
+    fireEvent.change(screen.getByLabelText('Chọn file bảng kê thu hộ'), {
+      target: { files: [file] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Xem trước/i }));
+    const commitOpenBtn = await screen.findByRole('button', {
+      name: /Xác nhận phát hành thu hộ/i,
+    });
+    expect(commitOpenBtn).not.toBeDisabled();
+
+    // Start re-preview and keep second request pending
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Xem trước/i }));
+    await waitFor(() => expect(previewSpy).toHaveBeenCalledTimes(2));
+
+    expect(screen.queryByRole('button', { name: /Xác nhận phát hành thu hộ/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(commitSpy).not.toHaveBeenCalled();
+
+    // Once new preview resolves with valid data, commit is enabled again
+    secondPreviewDeferred.resolve(PREVIEW_ALL_VALID);
+    const nextCommitBtn = await screen.findByRole('button', {
+      name: /Xác nhận phát hành thu hộ/i,
+    });
+    expect(nextCommitBtn).not.toBeDisabled();
+  });
+
+  it('syncs OPEN to CLOSED period status from preview response and blocks commit', async () => {
+    vi.spyOn(v2Service, 'previewUtilityImport').mockResolvedValueOnce({
+      data: {
+        ...PREVIEW_ALL_VALID.data,
+        billingPeriod: {
+          id: 'bp-open',
+          code: '2026-12',
+          name: 'Kỳ thu 12/2026',
+          status: 'CLOSED',
+          dueDate: '2026-12-31T00:00:00.000Z',
+        },
+      },
+    });
+    const commitSpy = vi.spyOn(v2Service, 'commitUtilityImport');
+
+    renderPage();
+    await screen.findByRole('option', { name: 'Kỳ thu 12/2026 (2026-12)' });
+    expect(screen.getByText('Đang mở thu')).toBeInTheDocument();
+
+    const file = new File(['data'], 'closed-after-load.csv', { type: 'text/csv' });
     fireEvent.change(screen.getByLabelText('Chọn file bảng kê thu hộ'), {
       target: { files: [file] },
     });
     fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Xem trước/i }));
 
-    // User changes period while preview is in flight -> cancels stale request
-    fireEvent.change(screen.getByLabelText('Kỳ thu tháng áp dụng'), {
-      target: { value: 'bp-closed' },
-    });
+    await screen.findByLabelText('Kết quả kiểm tra xem trước');
+    expect(screen.getByText('Đã chốt sổ')).toBeInTheDocument();
+    expect(screen.queryByText('Đang mở thu')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Kỳ thu này đã chốt sổ\. Bạn vẫn có thể xem trước/i)
+    ).toBeInTheDocument();
 
-    staleDeferred.resolve(PREVIEW_ALL_VALID);
+    const previewBtn = screen.getByRole('button', { name: /Kiểm tra & Xem trước/i });
+    expect(previewBtn).not.toBeDisabled();
 
-    await waitFor(() => {
-      expect(screen.queryByLabelText('Kết quả kiểm tra xem trước')).not.toBeInTheDocument();
-    });
+    const commitBtn = screen.getByRole('button', { name: /Xác nhận phát hành thu hộ/i });
+    expect(commitBtn).toBeDisabled();
+    fireEvent.click(commitBtn);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(commitSpy).not.toHaveBeenCalled();
   });
 });
 
