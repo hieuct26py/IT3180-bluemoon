@@ -789,6 +789,84 @@ describe('VehicleManagementPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Làm mới/i }));
     await waitFor(() => expect(getHouseholdsSpy).toHaveBeenCalledTimes(3));
   });
+
+  it('keeps selected household option visible when refreshing /households fails after selection', async () => {
+    const getHouseholdsSpy = vi
+      .spyOn(residentService, 'getHouseholds')
+      .mockResolvedValueOnce({
+        data: HOUSEHOLDS_FIXTURE,
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      })
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Lỗi làm mới danh sách hộ khẩu' } } },
+      })
+      .mockResolvedValueOnce({
+        data: HOUSEHOLDS_FIXTURE,
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      });
+
+    const getVehiclesSpy = vi.spyOn(v2Service, 'getVehicles').mockImplementation((params) => {
+      if (params.householdId === 'hh-1') {
+        return Promise.resolve({
+          data: [ACTIVE_CAR],
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        });
+      }
+      return Promise.resolve({
+        data: [ACTIVE_CAR, ACTIVE_MOTORBIKE],
+        meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+      });
+    });
+
+    renderPage();
+    const householdSelect = screen.getByLabelText('Lọc theo hộ khẩu');
+    expect(
+      await within(householdSelect).findByRole('option', {
+        name: 'HK-601 (601) - Nguyễn Văn An',
+      })
+    ).toBeInTheDocument();
+
+    fireEvent.change(householdSelect, { target: { value: 'hh-1' } });
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: '',
+        isActive: '',
+        householdId: 'hh-1',
+        page: 1,
+        limit: 20,
+      })
+    );
+
+    // Refresh fails only for /households -> keep loaded options & selected householdId aligned
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới/i }));
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Lỗi làm mới danh sách hộ khẩu')).toBeInTheDocument();
+    expect(householdSelect).toHaveValue('hh-1');
+    expect(
+      within(householdSelect).getByRole('option', { name: 'HK-601 (601) - Nguyễn Văn An' })
+    ).toBeInTheDocument();
+
+    // Changing another filter still matches the displayed selected household
+    fireEvent.change(screen.getByLabelText('Lọc theo loại xe'), { target: { value: 'CAR' } });
+    await waitFor(() =>
+      expect(getVehiclesSpy).toHaveBeenLastCalledWith({
+        licensePlate: '',
+        vehicleType: 'CAR',
+        isActive: '',
+        householdId: 'hh-1',
+        page: 1,
+        limit: 20,
+      })
+    );
+    expect(householdSelect).toHaveValue('hh-1');
+
+    // Retry clears alert and keeps selection
+    fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(getHouseholdsSpy).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(householdSelect).toHaveValue('hh-1');
+  });
 });
 
 describe('App route permissions for /vehicles', () => {

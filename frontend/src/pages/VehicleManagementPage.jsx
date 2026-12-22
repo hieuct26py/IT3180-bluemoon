@@ -108,7 +108,6 @@ export function VehicleManagementPage() {
       setHouseholds(list);
     } catch (err) {
       if (requestId !== householdsRequestIdRef.current) return;
-      setHouseholds([]);
       setHouseholdsError(
         err?.response?.data?.error?.message || 'Không thể tải danh sách hộ khẩu để lọc.'
       );
