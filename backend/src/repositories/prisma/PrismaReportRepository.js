@@ -123,6 +123,59 @@ class PrismaReportRepository extends IReportRepository {
 
     return { feeTypes, payments };
   }
+
+  async findUtilityReportData({ billingPeriodId, utilityType, status } = {}) {
+    let billingPeriod = null;
+    if (billingPeriodId) {
+      billingPeriod = await this.prisma.billingPeriod.findUnique({
+        where: { id: billingPeriodId },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          year: true,
+          month: true,
+        },
+      });
+      if (!billingPeriod) {
+        return null;
+      }
+    }
+
+    const where = {
+      ...(billingPeriodId ? { billingPeriodId } : {}),
+      ...(utilityType ? { utilityType } : {}),
+      ...(status ? { status } : {}),
+    };
+
+    const utilityBills = await this.prisma.utilityBill.findMany({
+      where,
+      include: {
+        apartment: {
+          select: {
+            code: true,
+            floor: true,
+          },
+        },
+        billingPeriod: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: [
+        { billingPeriod: { year: 'desc' } },
+        { billingPeriod: { month: 'desc' } },
+        { apartment: { floor: 'asc' } },
+        { apartment: { code: 'asc' } },
+        { utilityType: 'asc' },
+      ],
+    });
+
+    return { billingPeriod, utilityBills };
+  }
 }
 
 module.exports = { PrismaReportRepository };

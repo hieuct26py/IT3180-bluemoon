@@ -9,6 +9,10 @@ class IReportRepository {
   async findVoluntaryReportData(_filters) {
     throw new Error('IReportRepository.findVoluntaryReportData() must be implemented by subclass');
   }
+
+  async findUtilityReportData(_filters) {
+    throw new Error('IReportRepository.findUtilityReportData() must be implemented by subclass');
+  }
 }
 
 module.exports = { IReportRepository };

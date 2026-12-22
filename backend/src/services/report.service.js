@@ -2,6 +2,18 @@ const { AppError } = require('../middlewares/errorHandler');
 const { createDefaultReportExporter } = require('../patterns/strategies/export');
 const { PrismaReportRepository } = require('../repositories/prisma/PrismaReportRepository');
 
+const UTILITY_TYPE_LABELS = Object.freeze({
+  ELECTRICITY: 'Tiền điện',
+  WATER: 'Tiền nước',
+  INTERNET: 'Internet',
+});
+
+const UTILITY_STATUS_LABELS = Object.freeze({
+  IMPORTED: 'Đã import',
+  BILLED: 'Đã lên hóa đơn',
+  PAID: 'Đã thu hộ',
+});
+
 /**
  * Chuẩn hóa thành phần tên file tải xuống an toàn (loại ký tự /, \, :, khoảng trắng...).
  */
@@ -287,6 +299,101 @@ class ReportService {
       buffer: exported.buffer,
       contentType: exported.contentType,
       filename: `bluemoon-voluntary-fund.${exported.extension}`,
+    };
+  }
+
+  /**
+   * Xuất bảng kê đối soát thu hộ Điện - Nước - Internet (v2.0 - FR-24).
+   */
+  async exportUtilityReport({ billingPeriodId, utilityType, status, format = 'xlsx' } = {}) {
+    const data = await this.reportRepository.findUtilityReportData({
+      billingPeriodId,
+      utilityType,
+      status,
+    });
+
+    if (billingPeriodId && !data) {
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy kỳ thu yêu cầu.');
+    }
+
+    const { billingPeriod = null, utilityBills = [] } = data || {};
+
+    let totalAmount = 0;
+    const rows = utilityBills.map((bill, idx) => {
+      const amount = Number(bill.amount || 0);
+      totalAmount += amount;
+
+      const hasBothIndexes =
+        bill.oldIndex !== null &&
+        bill.oldIndex !== undefined &&
+        bill.newIndex !== null &&
+        bill.newIndex !== undefined;
+      const consumption = hasBothIndexes
+        ? Number((Number(bill.newIndex) - Number(bill.oldIndex)).toFixed(2))
+        : '';
+
+      return {
+        stt: idx + 1,
+        periodCode: bill.billingPeriod?.code ?? billingPeriod?.code ?? '',
+        apartmentCode: bill.apartment?.code ?? '',
+        floor: bill.apartment?.floor ?? '',
+        utilityTypeLabel: UTILITY_TYPE_LABELS[bill.utilityType] || bill.utilityType || '',
+        oldIndex: bill.oldIndex ?? '',
+        newIndex: bill.newIndex ?? '',
+        consumption,
+        amount,
+        statusLabel: UTILITY_STATUS_LABELS[bill.status] || bill.status || '',
+      };
+    });
+
+    const columns = [
+      { key: 'stt', header: 'STT', width: 6 },
+      { key: 'periodCode', header: 'Kỳ thu', width: 12 },
+      { key: 'apartmentCode', header: 'Căn hộ', width: 12 },
+      { key: 'floor', header: 'Tầng', width: 8 },
+      { key: 'utilityTypeLabel', header: 'Loại dịch vụ', width: 16 },
+      { key: 'oldIndex', header: 'Chỉ số cũ', width: 12 },
+      { key: 'newIndex', header: 'Chỉ số mới', width: 12 },
+      { key: 'consumption', header: 'Tiêu thụ', width: 12 },
+      { key: 'amount', header: 'Số tiền (VND)', width: 16, isCurrency: true },
+      { key: 'statusLabel', header: 'Trạng thái', width: 18 },
+    ];
+
+    const summaryRow = {
+      stt: '',
+      periodCode: 'TỔNG CỘNG',
+      apartmentCode: `${rows.length} dòng`,
+      floor: '',
+      utilityTypeLabel: '',
+      oldIndex: '',
+      newIndex: '',
+      consumption: '',
+      amount: totalAmount,
+      statusLabel: '',
+    };
+
+    const periodTitle = billingPeriod ? billingPeriod.name || billingPeriod.code : 'Tất cả kỳ thu';
+    const sheetName = billingPeriod ? `Thu ho ${billingPeriod.code}` : 'Doi soat thu ho';
+    const fileSuffix = billingPeriod ? sanitizeFilenameSegment(billingPeriod.code) : 'all';
+
+    const reportSpec = {
+      title: `BẢNG KÊ ĐỐI SOÁT THU HỘ ĐIỆN - NƯỚC - INTERNET — ${periodTitle}`,
+      subtitle: `Ngày xuất: ${new Date().toISOString().slice(0, 10)} | Số liệu tách bạch với doanh thu vận hành BQT`,
+      sheets: [
+        {
+          name: sheetName,
+          columns,
+          rows,
+          summaryRow,
+        },
+      ],
+    };
+
+    const exported = await this.reportExporter.export(format, reportSpec);
+    return {
+      buffer: exported.buffer,
+      contentType: exported.contentType,
+      filename: `bluemoon-utilities-${fileSuffix}.${exported.extension}`,
     };
   }
 }

@@ -3,6 +3,8 @@ const { emptyToUndefined } = require('../lib/pagination');
 const { createOptionalIsoDateSchema } = require('../lib/dateRange');
 
 const EXPORT_FORMATS = ['xlsx', 'csv'];
+const UTILITY_TYPES = ['ELECTRICITY', 'WATER', 'INTERNET'];
+const UTILITY_STATUSES = ['IMPORTED', 'BILLED', 'PAID'];
 
 const monthlyReportQuerySchema = z.object({
   billingPeriodId: z
@@ -26,8 +28,39 @@ const voluntaryReportQuerySchema = z
     path: ['to'],
   });
 
+const utilityReportQuerySchema = z.object({
+  billingPeriodId: z.preprocess(
+    emptyToUndefined,
+    z.string().uuid('ID kỳ thu không đúng định dạng UUID').optional()
+  ),
+  utilityType: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(UTILITY_TYPES, {
+        errorMap: () => ({
+          message: 'Loại dịch vụ chỉ nhận ELECTRICITY, WATER hoặc INTERNET',
+        }),
+      })
+      .optional()
+  ),
+  status: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(UTILITY_STATUSES, {
+        errorMap: () => ({
+          message: 'Trạng thái thu hộ chỉ nhận IMPORTED, BILLED hoặc PAID',
+        }),
+      })
+      .optional()
+  ),
+  format: z.preprocess(emptyToUndefined, z.enum(EXPORT_FORMATS).default('xlsx')),
+});
+
 module.exports = {
   EXPORT_FORMATS,
+  UTILITY_TYPES,
+  UTILITY_STATUSES,
   monthlyReportQuerySchema,
   voluntaryReportQuerySchema,
+  utilityReportQuerySchema,
 };

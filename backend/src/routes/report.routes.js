@@ -4,6 +4,7 @@ const { validateRequest } = require('../middlewares/validateRequest');
 const {
   monthlyReportQuerySchema,
   voluntaryReportQuerySchema,
+  utilityReportQuerySchema,
 } = require('../validators/report.validator');
 const defaultController = require('../controllers/report.controller');
 
@@ -31,6 +32,13 @@ function createReportRoutes({
     requireRole('ADMIN', 'ACCOUNTANT'),
     validateRequest({ query: voluntaryReportQuerySchema }),
     reportController.exportVoluntaryReport
+  );
+
+  router.get(
+    '/export/utilities',
+    requireRole('ADMIN', 'ACCOUNTANT'),
+    validateRequest({ query: utilityReportQuerySchema }),
+    reportController.exportUtilityReport
   );
 
   return router;

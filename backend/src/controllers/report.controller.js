@@ -28,9 +28,21 @@ function createReportController(reportService = new ReportService()) {
     }
   };
 
+  const exportUtilityReport = async (req, res, next) => {
+    try {
+      const { buffer, contentType, filename } = await reportService.exportUtilityReport(req.query);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      return res.status(200).send(buffer);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   return {
     exportMonthlyReport,
     exportVoluntaryReport,
+    exportUtilityReport,
   };
 }
 
