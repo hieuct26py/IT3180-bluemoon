@@ -1,5 +1,6 @@
 const { PrismaService } = require('../../lib/prisma');
 const { DEFAULT_LIMIT, DEFAULT_PAGE } = require('../../lib/pagination');
+const { buildUtcDateRangeFilter } = require('../../lib/dateRange');
 const { IStatsRepository } = require('../interfaces/IStatsRepository');
 
 /**
@@ -117,11 +118,9 @@ class PrismaStatsRepository extends IStatsRepository {
       feeTypeId: feeTypeId || { not: null },
     };
 
-    if (from || to) {
-      paymentWhere.paymentDate = {
-        ...(from ? { gte: from } : {}),
-        ...(to ? { lte: to } : {}),
-      };
+    const dateRange = buildUtcDateRangeFilter(from, to);
+    if (dateRange) {
+      paymentWhere.paymentDate = dateRange;
     }
 
     const [feeTypes, payments] = await Promise.all([
@@ -227,6 +226,77 @@ class PrismaStatsRepository extends IStatsRepository {
     ]);
 
     return { items, total };
+  }
+
+  async getV2SummaryData({ billingPeriodId } = {}) {
+    let billingPeriod = null;
+    if (billingPeriodId) {
+      billingPeriod = await this.prisma.billingPeriod.findUnique({
+        where: { id: billingPeriodId },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          year: true,
+          month: true,
+          status: true,
+          dueDate: true,
+        },
+      });
+      if (!billingPeriod) {
+        return null;
+      }
+    }
+
+    const [vehicleGroups, parkingInvoiceItems, utilityBills] = await Promise.all([
+      this.prisma.vehicle.groupBy({
+        by: ['vehicleType'],
+        where: { isActive: true },
+        _count: { id: true },
+      }),
+      this.prisma.invoiceItem.findMany({
+        where: {
+          feeType: { category: 'PARKING' },
+          ...(billingPeriodId ? { invoice: { billingPeriodId } } : {}),
+        },
+        select: {
+          amount: true,
+          invoice: {
+            select: {
+              totalAmount: true,
+              paidAmount: true,
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.utilityBill.findMany({
+        where: billingPeriodId ? { billingPeriodId } : {},
+        include: {
+          apartment: {
+            select: {
+              id: true,
+              code: true,
+              floor: true,
+            },
+          },
+          billingPeriod: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+            },
+          },
+        },
+        orderBy: [
+          { apartment: { floor: 'asc' } },
+          { apartment: { code: 'asc' } },
+          { utilityType: 'asc' },
+        ],
+      }),
+    ]);
+
+    return { billingPeriod, vehicleGroups, parkingInvoiceItems, utilityBills };
   }
 }
 

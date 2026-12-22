@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, emptyToUndefined } = require('../lib/pagination');
+const { createOptionalIsoDateSchema } = require('../lib/dateRange');
 
 const DEBTOR_STATUSES = ['UNPAID', 'PARTIAL'];
 
@@ -21,14 +22,8 @@ const voluntaryStatsQuerySchema = z
       emptyToUndefined,
       z.string().uuid('ID khoản thu không đúng định dạng UUID').optional()
     ),
-    from: z.preprocess(
-      emptyToUndefined,
-      z.coerce.date({ invalid_type_error: 'Ngày bắt đầu không hợp lệ' }).optional()
-    ),
-    to: z.preprocess(
-      emptyToUndefined,
-      z.coerce.date({ invalid_type_error: 'Ngày kết thúc không hợp lệ' }).optional()
-    ),
+    from: createOptionalIsoDateSchema('Ngày bắt đầu không hợp lệ (định dạng YYYY-MM-DD)'),
+    to: createOptionalIsoDateSchema('Ngày kết thúc không hợp lệ (định dạng YYYY-MM-DD)'),
   })
   .refine((data) => !data.from || !data.to || data.to.getTime() >= data.from.getTime(), {
     message: 'Ngày kết thúc không được trước ngày bắt đầu',
@@ -57,9 +52,17 @@ const debtorsQuerySchema = z.object({
   search: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
 });
 
+const v2SummaryQuerySchema = z.object({
+  billingPeriodId: z.preprocess(
+    emptyToUndefined,
+    z.string().uuid('ID kỳ thu không đúng định dạng UUID').optional()
+  ),
+});
+
 module.exports = {
   DEBTOR_STATUSES,
   statsByPeriodQuerySchema,
   voluntaryStatsQuerySchema,
   debtorsQuerySchema,
+  v2SummaryQuerySchema,
 };

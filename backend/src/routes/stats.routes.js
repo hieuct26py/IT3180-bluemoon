@@ -5,6 +5,7 @@ const {
   statsByPeriodQuerySchema,
   voluntaryStatsQuerySchema,
   debtorsQuerySchema,
+  v2SummaryQuerySchema,
 } = require('../validators/stats.validator');
 const defaultController = require('../controllers/stats.controller');
 
@@ -45,6 +46,13 @@ function createStatsRoutes({
     requireRole('ADMIN', 'ACCOUNTANT', 'STAFF'),
     validateRequest({ query: debtorsQuerySchema }),
     statsController.getDebtors
+  );
+
+  router.get(
+    '/v2-summary',
+    requireRole('ADMIN', 'ACCOUNTANT'),
+    validateRequest({ query: v2SummaryQuerySchema }),
+    statsController.getV2Summary
   );
 
   return router;
