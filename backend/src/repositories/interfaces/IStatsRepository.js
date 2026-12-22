@@ -17,6 +17,10 @@ class IStatsRepository {
   async findDebtors(_filters) {
     throw new Error('IStatsRepository.findDebtors() must be implemented by subclass');
   }
+
+  async getV2SummaryData(_filters) {
+    throw new Error('IStatsRepository.getV2SummaryData() must be implemented by subclass');
+  }
 }
 
 module.exports = { IStatsRepository };

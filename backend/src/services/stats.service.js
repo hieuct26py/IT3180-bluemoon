@@ -1,3 +1,4 @@
+const { AppError } = require('../middlewares/errorHandler');
 const {
   DEFAULT_LIMIT,
   DEFAULT_PAGE,
@@ -5,6 +6,9 @@ const {
   buildPaginationMeta,
 } = require('../lib/pagination');
 const { PrismaStatsRepository } = require('../repositories/prisma/PrismaStatsRepository');
+
+const UTILITY_TYPES = ['ELECTRICITY', 'WATER', 'INTERNET'];
+const UTILITY_STATUSES = ['IMPORTED', 'BILLED', 'PAID'];
 
 function calcCompletionRate(collected, due) {
   if (!due || due <= 0) {
@@ -196,6 +200,138 @@ class StatsService {
     return {
       items: formatted,
       meta: buildPaginationMeta(total, safePage, safeLimit),
+    };
+  }
+
+  /**
+   * Thống kê tổng hợp v2.0 (FR-24): tách bạch doanh thu gửi xe BQT với bảng đối soát thu hộ Điện - Nước - Internet.
+   */
+  async getV2Summary({ billingPeriodId } = {}) {
+    const data = await this.statsRepository.getV2SummaryData({ billingPeriodId });
+    if (billingPeriodId && !data) {
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy kỳ thu yêu cầu.');
+    }
+
+    const {
+      billingPeriod = null,
+      vehicleGroups = [],
+      parkingInvoiceItems = [],
+      utilityBills = [],
+    } = data || {};
+
+    let motorbikeCount = 0;
+    let carCount = 0;
+    for (const group of vehicleGroups) {
+      const count = Number(group?._count?.id || 0);
+      if (group.vehicleType === 'MOTORBIKE') {
+        motorbikeCount += count;
+      } else if (group.vehicleType === 'CAR') {
+        carCount += count;
+      }
+    }
+
+    let parkingTotalDue = 0;
+    let parkingTotalCollected = 0;
+    for (const item of parkingInvoiceItems) {
+      const amount = Number(item?.amount || 0);
+      parkingTotalDue += amount;
+
+      const invoice = item?.invoice;
+      if (!invoice) {
+        continue;
+      }
+      const invTotal = Number(invoice.totalAmount || 0);
+      const invPaid = Number(invoice.paidAmount || 0);
+
+      if (invoice.status === 'PAID' || (invTotal > 0 && invPaid >= invTotal)) {
+        parkingTotalCollected += amount;
+      } else if (invPaid > 0 && invTotal > 0) {
+        parkingTotalCollected += Math.min(amount, Math.round(amount * (invPaid / invTotal)));
+      }
+    }
+
+    const parkingTotalOutstanding = Math.max(0, parkingTotalDue - parkingTotalCollected);
+
+    const byTypeMap = new Map(
+      UTILITY_TYPES.map((utilityType) => [
+        utilityType,
+        {
+          utilityType,
+          count: 0,
+          totalAmount: 0,
+          importedCount: 0,
+          importedAmount: 0,
+          billedCount: 0,
+          billedAmount: 0,
+          paidCount: 0,
+          paidAmount: 0,
+        },
+      ])
+    );
+
+    const byStatusMap = new Map(
+      UTILITY_STATUSES.map((status) => [status, { status, count: 0, totalAmount: 0 }])
+    );
+
+    let utilityTotalAmount = 0;
+    const items = utilityBills.map((bill) => {
+      const amount = Number(bill.amount || 0);
+      utilityTotalAmount += amount;
+
+      const typeEntry = byTypeMap.get(bill.utilityType);
+      if (typeEntry) {
+        typeEntry.count += 1;
+        typeEntry.totalAmount += amount;
+        if (bill.status === 'IMPORTED') {
+          typeEntry.importedCount += 1;
+          typeEntry.importedAmount += amount;
+        } else if (bill.status === 'BILLED') {
+          typeEntry.billedCount += 1;
+          typeEntry.billedAmount += amount;
+        } else if (bill.status === 'PAID') {
+          typeEntry.paidCount += 1;
+          typeEntry.paidAmount += amount;
+        }
+      }
+
+      const statusEntry = byStatusMap.get(bill.status);
+      if (statusEntry) {
+        statusEntry.count += 1;
+        statusEntry.totalAmount += amount;
+      }
+
+      return {
+        id: bill.id,
+        billingPeriodId: bill.billingPeriodId,
+        billingPeriodCode: bill.billingPeriod?.code ?? null,
+        apartmentId: bill.apartmentId,
+        apartmentCode: bill.apartment?.code ?? null,
+        floor: bill.apartment?.floor ?? null,
+        utilityType: bill.utilityType,
+        oldIndex: bill.oldIndex ?? null,
+        newIndex: bill.newIndex ?? null,
+        amount,
+        status: bill.status,
+      };
+    });
+
+    return {
+      billingPeriod,
+      parking: {
+        activeVehicles: motorbikeCount + carCount,
+        motorbikeCount,
+        carCount,
+        totalDue: parkingTotalDue,
+        totalCollected: parkingTotalCollected,
+        totalOutstanding: parkingTotalOutstanding,
+      },
+      utilities: {
+        totalAmount: utilityTotalAmount,
+        totalCount: utilityBills.length,
+        byType: Array.from(byTypeMap.values()),
+        byStatus: Array.from(byStatusMap.values()),
+      },
+      items,
     };
   }
 }
