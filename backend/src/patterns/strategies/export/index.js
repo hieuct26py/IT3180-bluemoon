@@ -1,5 +1,5 @@
 const { IReportExportStrategy } = require('./IReportExportStrategy');
-const { ExcelExportStrategy } = require('./ExcelExportStrategy');
+const { ExcelExportStrategy, sanitizeExcelSheetName } = require('./ExcelExportStrategy');
 const { CsvExportStrategy } = require('./CsvExportStrategy');
 const { ReportExporter } = require('./ReportExporter');
 
@@ -10,6 +10,7 @@ function createDefaultReportExporter() {
 module.exports = {
   IReportExportStrategy,
   ExcelExportStrategy,
+  sanitizeExcelSheetName,
   CsvExportStrategy,
   ReportExporter,
   createDefaultReportExporter,

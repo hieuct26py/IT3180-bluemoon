@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { emptyToUndefined } = require('../lib/pagination');
+const { createOptionalIsoDateSchema } = require('../lib/dateRange');
 
 const EXPORT_FORMATS = ['xlsx', 'csv'];
 
@@ -16,14 +17,8 @@ const voluntaryReportQuerySchema = z
       emptyToUndefined,
       z.string().uuid('ID khoản thu không đúng định dạng UUID').optional()
     ),
-    from: z.preprocess(
-      emptyToUndefined,
-      z.coerce.date({ invalid_type_error: 'Ngày bắt đầu không hợp lệ' }).optional()
-    ),
-    to: z.preprocess(
-      emptyToUndefined,
-      z.coerce.date({ invalid_type_error: 'Ngày kết thúc không hợp lệ' }).optional()
-    ),
+    from: createOptionalIsoDateSchema('Ngày bắt đầu không hợp lệ (định dạng YYYY-MM-DD)'),
+    to: createOptionalIsoDateSchema('Ngày kết thúc không hợp lệ (định dạng YYYY-MM-DD)'),
     format: z.preprocess(emptyToUndefined, z.enum(EXPORT_FORMATS).default('xlsx')),
   })
   .refine((data) => !data.from || !data.to || data.to.getTime() >= data.from.getTime(), {

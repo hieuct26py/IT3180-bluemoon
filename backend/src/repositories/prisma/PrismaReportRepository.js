@@ -1,4 +1,5 @@
 const { PrismaService } = require('../../lib/prisma');
+const { buildUtcDateRangeFilter } = require('../../lib/dateRange');
 const { IReportRepository } = require('../interfaces/IReportRepository');
 
 /**
@@ -53,6 +54,11 @@ class PrismaReportRepository extends IReportRepository {
             feeTypeId: true,
             feeName: true,
             amount: true,
+            feeType: {
+              select: {
+                code: true,
+              },
+            },
           },
         },
       },
@@ -72,11 +78,9 @@ class PrismaReportRepository extends IReportRepository {
       feeTypeId: feeTypeId || { not: null },
     };
 
-    if (from || to) {
-      paymentWhere.paymentDate = {
-        ...(from ? { gte: from } : {}),
-        ...(to ? { lte: to } : {}),
-      };
+    const dateRange = buildUtcDateRangeFilter(from, to);
+    if (dateRange) {
+      paymentWhere.paymentDate = dateRange;
     }
 
     const [feeTypes, payments] = await Promise.all([

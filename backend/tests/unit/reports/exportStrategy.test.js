@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const {
   IReportExportStrategy,
   ExcelExportStrategy,
+  sanitizeExcelSheetName,
   CsvExportStrategy,
   ReportExporter,
   createDefaultReportExporter,
@@ -79,5 +80,19 @@ describe('IReportExportStrategy & ReportExporter (Strategy Pattern)', () => {
     });
 
     expect(() => new ReportExporter([{}])).toThrow(TypeError);
+  });
+
+  test('ExcelExportStrategy sanitizes forbidden sheet name characters like slash and colon', async () => {
+    expect(sanitizeExcelSheetName('Ky 12/2026')).toBe('Ky 12-2026');
+    expect(sanitizeExcelSheetName(" 'Bao:Cao*2026?[test]\\/ ")).toBe('Bao-Cao-2026-test');
+
+    const strategy = new ExcelExportStrategy();
+    const buffer = await strategy.export({
+      ...sampleSpec,
+      sheets: [{ ...sampleSpec.sheets[0], name: 'Ky 12/2026' }],
+    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    expect(workbook.getWorksheet('Ky 12-2026')).toBeDefined();
   });
 });

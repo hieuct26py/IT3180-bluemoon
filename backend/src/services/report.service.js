@@ -3,6 +3,50 @@ const { createDefaultReportExporter } = require('../patterns/strategies/export')
 const { PrismaReportRepository } = require('../repositories/prisma/PrismaReportRepository');
 
 /**
+ * Chuẩn hóa thành phần tên file tải xuống an toàn (loại ký tự /, \, :, khoảng trắng...).
+ */
+function sanitizeFilenameSegment(value) {
+  const cleaned = String(value || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || 'report';
+}
+
+/**
+ * Tạo tiêu đề cột khoản thu tách bạch theo khóa duy nhất, gắn mã khoản thu nếu bị trùng tên.
+ */
+function buildDisambiguatedFeeColumns(entries, width = 18) {
+  const nameCounts = new Map();
+  for (const entry of entries) {
+    const name = String(entry.name || '').trim();
+    nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+  }
+
+  const seenDuplicateIndex = new Map();
+  return entries.map((entry) => {
+    const name = String(entry.name || '').trim();
+    let header = name;
+    if ((nameCounts.get(name) || 0) > 1) {
+      if (entry.code) {
+        header = `${name} (${entry.code})`;
+      } else {
+        const nextIdx = (seenDuplicateIndex.get(name) || 0) + 1;
+        seenDuplicateIndex.set(name, nextIdx);
+        header = `${name} (${nextIdx})`;
+      }
+    }
+    return {
+      key: entry.key,
+      header,
+      width,
+      isCurrency: true,
+    };
+  });
+}
+
+/**
  * Nghiệp vụ kết xuất báo cáo tài chính (FR-20) áp dụng Strategy Pattern (`IReportExportStrategy`).
  */
 class ReportService {
@@ -22,22 +66,22 @@ class ReportService {
 
     const { billingPeriod, invoices = [] } = data;
 
-    // Tập hợp danh sách cột khoản thu duy nhất theo thứ tự xuất hiện
-    const feeKeyByName = new Map();
+    // Dùng feeTypeId làm khóa duy nhất để không gộp hai khoản khác mã nhưng trùng tên
+    const feeEntryById = new Map();
     for (const invoice of invoices) {
       for (const item of invoice.items || []) {
-        if (!feeKeyByName.has(item.feeName)) {
-          feeKeyByName.set(item.feeName, `fee_${feeKeyByName.size}`);
+        const itemKey = item.feeTypeId || `name:${item.feeName}`;
+        if (!feeEntryById.has(itemKey)) {
+          feeEntryById.set(itemKey, {
+            key: `fee_${feeEntryById.size}`,
+            name: item.feeName,
+            code: item.feeType?.code || null,
+          });
         }
       }
     }
 
-    const feeColumns = Array.from(feeKeyByName.entries()).map(([feeName, key]) => ({
-      key,
-      header: feeName,
-      width: 18,
-      isCurrency: true,
-    }));
+    const feeColumns = buildDisambiguatedFeeColumns(Array.from(feeEntryById.values()), 18);
 
     const columns = [
       { key: 'stt', header: 'STT', width: 6 },
@@ -66,11 +110,12 @@ class ReportService {
         feeAmounts[col.key] = 0;
       }
       for (const item of invoice.items || []) {
-        const key = feeKeyByName.get(item.feeName);
-        if (key) {
+        const itemKey = item.feeTypeId || `name:${item.feeName}`;
+        const feeEntry = feeEntryById.get(itemKey);
+        if (feeEntry) {
           const amt = Number(item.amount || 0);
-          feeAmounts[key] += amt;
-          summaryTotals[key] += amt;
+          feeAmounts[feeEntry.key] += amt;
+          summaryTotals[feeEntry.key] += amt;
         }
       }
 
@@ -104,6 +149,7 @@ class ReportService {
       status: '',
     };
 
+    const safePeriodCode = sanitizeFilenameSegment(billingPeriod.code);
     const reportSpec = {
       title: `BÁO CÁO THU PHÍ CHUNG CƯ BLUEMOON — ${billingPeriod.name || billingPeriod.code}`,
       subtitle: `Mã kỳ thu: ${billingPeriod.code} | Ngày xuất: ${new Date().toISOString().slice(0, 10)}`,
@@ -121,7 +167,7 @@ class ReportService {
     return {
       buffer: exported.buffer,
       contentType: exported.contentType,
-      filename: `bluemoon-${billingPeriod.code}.${exported.extension}`,
+      filename: `bluemoon-${safePeriodCode}.${exported.extension}`,
     };
   }
 
@@ -137,16 +183,16 @@ class ReportService {
     });
 
     const fundKeyById = new Map();
-    const fundColumns = feeTypes.map((ft, idx) => {
+    const fundEntries = feeTypes.map((ft, idx) => {
       const key = `fund_${idx}`;
       fundKeyById.set(ft.id, key);
       return {
         key,
-        header: ft.name,
-        width: 20,
-        isCurrency: true,
+        name: ft.name,
+        code: ft.code || null,
       };
     });
+    const fundColumns = buildDisambiguatedFeeColumns(fundEntries, 20);
 
     // Gom theo từng hộ đã có ít nhất 1 giao dịch COMPLETED
     const householdMap = new Map();
@@ -245,4 +291,4 @@ class ReportService {
   }
 }
 
-module.exports = { ReportService };
+module.exports = { ReportService, sanitizeFilenameSegment, buildDisambiguatedFeeColumns };

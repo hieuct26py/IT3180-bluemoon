@@ -8,6 +8,20 @@ const HEADER_FILL = Object.freeze({
 });
 
 /**
+ * Chuẩn hóa tên sheet Excel: loại ký tự cấm (* ? : \ / [ ]), dấu nháy đơn ở đầu/cuối và giới hạn 31 ký tự.
+ */
+function sanitizeExcelSheetName(rawName) {
+  const cleaned = String(rawName || 'Report')
+    .replace(/[*?:\\/[\]]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/-+/g, '-')
+    .replace(/^['\s-]+|['\s-]+$/g, '')
+    .slice(0, 31)
+    .replace(/^['\s-]+|['\s-]+$/g, '');
+  return cleaned || 'Report';
+}
+
+/**
  * Concrete Strategy xuất báo cáo định dạng Excel (.xlsx) sử dụng ExcelJS.
  */
 class ExcelExportStrategy extends IReportExportStrategy {
@@ -30,7 +44,7 @@ class ExcelExportStrategy extends IReportExportStrategy {
 
     const sheets = reportSpec?.sheets || [];
     for (const sheetSpec of sheets) {
-      const sheetName = String(sheetSpec.name || 'Report').slice(0, 31);
+      const sheetName = sanitizeExcelSheetName(sheetSpec.name);
       const worksheet = workbook.addWorksheet(sheetName);
       const columns = sheetSpec.columns || [];
 
@@ -87,4 +101,4 @@ class ExcelExportStrategy extends IReportExportStrategy {
   }
 }
 
-module.exports = { ExcelExportStrategy };
+module.exports = { ExcelExportStrategy, sanitizeExcelSheetName };

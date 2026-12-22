@@ -6,6 +6,9 @@ const {
   voluntaryReportQuerySchema,
 } = require('../../../src/validators/report.validator');
 const { ReportService } = require('../../../src/services/report.service');
+const {
+  PrismaReportRepository,
+} = require('../../../src/repositories/prisma/PrismaReportRepository');
 const { createReportController } = require('../../../src/controllers/report.controller');
 const { createReportRoutes } = require('../../../src/routes/report.routes');
 const { AppError, errorHandler } = require('../../../src/middlewares/errorHandler');
@@ -112,6 +115,46 @@ describe('Reports v1 endpoints (FR-20)', () => {
         voluntaryReportQuerySchema.parse({ from: '2026-12-10', to: '2026-12-01' })
       ).toThrow();
     });
+
+    test('voluntaryReportQuerySchema rejects invalid calendar dates and datetime strings while allowing leap day', () => {
+      expect(() => voluntaryReportQuerySchema.parse({ from: '2026-02-30' })).toThrow();
+      expect(() => voluntaryReportQuerySchema.parse({ to: '2026-12-20T08:00:00Z' })).toThrow();
+
+      const parsedLeap = voluntaryReportQuerySchema.parse({
+        from: '2028-02-29',
+        to: '2028-02-29',
+      });
+      expect(parsedLeap.from).toEqual(new Date('2028-02-29T00:00:00.000Z'));
+      expect(parsedLeap.to).toEqual(new Date('2028-02-29T00:00:00.000Z'));
+    });
+  });
+
+  describe('PrismaReportRepository date range', () => {
+    test('uses [gte startOfDay, lt startOfNextDay) so single-day queries include end-day payments and exclude next-day 00:00Z', async () => {
+      const mockPrisma = {
+        feeType: { findMany: jest.fn().mockResolvedValueOnce([]) },
+        payment: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      };
+      const repo = new PrismaReportRepository(mockPrisma);
+
+      await repo.findVoluntaryReportData({
+        from: new Date('2026-12-20T00:00:00.000Z'),
+        to: new Date('2026-12-20T00:00:00.000Z'),
+      });
+
+      expect(mockPrisma.payment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: 'COMPLETED',
+            invoiceId: null,
+            paymentDate: {
+              gte: new Date('2026-12-20T00:00:00.000Z'),
+              lt: new Date('2026-12-21T00:00:00.000Z'),
+            },
+          }),
+        })
+      );
+    });
   });
 
   describe('ReportService', () => {
@@ -166,6 +209,92 @@ describe('Reports v1 endpoints (FR-20)', () => {
       expect(sheet.getRow(5).getCell(7).value).toBe('');
       // Row 6 = summary total
       expect(sheet.getRow(6).getCell(6).value).toBe(800000);
+    });
+
+    test('exportMonthlyReport handles slash in billingPeriod.code for XLSX sheet name and download filename', async () => {
+      const slashData = {
+        ...sampleMonthlyData,
+        billingPeriod: {
+          ...sampleMonthlyData.billingPeriod,
+          code: '12/2026',
+        },
+      };
+      const mockRepo = {
+        findMonthlyReportData: jest.fn().mockResolvedValueOnce(slashData),
+      };
+      const service = new ReportService({ reportRepository: mockRepo });
+
+      const xlsxExport = await service.exportMonthlyReport({
+        billingPeriodId: periodId,
+        format: 'xlsx',
+      });
+      expect(xlsxExport.filename).toBe('bluemoon-12-2026.xlsx');
+
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(xlsxExport.buffer);
+      expect(workbook.getWorksheet('Ky 12-2026')).toBeDefined();
+    });
+
+    test('exportMonthlyReport keeps separate columns for different feeTypeIds sharing the same feeName', async () => {
+      const duplicateFeeData = {
+        billingPeriod: sampleMonthlyData.billingPeriod,
+        invoices: [
+          {
+            id: 'inv-dup',
+            totalAmount: 80000,
+            paidAmount: 0,
+            status: 'UNPAID',
+            household: {
+              householdCode: 'HK-101',
+              apartment: { code: '101', floor: 1 },
+              headResident: { fullName: 'Lê Văn C' },
+            },
+            items: [
+              {
+                feeTypeId: 'ft-1',
+                feeName: 'Phí chung',
+                amount: 50000,
+                feeType: { code: 'FEE_A' },
+              },
+              {
+                feeTypeId: 'ft-2',
+                feeName: 'Phí chung',
+                amount: 30000,
+                feeType: { code: 'FEE_B' },
+              },
+            ],
+          },
+        ],
+      };
+
+      const mockRepo = {
+        findMonthlyReportData: jest.fn().mockResolvedValue(duplicateFeeData),
+      };
+      const service = new ReportService({ reportRepository: mockRepo });
+
+      const csvRes = await service.exportMonthlyReport({
+        billingPeriodId: periodId,
+        format: 'csv',
+      });
+      const csvText = csvRes.buffer.toString('utf8');
+      expect(csvText).toContain('"Phí chung (FEE_A)","Phí chung (FEE_B)","Tổng phải thu"');
+      expect(csvText).toContain('"50000","30000","80000"');
+
+      const xlsxRes = await service.exportMonthlyReport({
+        billingPeriodId: periodId,
+        format: 'xlsx',
+      });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(xlsxRes.buffer);
+      const sheet = workbook.getWorksheet('Ky 2026-12');
+      expect(sheet.getRow(4).values.slice(5, 8)).toEqual([
+        'Phí chung (FEE_A)',
+        'Phí chung (FEE_B)',
+        'Tổng phải thu',
+      ]);
+      expect(sheet.getRow(5).getCell(5).value).toBe(50000);
+      expect(sheet.getRow(5).getCell(6).value).toBe(30000);
+      expect(sheet.getRow(5).getCell(7).value).toBe(80000);
     });
   });
 
