@@ -1,0 +1,4 @@
+apartmentCode,utilityType,oldIndex,newIndex,amount
+601,ELECTRICITY,1200,1350,525000
+601,WATER,45,58,130000
+601,INTERNET,,,220000
