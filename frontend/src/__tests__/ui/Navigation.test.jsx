@@ -48,6 +48,27 @@ describe('Navigation', () => {
     expect(screen.queryByText('Xuất báo cáo')).not.toBeInTheDocument();
   });
 
+  it('blocks duplicate logout requests and lets the user retry after a failure', async () => {
+    let reject;
+    const logout = vi.fn()
+      .mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }))
+      .mockResolvedValue(undefined);
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { role: 'STAFF' }, logout });
+    render(<MemoryRouter><Layout>Nội dung</Layout></MemoryRouter>);
+    const button = screen.getByRole('button', { name: 'Đăng xuất' });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(logout).toHaveBeenCalledTimes(1);
+    reject(new Error('offline'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa xác nhận được đăng xuất');
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(await screen.findByRole('button', { name: 'Đăng xuất' })).toBeEnabled();
+    expect(logout).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('closes the mobile menu on navigation and on dismissal', () => {
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     HTMLDialogElement.prototype.close = function () {

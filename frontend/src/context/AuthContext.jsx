@@ -69,7 +69,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    await apiClient.post('/auth/logout');
+    await apiClient.post('/auth/logout', undefined, { timeout: 15000 });
     setUser(null);
   };
 

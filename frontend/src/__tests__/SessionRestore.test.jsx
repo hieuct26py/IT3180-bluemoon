@@ -158,5 +158,6 @@ describe('Restoring a cookie session', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
     expect(await screen.findByLabelText('Tên đăng nhập')).toBeInTheDocument();
     expect(adapter.mock.calls.map(([config]) => config.url)).toEqual(['/auth/me', '/auth/logout']);
+    expect(adapter.mock.calls[1][0].timeout).toBeGreaterThan(0);
   });
 });

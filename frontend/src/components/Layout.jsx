@@ -9,7 +9,23 @@ export function Layout({ children }) {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const menu = useRef(null);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutFailed(false);
+    try {
+      await logout();
+    } catch {
+      // The browser may still have valid cookies. Never claim logout succeeded.
+      setLogoutFailed(true);
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     if (!mobileMenuOpen || !window.matchMedia) return;
@@ -95,15 +111,21 @@ export function Layout({ children }) {
             </span>
             <button
               type="button"
-              onClick={() => void logout()}
+              onClick={handleLogout}
+              disabled={loggingOut}
               className="inline-flex items-center gap-1.5 text-slate-600 hover:text-red-600 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
-              <span>Đăng xuất</span>
+              <span>{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
             </button>
           </div>
         )}
       </header>
+      {logoutFailed && (
+        <p role="alert" className="border-b border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-800">
+          Chưa xác nhận được đăng xuất. Hãy kiểm tra kết nối và bấm Đăng xuất lại trước khi rời máy.
+        </p>
+      )}
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         <aside className="hidden lg:block w-64 shrink-0 border-r border-slate-200 bg-white p-4">
