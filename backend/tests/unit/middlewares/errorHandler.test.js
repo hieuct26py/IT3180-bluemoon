@@ -1,5 +1,11 @@
+const request = require('supertest');
 const { z } = require('zod');
-const { AppError, notFoundHandler, errorHandler } = require('../../../src/middlewares/errorHandler');
+const { createApp } = require('../../../src/app');
+const {
+  AppError,
+  notFoundHandler,
+  errorHandler,
+} = require('../../../src/middlewares/errorHandler');
 
 function createMockRes() {
   const res = {};
@@ -120,5 +126,43 @@ describe('errorHandler & notFoundHandler', () => {
         message: 'Hệ thống đang gặp sự cố, vui lòng thử lại sau.',
       },
     });
+  });
+
+  test('maps entity.too.large to 413 PAYLOAD_TOO_LARGE and malformed JSON to 400 INVALID_JSON', async () => {
+    const res413 = createMockRes();
+    errorHandler({ type: 'entity.too.large', status: 413 }, mockReq, res413, jest.fn());
+    expect(res413.status).toHaveBeenCalledWith(413);
+    expect(res413.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'PAYLOAD_TOO_LARGE' }),
+      })
+    );
+
+    const res400 = createMockRes();
+    const parseErr = new SyntaxError('Unexpected token');
+    parseErr.status = 400;
+    parseErr.type = 'entity.parse.failed';
+    errorHandler(parseErr, mockReq, res400, jest.fn());
+    expect(res400.status).toHaveBeenCalledWith(400);
+    expect(res400.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'INVALID_JSON' }),
+      })
+    );
+
+    const app = createApp();
+    const oversizedPayload = { username: 'admin', padding: 'x'.repeat(1024 * 1024 + 512) };
+    const overLimitRes = await request(app).post('/api/auth/login').send(oversizedPayload);
+    expect(overLimitRes.status).toBe(413);
+    expect(overLimitRes.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+
+    const malformedRes = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"username": "admin",');
+    expect(malformedRes.status).toBe(400);
+    expect(malformedRes.body.error.code).toBe('INVALID_JSON');
   });
 });

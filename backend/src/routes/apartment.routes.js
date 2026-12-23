@@ -8,7 +8,7 @@ const {
 const defaultController = require('../controllers/apartment.controller');
 
 /**
- * Factory tạo router /api/apartments (tương thích cả khi TV1 bổ sung verifyActiveUser).
+ * Factory tạo router /api/apartments với bảo vệ router-level (authenticate + verifyActiveUser + RBAC).
  */
 function createApartmentRoutes({
   apartmentController = defaultController,
@@ -17,12 +17,10 @@ function createApartmentRoutes({
   requireRole = authMiddleware.requireRole,
 } = {}) {
   const router = express.Router();
-  const protect =
-    typeof verifyActiveUser === 'function' ? [authenticate, verifyActiveUser] : [authenticate];
+  router.use(authenticate, verifyActiveUser);
 
   router.get(
     '/',
-    ...protect,
     requireRole('ADMIN', 'ACCOUNTANT', 'STAFF'),
     validateRequest({ query: listApartmentsQuerySchema }),
     apartmentController.listApartments
@@ -30,7 +28,6 @@ function createApartmentRoutes({
 
   router.post(
     '/',
-    ...protect,
     requireRole('ADMIN', 'STAFF'),
     validateRequest({ body: createApartmentBodySchema }),
     apartmentController.createApartment

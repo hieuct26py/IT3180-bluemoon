@@ -19,6 +19,11 @@ const { AppError } = require('../middlewares/errorHandler');
 
 const BCRYPT_SALT_ROUNDS = 10;
 const DUMMY_HASH = bcrypt.hashSync('bluemoon_dummy_password_for_timing_guard', BCRYPT_SALT_ROUNDS);
+const INVALID_CREDENTIALS_MESSAGE = 'Sai tên đăng nhập hoặc mật khẩu';
+
+function createInvalidCredentialsError() {
+  return new AppError(401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+}
 
 /**
  * Chuẩn hóa dữ liệu User công khai theo OpenAPI v1 (tuyệt đối không trả passwordHash).
@@ -57,17 +62,16 @@ class AuthService {
 
   async login({ username, password }) {
     const normalizedUsername = String(username || '').trim();
+    const candidatePassword = String(password || '');
     const user = await this.userRepository.findByUsername(normalizedUsername);
 
-    if (!user) {
-      // Chống timing attack để không lộ username nào đang tồn tại
-      await bcrypt.compare(password, DUMMY_HASH);
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Sai tên đăng nhập hoặc mật khẩu');
-    }
+    // Luôn chạy bcrypt.compare (kể cả khi user không tồn tại) để cân bằng thời gian xử lý,
+    // chống username enumeration qua timing side-channel.
+    const passwordHashToVerify = user?.passwordHash || DUMMY_HASH;
+    const isPasswordValid = await bcrypt.compare(candidatePassword, passwordHashToVerify);
 
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isPasswordValid || user.status !== 'ACTIVE') {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Sai tên đăng nhập hoặc mật khẩu');
+    if (!user || !isPasswordValid || user.status !== 'ACTIVE') {
+      throw createInvalidCredentialsError();
     }
 
     const accessToken = signAccessToken(user);
@@ -212,4 +216,4 @@ class AuthService {
   }
 }
 
-module.exports = { AuthService, toPublicUser };
+module.exports = { AuthService, toPublicUser, INVALID_CREDENTIALS_MESSAGE };
