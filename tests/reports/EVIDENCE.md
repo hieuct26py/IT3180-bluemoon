@@ -12,12 +12,12 @@ Mọi bằng chứng bên dưới lấy từ lần chạy thật ngày 24/12/202
 
 ## 1. Log chạy test
 
-| File                                 | Nội dung                                             | Kết quả         |
-| ------------------------------------ | ---------------------------------------------------- | --------------- |
-| `evidence/logs/unit-backend.txt`     | 54 file Unit Test Backend, số ca từng file, coverage | 294/294 đạt     |
-| `evidence/logs/vitest-frontend.txt`  | 34 file Vitest Frontend, số ca từng file, coverage   | 289/289 đạt     |
-| `evidence/logs/integration-test.txt` | 11 file Integration Test, số ca từng file, coverage  | 427/427 đạt     |
-| `evidence/logs/e2e-playwright.txt`   | 4 luồng E2E và ca giữ lỗi #80                        | 5/5 như dự kiến |
+| File                                      | Nội dung                                             | Kết quả         |
+| ----------------------------------------- | ---------------------------------------------------- | --------------- |
+| `evidence/test-logs/unit-backend.txt`     | 54 file Unit Test Backend, số ca từng file, coverage | 294/294 đạt     |
+| `evidence/test-logs/vitest-frontend.txt`  | 34 file Vitest Frontend, số ca từng file, coverage   | 289/289 đạt     |
+| `evidence/test-logs/integration-test.txt` | 11 file Integration Test, số ca từng file, coverage  | 427/427 đạt     |
+| `evidence/test-logs/e2e-playwright.txt`   | 4 luồng E2E và ca giữ lỗi #80                        | 5/5 như dự kiến |
 
 **Chạy lại để kiểm chứng:**
 

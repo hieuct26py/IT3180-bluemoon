@@ -1,14 +1,14 @@
 # TEST EXECUTION REPORT — BLUEMOON v1.0 + v2.0
 
-| Thuộc tính       | Thông tin                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Người viết**   | **TV6** — QA Automation & PM                                                                                   |
-| **Người review** | **TV1** (BE Lead), **TV4** (FE Lead)                                                                           |
-| **Kế hoạch gốc** | `tests/TEST_PLAN.md` 1.1, `tests/TRACEABILITY_MATRIX.md`                                                       |
-| **Phạm vi**      | 55 User Story (US-01 → US-55), 61 API nghiệp vụ + `GET /api/health`, 10 NFR                                    |
-| **Ngày chạy**    | 24/12/2026, Sprint 2 (21/12 → 25/12/2026). Code freeze 24:00 ngày 24/12/2026                                   |
-| **Mã nguồn**     | `main` tại `43692f3` (đã có PR #70 → #73), cộng các nhánh test đang chờ merge: PR #74, #76, #79                |
-| **Bằng chứng**   | `tests/reports/EVIDENCE.md`, log trong `tests/reports/evidence/logs/`, ảnh trong `tests/reports/evidence/e2e/` |
+| Thuộc tính       | Thông tin                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Người viết**   | **TV6** — QA Automation & PM                                                                                        |
+| **Người review** | **TV1** (BE Lead), **TV4** (FE Lead)                                                                                |
+| **Kế hoạch gốc** | `tests/TEST_PLAN.md` 1.1, `tests/TRACEABILITY_MATRIX.md`                                                            |
+| **Phạm vi**      | 55 User Story (US-01 → US-55), 61 API nghiệp vụ + `GET /api/health`, 10 NFR                                         |
+| **Ngày chạy**    | 24/12/2026, Sprint 2 (21/12 → 25/12/2026). Code freeze 24:00 ngày 24/12/2026                                        |
+| **Mã nguồn**     | `main` tại `43692f3` (đã có PR #70 → #73), cộng các nhánh test đang chờ merge: PR #74, #76, #79                     |
+| **Bằng chứng**   | `tests/reports/EVIDENCE.md`, log trong `tests/reports/evidence/test-logs/`, ảnh trong `tests/reports/evidence/e2e/` |
 
 ---
 
@@ -74,8 +74,8 @@ E2E chạy ở 2 chế độ, cả hai đều 5/5: nạp lại seed trước m�
 
 ### 3.3. Unit Test
 
-- Backend: 54 file theo module (billing 15, households 6, middlewares 6, residents 4, events 4, reports 3, stats 3, các module khác 13), 294/294 đạt. Log: `evidence/logs/unit-backend.txt`.
-- Frontend: 34 file (trang, component, hook, client API), 289/289 đạt. Log: `evidence/logs/vitest-frontend.txt`.
+- Backend: 54 file theo module (billing 15, households 6, middlewares 6, residents 4, events 4, reports 3, stats 3, các module khác 13), 294/294 đạt. Log: `evidence/test-logs/unit-backend.txt`.
+- Frontend: 34 file (trang, component, hook, client API), 289/289 đạt. Log: `evidence/test-logs/vitest-frontend.txt`.
 
 ---
 

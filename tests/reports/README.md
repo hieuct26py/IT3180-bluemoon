@@ -16,7 +16,7 @@ tests/reports/
 ├── BUG_REPORT.md
 ├── EVIDENCE.md
 └── evidence/
-    ├── logs/     log và coverage của Unit BE, Vitest FE, Integration Test, E2E
+    ├── test-logs/log và coverage của Unit BE, Vitest FE, Integration Test, E2E
     ├── e2e/      ảnh từng bước và file xuất của 4 luồng E2E
     ├── ci/       ảnh CI xanh trên GitHub Actions
     └── manual/   ảnh và kết quả test case thủ công
