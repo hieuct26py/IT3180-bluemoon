@@ -194,13 +194,42 @@ class PrismaHouseholdRepository extends IHouseholdRepository {
     });
   }
 
-  async updateWithApartmentSync(id, data, previousHousehold) {
+  async updateWithApartmentSync(id, data, previousHousehold, { recordedById = null } = {}) {
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.household.update({
         where: { id },
         data,
         include: HOUSEHOLD_SUMMARY_INCLUDE,
       });
+
+      if (previousHousehold.status !== 'MOVED_OUT' && updated.status === 'MOVED_OUT') {
+        const activeResidents = await tx.resident.findMany({
+          where: { householdId: id, isActive: true },
+          select: { id: true },
+        });
+
+        if (activeResidents.length > 0) {
+          await tx.resident.updateMany({
+            where: { householdId: id, isActive: true },
+            data: {
+              residencyStatus: 'MOVED_OUT',
+              isActive: false,
+            },
+          });
+
+          const changeDate = updated.moveOutDate || new Date();
+          await tx.residentHistory.createMany({
+            data: activeResidents.map((resident) => ({
+              residentId: resident.id,
+              householdId: id,
+              changeType: 'MOVE_OUT',
+              changeDate,
+              note: 'Cả hộ chuyển đi',
+              recordedById,
+            })),
+          });
+        }
+      }
 
       const affectedApartmentIds = new Set([previousHousehold.apartmentId, updated.apartmentId]);
 

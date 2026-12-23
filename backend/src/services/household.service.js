@@ -166,7 +166,8 @@ class HouseholdService {
     const household = await this.householdRepository.updateWithApartmentSync(
       id,
       updateData,
-      existing
+      existing,
+      { recordedById: actorUserId }
     );
 
     if (existing.status !== household.status || existing.apartmentId !== household.apartmentId) {
