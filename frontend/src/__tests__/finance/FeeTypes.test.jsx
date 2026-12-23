@@ -74,6 +74,27 @@ it('gives staff read-only access and supports inactive fees', async () => {
     )
   );
 });
+it('clears the category, inactive status and pending search together', async () => {
+  const calls = open('STAFF');
+  const category = await screen.findByLabelText('Nhóm khoản thu');
+  const status = screen.getByLabelText('Áp dụng');
+  const input = screen.getByRole('searchbox');
+  const reset = screen.getByRole('button', { name: 'Xóa bộ lọc' });
+  expect(reset).toBeDisabled();
+  fireEvent.change(category, { target: { value: 'PARKING' } });
+  fireEvent.change(status, { target: { value: 'false' } });
+  fireEvent.change(input, { target: { value: 'Xe' } });
+  fireEvent.click(reset);
+  await waitFor(() => expect(calls).toHaveBeenLastCalledWith(
+    'get', '/fee-types', { page: 1, limit: 20 }
+  ));
+  expect(category).toHaveValue('');
+  expect(status).toHaveValue('');
+  expect(input).toHaveValue('');
+  expect(reset).toBeDisabled();
+  expect(await screen.findByText('Dịch vụ')).toBeInTheDocument();
+});
+
 it('shows input immediately but only sends the last search in a typing burst', async () => {
   const calls = open('STAFF');
   const input = await screen.findByLabelText('Tìm theo tên hoặc mã khoản thu');

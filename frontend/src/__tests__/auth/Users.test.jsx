@@ -20,18 +20,32 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-function open(role = 'ADMIN', status = 'ACTIVE') {
+function open(role = 'ADMIN', status = 'ACTIVE', firstPage) {
   const requests = vi.fn();
   apiClient.defaults.adapter = async (config) => {
     if (config.url === '/auth/me') return { config, status: 200, data: { data: { user: { ...admin, role } } } };
     if (config.url.startsWith('/stats/')) return { config, status: 200, data: { data: { periods: [], campaigns: [] } } };
     requests(config.method, config.url, config.data ? JSON.parse(config.data) : config.params);
+    if (firstPage && requests.mock.calls.length === 1) return { config, status: 200, data: firstPage };
     return { config, status: 200, data: { data: [admin, { ...member, status }], meta: { totalPages: 2 } } };
   };
   window.history.replaceState({}, '', '/users');
   render(<App />);
   return requests;
 }
+
+it.each([
+  { data: null, meta: { totalPages: 2 } },
+  { data: [member], meta: {} },
+  { data: [member], meta: { totalPages: -1 } },
+])('shows a retry action for a malformed user list instead of displaying it', async (invalid) => {
+  const requests = open('ADMIN', 'ACTIVE', invalid);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách');
+  expect(screen.queryByText('Bình')).toBeNull();
+  click('Thử lại');
+  expect(await screen.findByText('Bình')).toBeInTheDocument();
+  expect(requests).toHaveBeenCalledTimes(2);
+});
 
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });

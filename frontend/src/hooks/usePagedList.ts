@@ -29,7 +29,11 @@ export function usePagedList<Row>(endpoint: string) {
         params: cleanParams({ ...filters, search: search.trim(), page, limit: 20 }), signal, timeout: 15000,
       }).then(({ data }) => {
         if (signal.aborted) return;
-        const pages = Math.max(1, data.meta.totalPages);
+        const count = data?.meta?.totalPages;
+        if (!Array.isArray(data?.data) || !Number.isSafeInteger(count) || count < 0) {
+          throw new Error('Invalid page response');
+        }
+        const pages = Math.max(1, count);
         setTotalPages(pages);
         setRows(data.data);
         if (page > pages) setPage(pages);

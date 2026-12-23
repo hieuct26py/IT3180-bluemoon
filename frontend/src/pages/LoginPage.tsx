@@ -5,7 +5,7 @@ import { Building2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
-  const { user, login, sessionStatus, passwordChanged } = useAuth();
+  const { user, login, sessionStatus, retrySession, passwordChanged } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +46,19 @@ export function LoginPage() {
           <p className="text-sm text-slate-500 mt-1">Hệ thống Quản lý Cư dân & Thu phí BQT</p>
         </div>
 
+        {sessionStatus === 'error' && !error && (
+          <div role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Chưa kiểm tra được phiên đăng nhập. Bạn có thể đăng nhập hoặc{' '}
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={retrySession}
+              className="font-medium underline disabled:opacity-60"
+            >
+              Kiểm tra lại phiên
+            </button>
+          </div>
+        )}
         {passwordChanged && !error && (
           <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
             Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.

@@ -35,11 +35,11 @@ function Detail() {
   );
 }
 
-function openPage(adapter) {
+function openPage(adapter, path = deepLink) {
   apiClient.defaults.adapter = vi.fn(adapter);
   render(
     <StrictMode>
-      <MemoryRouter initialEntries={[deepLink]}>
+      <MemoryRouter initialEntries={[path]}>
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -97,6 +97,16 @@ describe('Restoring a cookie session', () => {
     expect(screen.queryByText(staff.fullName)).not.toBeInTheDocument();
   });
 
+  it('can retry the session check on /login without sending credentials', async () => {
+    let online = false;
+    const adapter = openPage(async (config) => online ? ok(config) : fail(config, 503), '/login');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa kiểm tra được phiên');
+    online = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại phiên' }));
+    expect(await screen.findByText('Tổng quan')).toBeInTheDocument();
+    expect(adapter.mock.calls.map(([c]) => c.url)).toEqual(['/auth/me', '/auth/me']);
+  });
+
   it('allows a fresh login after both cookies expire', async () => {
     const adapter = openPage(async (config) =>
       config.url === '/auth/login' ? ok(config) : fail(config, 401)
@@ -106,6 +116,7 @@ describe('Restoring a cookie session', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     expect(await screen.findByText('Tổng quan')).toBeInTheDocument();
     expect(adapter).toHaveBeenCalledTimes(3);
+    expect(adapter.mock.calls[2][0].timeout).toBeGreaterThan(0);
   });
 
   it.each([undefined, 429, 503])('retries a failed check (%s) on the same page', async (status) => {
@@ -147,5 +158,6 @@ describe('Restoring a cookie session', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
     expect(await screen.findByLabelText('Tên đăng nhập')).toBeInTheDocument();
     expect(adapter.mock.calls.map(([config]) => config.url)).toEqual(['/auth/me', '/auth/logout']);
+    expect(adapter.mock.calls[1][0].timeout).toBeGreaterThan(0);
   });
 });

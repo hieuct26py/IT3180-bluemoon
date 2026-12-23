@@ -71,6 +71,22 @@ describe('Payment request headers', () => {
 });
 
 describe('One collection form per payment', () => {
+  it('does not confirm a payment on HTML and reuses the key if retried', async () => {
+    const adapter = vi.fn(success).mockResolvedValueOnce({
+      status: 200, data: '<html>BlueMoon</html>', headers: { 'content-type': 'text/html' },
+    });
+    apiClient.defaults.adapter = adapter;
+    const { result } = openForm();
+    await act(async () => {
+      await expect(result.current.submitPayment(payload)).rejects.toThrow('địa chỉ API');
+    });
+    expect(result.current.status).toBe('error');
+    await act(async () => { await result.current.submitPayment(payload); });
+    expect(result.current.status).toBe('success');
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(keyOf(adapter.mock.calls[0][0])).toBe(keyOf(adapter.mock.calls[1][0]));
+  });
+
   it('shares one request for double clicks and retains the completed result', async () => {
     const adapter = vi.fn(success);
     apiClient.defaults.adapter = adapter;

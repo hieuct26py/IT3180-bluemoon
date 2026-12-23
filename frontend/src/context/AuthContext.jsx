@@ -50,7 +50,7 @@ export function AuthProvider({ children }) {
 
   const login = async (username, password) => {
     setPasswordChanged(false);
-    const res = await apiClient.post('/auth/login', { username, password });
+    const res = await apiClient.post('/auth/login', { username, password }, { timeout: 15000 });
     setUser(res.data.data.user);
     setSessionStatus('ready');
   };
@@ -69,7 +69,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    await apiClient.post('/auth/logout');
+    await apiClient.post('/auth/logout', undefined, { timeout: 15000 });
     setUser(null);
   };
 
