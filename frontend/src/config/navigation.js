@@ -2,6 +2,7 @@ import {
   Tags,
   CalendarDays,
   Building,
+  Wallet,
   Car,
   ClipboardList,
   FileSpreadsheet,
@@ -92,6 +93,7 @@ export const NAV_GROUPS = [
     items: [
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
       { label: 'Kỳ thu và hóa đơn', to: '/billing-periods', icon: CalendarDays, allowedRoles: ALL_ROLES },
+      { label: 'Thu phí', to: '/payments/collect', icon: Wallet, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
     ],
   },
   {
