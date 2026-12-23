@@ -416,6 +416,91 @@ describe('Nhập bảng kê thu hộ', () => {
   });
 });
 
+describe('Thứ tự phát hành phí bắt buộc và phí bổ sung (issue #55)', () => {
+  // Kỳ 2026-12 chưa phát hành: kế toán tính tiền xe hoặc nhập bảng kê trước, phát hành sau.
+  let period;
+
+  beforeEach(async () => {
+    const created = await asAccountant('post', '/api/billing-periods').send({
+      year: 2026,
+      month: 12,
+      dueDate: '2026-12-25',
+    });
+    period = created.body.data.billingPeriod;
+  });
+
+  const generate = () =>
+    asAccountant('post', `/api/billing-periods/${period.id}/generate`).send({ skipExisting: true });
+  const mandatoryCodesOf = async (householdCode) => {
+    const invoice = await prisma.invoice.findFirst({
+      where: { billingPeriodId: period.id, household: { householdCode } },
+      include: { items: { include: { feeType: true } } },
+    });
+    return invoice.items
+      .filter((item) => item.feeType.category === 'MANDATORY')
+      .map((item) => item.feeType.code)
+      .sort();
+  };
+
+  // Lỗi đã biết, issue #55: phát hành bỏ qua hộ đã có hóa đơn chỉ gồm phí bổ sung.
+  test.failing(
+    'IT-ORD-01 nhập bảng kê trước rồi phát hành: hộ vẫn có đủ phí bắt buộc',
+    async () => {
+      const imported = await asAccountant('post', '/api/utilities/import/commit').send({
+        billingPeriodId: period.id,
+        rows: [
+          {
+            apartmentCode: '601',
+            utilityType: 'WATER',
+            oldIndex: 45,
+            newIndex: 58,
+            amount: 130000,
+          },
+        ],
+      });
+      expect(imported.status).toBe(201);
+
+      const res = await generate();
+
+      expect(res.status).toBe(201);
+      expect(await mandatoryCodesOf('HK-601')).toEqual(['MANAGEMENT_FEE', 'SERVICE_FEE']);
+    }
+  );
+
+  test.failing(
+    'IT-ORD-02 tính tiền xe trước rồi phát hành: mọi hộ vẫn có đủ phí bắt buộc',
+    async () => {
+      const parking = await asAccountant(
+        'post',
+        `/api/billing-periods/${period.id}/calculate-parking`
+      ).send({});
+      expect(parking.status).toBe(200);
+
+      const res = await generate();
+
+      expect(res.status).toBe(201);
+      for (const code of ['HK-601', 'HK-K101', 'HK-P3001']) {
+        expect(await mandatoryCodesOf(code)).toEqual(['MANAGEMENT_FEE', 'SERVICE_FEE']);
+      }
+    }
+  );
+
+  // Lỗi đã biết, issue #55: amount null bị ép thành 0.
+  test.failing('IT-UTL-13 số tiền để trống (null) trả 400 và không ghi bảng kê', async () => {
+    const before = await prisma.utilityBill.count();
+
+    const res = await asAccountant('post', '/api/utilities/import/commit').send({
+      billingPeriodId: period.id,
+      rows: [
+        { apartmentCode: '601', utilityType: 'WATER', oldIndex: 45, newIndex: 58, amount: null },
+      ],
+    });
+
+    expect(res.status).toBe(400);
+    expect(await prisma.utilityBill.count()).toBe(before);
+  });
+});
+
 describe('Thống kê và đối soát v2', () => {
   test('IT-V2S-01 tổng hợp gửi xe và thu hộ theo kỳ khớp CSDL', async () => {
     const bills = await prisma.utilityBill.findMany({ where: { billingPeriodId: seed.period.id } });
