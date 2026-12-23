@@ -14,6 +14,29 @@ function success(config) {
   return Promise.resolve({ config, status: 200, data: config.url });
 }
 
+describe('API routing', () => {
+  it.each([
+    ['text/html; charset=UTF-8', new Blob(['<html></html>'])],
+    ['text/plain', '  <!DOCTYPE html><html lang="vi">'],
+  ])('rejects a successful SPA response (%s) without attempting refresh', async (type, data) => {
+    const adapter = vi.fn(async (config) => ({
+      config, status: 200, data, headers: { 'content-type': type },
+    }));
+    apiClient.defaults.adapter = adapter;
+    await expect(apiClient.get('/reports', { responseType: 'blob' })).rejects.toThrow('địa chỉ API');
+    expect(adapter).toHaveBeenCalledOnce();
+  });
+
+  it('preserves genuine CSV downloads', async () => {
+    const data = new Blob(['id,amount']);
+    apiClient.defaults.adapter = async (config) => ({
+      config, status: 200, data, headers: { 'content-type': 'text/csv' },
+    });
+    const report = await apiClient.get('/reports', { responseType: 'blob' });
+    expect(report.data).toBe(data);
+  });
+});
+
 describe('Cookie session recovery', () => {
   it('shares a refresh and replays each original request once', async () => {
     const adapter = vi.fn((config) =>

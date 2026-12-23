@@ -23,6 +23,17 @@ apiClient.interceptors.request.use(
   }
 );
 
+// A misplaced SPA fallback may return index.html with status 200 for an API call.
+// Reject it before a mutation is marked complete or a report is downloaded.
+apiClient.interceptors.response.use((response) => {
+  const mime = response.headers?.['content-type'] ?? '';
+  const html = typeof response.data === 'string' && /^\s*<(?:!doctype\s+html|html)\b/i.test(response.data);
+  if (/^text\/html(?:\s*;|$)/i.test(mime) || html) {
+    throw new Error('Máy chủ trả về trang web thay cho dữ liệu. Hãy kiểm tra địa chỉ API.');
+  }
+  return response;
+});
+
 // Refresh cookies rotate, so concurrent requests must share one refresh.
 let refreshRequest;
 const sessionEndpoints = ['/auth/login', '/auth/logout', '/auth/refresh'];
