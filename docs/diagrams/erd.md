@@ -1,8 +1,8 @@
-# BlueMoon Apartment Management System — Database ERD v2
+# BlueMoon Apartment Management System — Database ERD v2 (Final)
 
-- **Phiên bản:** `v2.0` (Đầy đủ 15 bảng chuẩn 3NF: 13 bảng v1.0 + 2 bảng mở rộng v2.0 kích hoạt ở Sprint 2)
+- **Phiên bản:** `v2.0 Final` (Code Freeze — Đầy đủ 15 bảng chuẩn 3NF: 13 bảng v1.0 + 2 bảng mở rộng v2.0 kích hoạt ở Sprint 2)
 - **Hệ quản trị CSDL:** PostgreSQL + Prisma ORM (`backend/prisma/schema.prisma`)
-- **Migration baseline:** `20261215105454_init`
+- **Migrations:** `20261215105454_init` (baseline) · `20261222120000_unique_active_vehicle_license_plate` (partial unique biển số xe đang gửi) · `20261223094357_tune_composite_indexes` (tối ưu composite index truy vấn nóng)
 - **Dữ liệu mẫu & Reset DB:** `backend/prisma/seed.js` (Seed v2 kỳ thu `2026-10`) & `backend/prisma/resetSeed.js` (`npm --prefix backend run prisma:reset-seed`)
 
 ![BlueMoon Database ERD v2](./erd-v2.png)
@@ -289,22 +289,31 @@ erDiagram
 4. **Khóa sớm 2 bảng v2.0 (`vehicles`, `utility_bills`):**
    - Tích hợp sẵn vào baseline migration `20261215105454_init` từ Tuần 1 để TV2 và TV3 phát triển song song mà không gặp breaking change schema ở Sprint 2.
 
-## 5. Rà soát đồng bộ DB v1.0 & Ma trận Index truy vấn
+## 5. Rà soát đồng bộ DB Production, Ràng buộc Khóa ngoại & Ma trận Index (PR #10)
 
-- **Kết quả kiểm tra đồng bộ (`npx prisma validate` & `npx prisma migrate status`):** Toàn bộ 15 bảng và 15 enums trong `backend/prisma/schema.prisma` khớp hoàn toàn với baseline migration `20261215105454_init`, không phát sinh drift sau khi tích hợp các module v1.0 của TV1 (Auth, Users, Audit Logs), TV2 (Apartments, Households) và TV3 (Fee Strategies).
+- **Kết quả kiểm tra đồng bộ (`npx prisma validate` & `npx prisma migrate status`):** Toàn bộ 15 bảng, 15 enums và 20 quan hệ khóa ngoại trong `backend/prisma/schema.prisma` khớp hoàn toàn với chuỗi migrations production (`20261215105454_init`, `20261222120000_unique_active_vehicle_license_plate`, `20261223094357_tune_composite_indexes`), không phát sinh drift.
+- **Chính sách toàn vẹn khóa ngoại (`onDelete`):**
+  - `Cascade`: Chỉ áp dụng cho bảng phụ thuộc vòng đời trực tiếp (`refresh_tokens.user_id`, `invoice_items.invoice_id`).
+  - `SetNull`: Áp dụng cho liên kết lịch sử/tham chiếu tùy chọn (`audit_logs.actor_id`, `households.head_resident_id`, `resident_histories.recorded_by_id`).
+  - `Restrict`: Áp dụng cho toàn bộ 15 khóa ngoại nghiệp vụ cốt lõi (căn hộ, hộ khẩu, nhân khẩu, kỳ thu, hóa đơn, phiếu thu, phương tiện, thu hộ) nhằm ngăn xóa cứng làm mất dấu vết tài chính và cư trú.
 
-| Bảng | Truy vấn nóng v1.0 | Index đang áp dụng |
+| Bảng | Truy vấn nóng Production | Index đang áp dụng |
 | :--- | :--- | :--- |
 | `users` | Đăng nhập, lọc danh sách BQT theo vai trò & trạng thái | `username` (`UNIQUE`), `email` (`UNIQUE`), `@@index([role, status])` |
 | `refresh_tokens` | Xác minh hash khi refresh, thu hồi phiên của user | `token_hash` (`UNIQUE`), `@@index([userId, isRevoked])`, `@@index([expiresAt])` |
-| `audit_logs` | `GET /api/audit-logs` lọc `actorId`, `action`, `entityType`, khoảng `createdAt` | `@@index([actorId, createdAt])`, `@@index([entityType, entityId])`, `@@index([action, createdAt])` |
+| `audit_logs` | `GET /api/audit-logs` lọc `actorId`, `action`, `entityType`, sắp xếp `createdAt DESC` | `@@index([actorId, createdAt])`, `@@index([entityType, entityId])`, `@@index([action, createdAt])`, `@@index([createdAt])` |
 | `apartments` | Lọc căn hộ theo tầng & trạng thái trống/đang ở | `code` (`UNIQUE`), `@@index([floor, status])` |
-| `households` | Tra cứu hộ khẩu theo căn hộ, trạng thái & chủ hộ | `household_code` (`UNIQUE`), `@@index([apartmentId, status])`, `@@index([headResidentId])` |
-| `residents` | Tìm kiếm theo tên, lọc nhân khẩu đang ở theo hộ | `cccd` (`UNIQUE`), `@@index([householdId, isActive])`, `@@index([fullName])` |
+| `households` | Tra cứu hộ khẩu theo căn hộ, trạng thái & phân trang | `household_code` (`UNIQUE`), `@@index([apartmentId, status])`, `@@index([headResidentId])`, `@@index([status, createdAt])` |
+| `residents` | Tìm kiếm theo tên, lọc nhân khẩu đang ở, xuất biểu mẫu công an | `cccd` (`UNIQUE`), `@@index([householdId, isActive])`, `@@index([isActive, residencyStatus])`, `@@index([fullName])` |
+| `resident_histories` | Tra cứu lịch sử biến động theo nhân khẩu, hộ khẩu & thời gian | `@@index([residentId, changeDate])`, `@@index([householdId, changeDate])`, `@@index([changeDate])`, `@@index([recordedById])` |
+| `temporary_residences` | Lọc hồ sơ tạm trú/tạm vắng theo trạng thái & ngày hết hạn | `@@index([residentId, status])`, `@@index([type, status])`, `@@index([status, endDate])` |
 | `fee_types` | Lọc khoản thu đang hiệu lực theo `category` (`MANDATORY`, `VOLUNTARY`...) | `code` (`UNIQUE`), `@@index([category, isActive])` |
-| `invoices` & `payments` | Tra cứu công nợ theo kỳ thu/hộ, chống thu trùng qua `idempotencyKey` | `@@unique([billingPeriodId, householdId])`, `@@index([householdId, status])`, `idempotency_key` (`UNIQUE`), `@@index([householdId, paymentDate])` |
-| `vehicles` | Đếm số xe đang hoạt động theo hộ khẩu tính phí gửi xe, tra cứu biển số | `@@index([householdId, isActive])`, `@@index([licensePlate])` |
-| `utility_bills` | Ngăn trùng chỉ số Điện/Nước/Internet theo căn hộ & kỳ thu, lọc theo loại dịch vụ | `@@unique([billingPeriodId, apartmentId, utilityType])`, `@@index([billingPeriodId, utilityType])`, `@@index([apartmentId])` |
+| `billing_periods` | Khóa duy nhất tháng/năm, lọc kỳ thu đang mở theo hạn nộp | `code` (`UNIQUE`), `@@unique([year, month])`, `@@index([status, dueDate])` |
+| `invoices` | Tra cứu công nợ theo kỳ thu/hộ & hóa đơn quá hạn | `invoice_code` (`UNIQUE`), `@@unique([billingPeriodId, householdId])`, `@@index([householdId, status])`, `@@index([billingPeriodId, status])`, `@@index([status, dueDate])` |
+| `invoice_items` | Chi tiết dòng phí theo hóa đơn & khoản thu | `@@index([invoiceId])`, `@@index([feeTypeId])` |
+| `payments` | Chống thu trùng `idempotencyKey`, báo cáo thu theo quỹ/trạng thái/ngày | `receipt_code` (`UNIQUE`), `idempotency_key` (`UNIQUE`), `@@index([householdId, paymentDate])`, `@@index([invoiceId])`, `@@index([feeTypeId, status, paymentDate])`, `@@index([status, paymentDate])`, `@@index([collectedById])` |
+| `vehicles` | Đếm xe đang gửi theo hộ/loại xe, chống trùng biển số đang gửi | `@@index([householdId, isActive])`, `@@index([isActive, vehicleType])`, `@@index([licensePlate])`, Partial Unique `UPPER(license_plate) WHERE is_active = true` |
+| `utility_bills` | Ngăn trùng chỉ số theo căn hộ & kỳ thu, lọc theo trạng thái import/billed | `@@unique([billingPeriodId, apartmentId, utilityType])`, `@@index([billingPeriodId, utilityType])`, `@@index([billingPeriodId, status])`, `@@index([apartmentId])` |
 
 ## 6. Chi tiết Mở rộng v2.0 (`vehicles`, `utility_bills`) & Dữ liệu mẫu Seed v2
 
