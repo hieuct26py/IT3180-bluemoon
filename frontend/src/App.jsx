@@ -27,6 +27,8 @@ import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { ParkingFeeSummaryPage } from './pages/ParkingFeeSummaryPage';
 import { UtilityImportPage } from './pages/UtilityImportPage';
 import { UtilityReconciliationPage } from './pages/UtilityReconciliationPage';
+import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
+import { VoidPaymentPage } from './pages/VoidPaymentPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
 
@@ -75,6 +77,10 @@ export function App() {
             path="/reports/authority"
             element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
+
+          <Route path="/payments/history" element={renderProtectedPage(<PaymentHistoryPage />)} />
+          <Route path="/payments/voided" element={renderProtectedPage(<VoidPaymentPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
+          <Route path="/payments/:id/void" element={renderProtectedPage(<VoidPaymentPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
 
           <Route path="/voluntary-campaigns" element={renderProtectedPage(<VoluntaryCampaignPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
           <Route path="/fee-types" element={renderProtectedPage(<FeeTypeListPage />)} />
