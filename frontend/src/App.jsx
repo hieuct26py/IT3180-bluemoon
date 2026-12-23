@@ -15,6 +15,7 @@ import { FeeTypeListPage } from './pages/FeeTypeListPage';
 import { BillingPeriodListPage } from './pages/BillingPeriodListPage';
 import { BillingPeriodDetailPage } from './pages/BillingPeriodDetailPage';
 import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
+import { ReceiptPrintPage } from './pages/ReceiptPrintPage';
 import { FeeRateHistoryPage } from './pages/FeeRateHistoryPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
@@ -83,6 +84,7 @@ export function App() {
           <Route path="/billing-periods" element={renderProtectedPage(<BillingPeriodListPage />)} />
           <Route path="/billing-periods/:id" element={renderProtectedPage(<BillingPeriodDetailPage />)} />
           <Route path="/invoices/:id" element={renderProtectedPage(<InvoiceDetailPage />)} />
+          <Route path="/receipts/:id" element={renderProtectedPage(<ReceiptPrintPage />)} />
 
           {/* Extended Services (v2.0) */}
           <Route path="/vehicles" element={renderProtectedPage(<VehicleManagementPage />)} />
