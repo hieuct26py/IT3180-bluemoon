@@ -1,17 +1,19 @@
 openapi: 3.0.3
 info:
   title: BlueMoon Apartment Management API
-  version: 1.0.0
+  version: 2.0.0
   description: |
     RESTful API Contract cho hệ thống quản lý thu phí và cư dân chung cư BlueMoon (IT3180).
 
-    **Trạng thái:** Đợt 1 đến 3 — Auth, Tài khoản, Audit Log, Căn hộ, Hộ khẩu, Nhân khẩu,
-    Tạm trú/Tạm vắng, Khoản thu, Kỳ thu, Thu phí, Thống kê và Xuất báo cáo (FR-01 đến FR-20, v1.0).
+    **Trạng thái:** v1.0 (FR-01 đến FR-20): Auth, Tài khoản, Audit Log, Căn hộ, Hộ khẩu, Nhân khẩu,
+    Tạm trú/Tạm vắng, Khoản thu, Kỳ thu, Thu phí, Thống kê và Xuất báo cáo.
+    v2.0 (FR-21 đến FR-24): Phương tiện, Tính phí gửi xe, Nhập bảng kê thu hộ và Đối soát thu hộ.
 
     **Quy ước chung**
     - Mọi phản hồi JSON có dạng `{ success, data, meta, error }`.
     - Tên trường dùng `camelCase`, ID là UUID, thời gian theo ISO 8601 (UTC).
-    - Trường chỉ có ngày (`format: date`) dùng dạng `YYYY-MM-DD`, không kèm giờ.
+    - Trường chỉ có ngày: client gửi lên dạng `YYYY-MM-DD` (`format: date`). Phản hồi có thể là `YYYY-MM-DD`
+      hoặc `YYYY-MM-DDT00:00:00.000Z` (cột DATE của PostgreSQL), client chỉ lấy 10 ký tự đầu, không đổi múi giờ.
     - Số tiền là số nguyên VND, không có phần thập phân.
     - API danh sách trả mảng trong `data`, thông tin phân trang trong `meta`.
     - Xác thực bằng cookie HttpOnly, client phải gửi kèm credentials.
@@ -44,6 +46,10 @@ tags:
     description: Thu phí, biên lai và hủy phiếu
   - name: Stats
     description: Thống kê, tra cứu công nợ và xuất báo cáo
+  - name: Vehicles
+    description: Phương tiện gửi xe (v2.0)
+  - name: Utilities
+    description: Nhập bảng kê và thu hộ điện, nước, internet (v2.0)
 security:
   - accessCookie: []
 
@@ -1774,6 +1780,393 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  # ===================== v2.0 (FR-21 đến FR-24) =====================
+
+  /vehicles:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicles
+      summary: Danh sách phương tiện gửi xe
+      description: |
+        FR-21. Sắp xếp xe đang gửi trước, sau đó theo `registeredAt` mới nhất.
+        `search` tìm trong biển số, mã hộ và mã căn hộ. `licensePlate` chỉ tìm trong biển số.
+      x-roles: [ADMIN, ACCOUNTANT, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: householdId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: vehicleType
+          in: query
+          schema: { $ref: '#/components/schemas/VehicleType' }
+        - name: isActive
+          in: query
+          description: '`true` là xe đang gửi, `false` là xe đã ngừng gửi. Bỏ trống thì lấy cả hai'
+          schema: { type: string, enum: ['true', 'false'] }
+        - name: licensePlate
+          in: query
+          schema: { type: string, maxLength: 30 }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Danh sách phương tiện
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Vehicle' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Vehicles]
+      operationId: createVehicle
+      summary: Đăng ký phương tiện cho hộ
+      description: |
+        FR-21. Biển số được viết hoa và bỏ khoảng trắng trước khi lưu, ví dụ `29a1 23456` thành `29A123456`.
+        Một biển số chỉ được có một xe đang gửi. Bỏ trống `registeredAt` thì lấy ngày hiện tại theo giờ Việt Nam.
+        Ghi Audit Log `VEHICLE_REGISTERED`.
+      x-roles: [ADMIN, STAFF]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVehicleRequest' }
+      responses:
+        '201':
+          description: Đã đăng ký phương tiện
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehicleResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Không có hộ khẩu (`HOUSEHOLD_NOT_FOUND`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: |
+            - `HOUSEHOLD_INACTIVE`: hộ không còn ở trạng thái `ACTIVE`.
+            - `DUPLICATE_LICENSE_PLATE`: biển số đang có xe khác gửi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /vehicles/{id}:
+    patch:
+      tags: [Vehicles]
+      operationId: updateVehicle
+      summary: Sửa thông tin phương tiện
+      description: |
+        FR-21. Gửi ít nhất một trường. Không sửa được xe đã ngừng gửi. Ghi Audit Log `VEHICLE_UPDATED`.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateVehicleRequest' }
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehicleResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            - `VEHICLE_ALREADY_UNREGISTERED`: xe đã ngừng gửi.
+            - `DUPLICATE_LICENSE_PLATE`: biển số mới đang có xe khác gửi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    delete:
+      tags: [Vehicles]
+      operationId: unregisterVehicle
+      summary: Ngừng gửi xe
+      description: |
+        FR-21. Xóa mềm: đặt `isActive = false` và ghi `unregisteredAt`, giữ lại bản ghi để tính phí các kỳ trước.
+        Bỏ trống `unregisteredAt` thì lấy ngày hiện tại theo giờ Việt Nam. Ghi Audit Log `VEHICLE_UNREGISTERED`.
+      x-roles: [ADMIN, STAFF]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: unregisteredAt
+          in: query
+          description: Không được trước `registeredAt`
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Đã ngừng gửi xe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehicleResponse' }
+        '400':
+          description: |
+            - `VALIDATION_ERROR`: dữ liệu không hợp lệ.
+            - `INVALID_UNREGISTER_DATE`: `unregisteredAt` trước `registeredAt`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Xe đã ngừng gửi trước đó (`VEHICLE_ALREADY_UNREGISTERED`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /billing-periods/{id}/calculate-parking:
+    post:
+      tags: [Billing]
+      operationId: calculateParkingFees
+      summary: Tính phí gửi xe vào hóa đơn của kỳ
+      description: |
+        FR-22. Với mỗi hộ `ACTIVE` có xe tính phí trong tháng của kỳ, thêm hoặc thay các dòng phí `PARKING`
+        vào hóa đơn của hộ trong một transaction, rồi tính lại `totalAmount`.
+
+        - Đơn giá lấy từ khoản thu `PARKING_MOTORBIKE` và `PARKING_CAR` đang áp dụng.
+        - Xe tính phí trong kỳ: `registeredAt` không sau ngày cuối tháng, `unregisteredAt` trống hoặc không trước ngày đầu tháng.
+        - `proRata = true`: tính theo số ngày gửi trong tháng. Mặc định tính tròn tháng.
+        - Gọi lại nhiều lần không bị cộng trùng, vì dòng phí gửi xe cũ được thay bằng dòng mới.
+        - Ghi Audit Log `PARKING_FEES_CALCULATED`.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalculateParkingRequest' }
+      responses:
+        '200':
+          description: Đã tính phí gửi xe
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ParkingCalculationResult' }
+        '400':
+          description: |
+            - `VALIDATION_ERROR`: dữ liệu không hợp lệ.
+            - `NO_ACTIVE_PARKING_FEE_TYPES`: chưa có khoản `PARKING_MOTORBIKE` hay `PARKING_CAR` đang áp dụng.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Kỳ thu đã chốt sổ (`BILLING_PERIOD_CLOSED`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /utilities/template:
+    get:
+      tags: [Utilities]
+      operationId: downloadUtilityTemplate
+      summary: Tải file mẫu bảng kê điện, nước, internet
+      description: |
+        FR-23. File có dòng tiêu đề `apartmentCode, utilityType, oldIndex, newIndex, amount` và 3 dòng ví dụ.
+        Bản CSV dùng UTF-8 có BOM để Excel đọc đúng tiếng Việt.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - $ref: '#/components/parameters/ExportFormat'
+      responses:
+        '200':
+          description: File mẫu `bluemoon-utility-template.xlsx` hoặc `.csv`
+          headers:
+            Content-Disposition:
+              schema:
+                { type: string, example: attachment; filename="bluemoon-utility-template.xlsx" }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            text/csv:
+              schema: { type: string, description: UTF-8 có BOM }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /utilities/import/preview:
+    post:
+      tags: [Utilities]
+      operationId: previewUtilityImport
+      summary: Kiểm tra bảng kê trước khi phát hành
+      description: |
+        FR-23. Đọc dữ liệu và báo lỗi từng dòng, **không ghi vào CSDL**. Nguồn dữ liệu theo thứ tự ưu tiên:
+        `rows`, rồi `csvContent`, rồi file tải lên (multipart, trường bất kỳ) hoặc `fileBase64`.
+        File `.csv` đọc dạng CSV, còn lại đọc dạng Excel `.xlsx`. Giới hạn 5MB.
+
+        Một dòng bị lỗi khi: thiếu hoặc sai mã căn hộ, `utilityType` không hợp lệ, chỉ số hay số tiền không phải số,
+        trùng (căn hộ, loại dịch vụ) trong cùng file, hoặc đã có bảng kê cùng loại trong kỳ (`duplicate = true`).
+      x-roles: [ADMIN, ACCOUNTANT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreviewUtilityImportRequest' }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [billingPeriodId, file]
+              properties:
+                billingPeriodId: { type: string, format: uuid }
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Kết quả kiểm tra
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/UtilityImportPreview' }
+        '400':
+          description: |
+            - `VALIDATION_ERROR`: dữ liệu không hợp lệ.
+            - `MISSING_IMPORT_DATA`: không gửi `rows`, `csvContent` hay file.
+            - `EMPTY_IMPORT_FILE`: file không có dòng dữ liệu.
+            - `INVALID_EXCEL_FILE`: file Excel hỏng.
+            - `INVALID_MULTIPART`: thiếu boundary trong `Content-Type`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: File lớn hơn 5MB (`FILE_TOO_LARGE`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /utilities/import/commit:
+    post:
+      tags: [Utilities]
+      operationId: commitUtilityImport
+      summary: Phát hành khoản thu hộ điện, nước, internet
+      description: |
+        FR-23. Kiểm tra lại toàn bộ `rows` như bước xem trước, rồi trong một transaction: lưu bảng kê, thêm dòng phí
+        `UTILITY` vào hóa đơn của hộ đang ở căn hộ, tính lại `totalAmount`. Ghi Audit Log `UTILITY_BILLS_COMMITTED`.
+
+        - Còn dòng lỗi thì không ghi gì và trả lỗi kèm `error.details.errors`.
+        - `skipDuplicates = true`: bỏ qua dòng đã có bảng kê trong kỳ thay vì báo lỗi.
+        - Đơn giá lấy từ các khoản `UTILITY` đang áp dụng (`ELECTRICITY`, `WATER`, `INTERNET`).
+      x-roles: [ADMIN, ACCOUNTANT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitUtilityImportRequest' }
+      responses:
+        '201':
+          description: Đã phát hành
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/UtilityImportCommitResult' }
+        '400':
+          description: |
+            - `VALIDATION_ERROR`: dữ liệu không hợp lệ.
+            - `UTILITY_VALIDATION_FAILED`: còn dòng lỗi, xem `error.details.errors`.
+            - `MISSING_UTILITY_FEE_TYPES`: thiếu khoản thu hộ đang áp dụng.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilityImportErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            - `BILLING_PERIOD_CLOSED`: kỳ thu đã chốt sổ.
+            - `DUPLICATE_UTILITY_BILL`: có dòng đã có bảng kê trong kỳ mà không gửi `skipDuplicates`.
+            - `NO_NEW_UTILITY_BILLS`: mọi dòng đều đã có, không còn gì để phát hành.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UtilityImportErrorResponse' }
+
+  /stats/v2-summary:
+    get:
+      tags: [Stats]
+      operationId: getV2Summary
+      summary: Tổng hợp gửi xe và thu hộ
+      description: |
+        FR-24. Số xe đang gửi, tiền phí gửi xe phải thu, đã thu, còn nợ và tổng hợp bảng kê điện, nước, internet.
+        Bỏ trống `billingPeriodId` thì tổng hợp mọi kỳ và `billingPeriod = null`.
+        Tiền thu hộ tách riêng, không cộng vào doanh thu vận hành của BQT.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - name: billingPeriodId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Số liệu tổng hợp
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/V2Summary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/export/utilities:
+    get:
+      tags: [Stats]
+      operationId: exportUtilityReport
+      summary: Xuất báo cáo đối soát thu hộ
+      description: |
+        FR-24. Mỗi bảng kê một dòng: căn hộ, loại dịch vụ, chỉ số cũ, chỉ số mới, số tiền, trạng thái.
+        Số liệu tách riêng với doanh thu vận hành của BQT.
+      x-roles: [ADMIN, ACCOUNTANT]
+      parameters:
+        - name: billingPeriodId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: utilityType
+          in: query
+          schema: { $ref: '#/components/schemas/UtilityType' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/UtilityBillStatus' }
+        - $ref: '#/components/parameters/ExportFormat'
+      responses:
+        '200': { $ref: '#/components/responses/ExportFile' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     accessCookie:
@@ -1966,8 +2359,9 @@ components:
         id: { type: string, format: uuid }
         householdCode: { type: string, maxLength: 30, example: HK-601 }
         status: { $ref: '#/components/schemas/HouseholdStatus' }
-        moveInDate: { type: string, format: date }
-        moveOutDate: { type: string, format: date, nullable: true }
+        moveInDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
+        moveOutDate:
+          { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$', nullable: true }
         apartment:
           type: object
           required: [id, code, floor, areaSqm]
@@ -2016,7 +2410,7 @@ components:
         id: { type: string, format: uuid }
         fullName: { type: string, maxLength: 120 }
         cccd: { type: string, nullable: true, example: '001090000001' }
-        dateOfBirth: { type: string, format: date }
+        dateOfBirth: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
         gender: { $ref: '#/components/schemas/Gender' }
         phone: { type: string, nullable: true }
         relationshipToHead: { type: string, maxLength: 50, example: Vợ }
@@ -2038,7 +2432,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         changeType: { $ref: '#/components/schemas/ResidentChangeType' }
-        changeDate: { type: string, format: date }
+        changeDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
         note: { type: string, nullable: true }
         resident:
           type: object
@@ -2067,8 +2461,9 @@ components:
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/TemporaryResidenceType' }
-        startDate: { type: string, format: date }
-        endDate: { type: string, format: date, nullable: true }
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
+        endDate:
+          { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$', nullable: true }
         address:
           type: string
           maxLength: 255
@@ -2320,7 +2715,12 @@ components:
         name: { type: string, maxLength: 120, example: Kỳ thu tháng 12/2026 }
         year: { type: integer, example: 2026 }
         month: { type: integer, minimum: 1, maximum: 12, example: 12 }
-        dueDate: { type: string, format: date, description: Hạn nộp }
+        dueDate:
+          {
+            type: string,
+            pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$',
+            description: Hạn nộp,
+          }
         status: { $ref: '#/components/schemas/BillingPeriodStatus' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -2381,7 +2781,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/Money' }]
           description: Tổng các phiếu `COMPLETED`. Còn nợ là `totalAmount - paidAmount`
         status: { $ref: '#/components/schemas/InvoiceStatus' }
-        dueDate: { type: string, format: date }
+        dueDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         billingPeriod:
@@ -2644,7 +3044,7 @@ components:
                     year: { type: integer }
                     month: { type: integer }
                     status: { $ref: '#/components/schemas/BillingPeriodStatus' }
-                    dueDate: { type: string, format: date }
+                    dueDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
             voluntaryTotal: { $ref: '#/components/schemas/Money' }
     PeriodStats:
       allOf:
@@ -2669,7 +3069,7 @@ components:
             year: { type: integer }
             month: { type: integer }
             status: { $ref: '#/components/schemas/BillingPeriodStatus' }
-            dueDate: { type: string, format: date }
+            dueDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
             invoiceCount: { type: integer, minimum: 0 }
             paidInvoiceCount: { type: integer, minimum: 0 }
     VoluntaryStats:
@@ -2725,7 +3125,7 @@ components:
         paidAmount: { $ref: '#/components/schemas/Money' }
         remainingAmount: { $ref: '#/components/schemas/Money' }
         status: { type: string, enum: [UNPAID, PARTIAL] }
-        dueDate: { type: string, format: date }
+        dueDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         billingPeriod:
@@ -2737,7 +3137,7 @@ components:
             name: { type: string }
             year: { type: integer }
             month: { type: integer }
-            dueDate: { type: string, format: date }
+            dueDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
         household:
           type: object
           required: [id, householdCode, apartment, headResident]
@@ -2899,6 +3299,397 @@ components:
                 idempotentReplay:
                   type: boolean
                   description: Chỉ có ở `POST /payments`. `true` khi trả lại phiếu đã ghi bằng cùng khóa
+
+    # ===================== v2.0 =====================
+    VehicleType:
+      type: string
+      enum: [MOTORBIKE, CAR]
+    UtilityType:
+      type: string
+      enum: [ELECTRICITY, WATER, INTERNET]
+    UtilityBillStatus:
+      type: string
+      enum: [IMPORTED, BILLED, PAID]
+      description: '`IMPORTED` mới nhập, `BILLED` đã vào hóa đơn, `PAID` hóa đơn đã thu đủ'
+    Vehicle:
+      type: object
+      required:
+        [
+          id,
+          householdId,
+          licensePlate,
+          vehicleType,
+          isActive,
+          registeredAt,
+          unregisteredAt,
+          createdAt,
+          updatedAt,
+          household,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        licensePlate: { type: string, maxLength: 20, example: 29A123456 }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        isActive: { type: boolean, description: '`false` khi đã ngừng gửi xe' }
+        registeredAt: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
+        unregisteredAt:
+          { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$', nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        household:
+          type: object
+          required: [id, householdCode, status, apartmentCode, apartment, headResident]
+          properties:
+            id: { type: string, format: uuid }
+            householdCode: { type: string }
+            status: { $ref: '#/components/schemas/HouseholdStatus' }
+            apartmentCode: { type: string, nullable: true, example: '601' }
+            apartment:
+              type: object
+              nullable: true
+              required: [id, code, floor]
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string }
+                floor: { type: integer }
+            headResident:
+              type: object
+              nullable: true
+              required: [id, fullName]
+              properties:
+                id: { type: string, format: uuid }
+                fullName: { type: string }
+    LicensePlateInput:
+      type: string
+      minLength: 4
+      maxLength: 20
+      pattern: '^[A-Za-z0-9.\- ]+$'
+      description: Viết hoa và bỏ khoảng trắng trước khi kiểm tra, sau đó chỉ gồm chữ, số, `-` và `.`
+      example: 29A-123.45
+    CreateVehicleRequest:
+      type: object
+      required: [householdId, licensePlate, vehicleType]
+      properties:
+        householdId: { type: string, format: uuid }
+        licensePlate: { $ref: '#/components/schemas/LicensePlateInput' }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        registeredAt: { type: string, format: date }
+    UpdateVehicleRequest:
+      type: object
+      minProperties: 1
+      properties:
+        licensePlate: { $ref: '#/components/schemas/LicensePlateInput' }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        registeredAt: { type: string, format: date }
+    VehicleResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [vehicle]
+              properties:
+                vehicle: { $ref: '#/components/schemas/Vehicle' }
+    CalculateParkingRequest:
+      type: object
+      properties:
+        proRata: { type: boolean, default: false, description: Tính theo số ngày gửi trong tháng }
+        recalculate:
+          type: boolean
+          default: true
+          description: Giữ để tương thích, hiện luôn tính lại
+    ParkingCalculationResult:
+      type: object
+      required: [billingPeriod, summary, invoices]
+      properties:
+        billingPeriod: { $ref: '#/components/schemas/BillingPeriod' }
+        summary:
+          type: object
+          required:
+            [
+              processedHouseholds,
+              affectedInvoices,
+              totalMotorbikes,
+              totalCars,
+              totalParkingAmount,
+              proRata,
+            ]
+          properties:
+            processedHouseholds: { type: integer, minimum: 0, description: Số hộ ACTIVE có xe }
+            affectedInvoices: { type: integer, minimum: 0 }
+            totalMotorbikes: { type: integer, minimum: 0 }
+            totalCars: { type: integer, minimum: 0 }
+            totalParkingAmount: { $ref: '#/components/schemas/Money' }
+            proRata: { type: boolean }
+        invoices:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+    UtilityRowInput:
+      type: object
+      required: [apartmentCode, utilityType, amount]
+      properties:
+        rowNumber: { type: integer, minimum: 1, description: Số dòng trong file để báo lỗi }
+        apartmentCode: { type: string, minLength: 1, maxLength: 20, example: '601' }
+        utilityType: { $ref: '#/components/schemas/UtilityType' }
+        oldIndex: { type: number, nullable: true, example: 1200 }
+        newIndex: { type: number, nullable: true, example: 1350 }
+        amount: { type: number, minimum: 0, example: 385000 }
+    PreviewUtilityImportRequest:
+      type: object
+      required: [billingPeriodId]
+      properties:
+        billingPeriodId: { type: string, format: uuid }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/UtilityRowInput' }
+        csvContent: { type: string, description: Nội dung CSV có dòng tiêu đề }
+        fileBase64: { type: string, description: File `.xlsx` hoặc `.csv` mã hóa base64 }
+        fileName: { type: string, maxLength: 255, description: Dùng đuôi file để chọn cách đọc }
+    CommitUtilityImportRequest:
+      type: object
+      required: [billingPeriodId, rows]
+      properties:
+        billingPeriodId: { type: string, format: uuid }
+        rows:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/UtilityRowInput' }
+        skipDuplicates: { type: boolean, default: false }
+    UtilityRowError:
+      type: object
+      required: [rowNumber, apartmentCode, utilityType, messages]
+      properties:
+        rowNumber: { type: integer }
+        apartmentCode: { type: string }
+        utilityType: { type: string }
+        messages:
+          type: array
+          items: { type: string }
+    UtilityPreviewRow:
+      type: object
+      required:
+        [
+          rowNumber,
+          apartmentCode,
+          apartmentId,
+          household,
+          utilityType,
+          oldIndex,
+          newIndex,
+          amount,
+          duplicate,
+          isValid,
+          errors,
+        ]
+      properties:
+        rowNumber: { type: integer }
+        apartmentCode: { type: string }
+        apartmentId: { type: string, format: uuid, nullable: true }
+        household:
+          type: object
+          nullable: true
+          description: Hộ đang ở căn hộ, sẽ nhận dòng phí
+          required: [id, householdCode]
+          properties:
+            id: { type: string, format: uuid }
+            householdCode: { type: string }
+        utilityType: { type: string }
+        oldIndex: { type: number, nullable: true }
+        newIndex: { type: number, nullable: true }
+        amount: { type: number, nullable: true }
+        duplicate: { type: boolean, description: Trùng trong file hoặc đã có bảng kê trong kỳ }
+        isValid: { type: boolean }
+        errors:
+          type: array
+          items: { type: string }
+    UtilityImportPreview:
+      type: object
+      required: [billingPeriod, totalRows, validCount, errorCount, validRows, errors, rows]
+      properties:
+        billingPeriod: { $ref: '#/components/schemas/BillingPeriod' }
+        totalRows: { type: integer, minimum: 0 }
+        validCount: { type: integer, minimum: 0 }
+        errorCount: { type: integer, minimum: 0 }
+        validRows:
+          type: array
+          items: { $ref: '#/components/schemas/UtilityPreviewRow' }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/UtilityRowError' }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/UtilityPreviewRow' }
+    UtilityBill:
+      type: object
+      required:
+        [
+          id,
+          billingPeriodId,
+          apartmentId,
+          utilityType,
+          oldIndex,
+          newIndex,
+          amount,
+          status,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        billingPeriodId: { type: string, format: uuid }
+        apartmentId: { type: string, format: uuid }
+        utilityType: { $ref: '#/components/schemas/UtilityType' }
+        oldIndex: { type: number, nullable: true }
+        newIndex: { type: number, nullable: true }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/UtilityBillStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    UtilityImportCommitResult:
+      type: object
+      required:
+        [
+          billingPeriod,
+          committedCount,
+          skippedDuplicates,
+          affectedInvoices,
+          totalUtilityAmount,
+          utilityBills,
+          invoices,
+        ]
+      properties:
+        billingPeriod: { $ref: '#/components/schemas/BillingPeriod' }
+        committedCount: { type: integer, minimum: 1 }
+        skippedDuplicates: { type: integer, minimum: 0 }
+        affectedInvoices: { type: integer, minimum: 0 }
+        totalUtilityAmount: { $ref: '#/components/schemas/Money' }
+        utilityBills:
+          type: array
+          items: { $ref: '#/components/schemas/UtilityBill' }
+        invoices:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+    UtilityImportErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          properties:
+            error:
+              type: object
+              properties:
+                details:
+                  type: object
+                  properties:
+                    errors:
+                      type: array
+                      items: { $ref: '#/components/schemas/UtilityRowError' }
+    V2Summary:
+      type: object
+      required: [billingPeriod, parking, utilities, items]
+      properties:
+        billingPeriod:
+          type: object
+          nullable: true
+          description: '`null` khi không lọc theo kỳ'
+          required: [id, code, name, year, month, status, dueDate]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            year: { type: integer }
+            month: { type: integer }
+            status: { $ref: '#/components/schemas/BillingPeriodStatus' }
+            dueDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$' }
+        parking:
+          type: object
+          required:
+            [activeVehicles, motorbikeCount, carCount, totalDue, totalCollected, totalOutstanding]
+          properties:
+            activeVehicles: { type: integer, minimum: 0, description: Số xe đang gửi hiện tại }
+            motorbikeCount: { type: integer, minimum: 0 }
+            carCount: { type: integer, minimum: 0 }
+            totalDue:
+              allOf: [{ $ref: '#/components/schemas/Money' }]
+              description: Tổng dòng phí gửi xe trên hóa đơn
+            totalCollected:
+              allOf: [{ $ref: '#/components/schemas/Money' }]
+              description: Hóa đơn thu một phần thì chia theo tỉ lệ đã thu
+            totalOutstanding: { $ref: '#/components/schemas/Money' }
+        utilities:
+          type: object
+          required: [totalAmount, totalCount, byType, byStatus]
+          properties:
+            totalAmount: { $ref: '#/components/schemas/Money' }
+            totalCount: { type: integer, minimum: 0 }
+            byType:
+              type: array
+              description: Luôn đủ 3 loại, kể cả loại chưa có bảng kê
+              items:
+                type: object
+                required:
+                  [
+                    utilityType,
+                    count,
+                    totalAmount,
+                    importedCount,
+                    importedAmount,
+                    billedCount,
+                    billedAmount,
+                    paidCount,
+                    paidAmount,
+                  ]
+                properties:
+                  utilityType: { $ref: '#/components/schemas/UtilityType' }
+                  count: { type: integer, minimum: 0 }
+                  totalAmount: { $ref: '#/components/schemas/Money' }
+                  importedCount: { type: integer, minimum: 0 }
+                  importedAmount: { $ref: '#/components/schemas/Money' }
+                  billedCount: { type: integer, minimum: 0 }
+                  billedAmount: { $ref: '#/components/schemas/Money' }
+                  paidCount: { type: integer, minimum: 0 }
+                  paidAmount: { $ref: '#/components/schemas/Money' }
+            byStatus:
+              type: array
+              description: Luôn đủ 3 trạng thái
+              items:
+                type: object
+                required: [status, count, totalAmount]
+                properties:
+                  status: { $ref: '#/components/schemas/UtilityBillStatus' }
+                  count: { type: integer, minimum: 0 }
+                  totalAmount: { $ref: '#/components/schemas/Money' }
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                id,
+                billingPeriodId,
+                billingPeriodCode,
+                apartmentId,
+                apartmentCode,
+                floor,
+                utilityType,
+                oldIndex,
+                newIndex,
+                amount,
+                status,
+              ]
+            properties:
+              id: { type: string, format: uuid }
+              billingPeriodId: { type: string, format: uuid }
+              billingPeriodCode: { type: string, nullable: true }
+              apartmentId: { type: string, format: uuid }
+              apartmentCode: { type: string, nullable: true }
+              floor: { type: integer, nullable: true }
+              utilityType: { $ref: '#/components/schemas/UtilityType' }
+              oldIndex: { type: number, nullable: true }
+              newIndex: { type: number, nullable: true }
+              amount: { $ref: '#/components/schemas/Money' }
+              status: { $ref: '#/components/schemas/UtilityBillStatus' }
 
     SuccessEnvelope:
       type: object

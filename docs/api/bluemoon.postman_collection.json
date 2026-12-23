@@ -2103,6 +2103,52 @@
             },
             "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-14. Kèm mọi phiếu thu của hóa đơn, kể cả phiếu đã hủy, mới nhất trước."
           }
+        },
+        {
+          "id": "6719e8a2-32ab-4991-a657-e10170541a2c",
+          "name": "Tính phí gửi xe vào hóa đơn của kỳ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proRata\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/billing-periods/:id/calculate-parking",
+              "host": ["{{baseUrl}}"],
+              "path": ["billing-periods", ":id", "calculate-parking"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{billingPeriodId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-22. Với mỗi hộ `ACTIVE` có xe tính phí trong tháng của kỳ, thêm hoặc thay các dòng phí `PARKING`\nvào hóa đơn của hộ trong một transaction, rồi tính lại `totalAmount`.\n\n- Đơn giá lấy từ khoản thu `PARKING_MOTORBIKE` và `PARKING_CAR` đang áp dụng.\n- Xe tính phí trong kỳ: `registeredAt` không sau ngày cuối tháng, `unregisteredAt` trống hoặc không trước ngày đầu tháng.\n- `proRata = true`: tính theo số ngày gửi trong tháng. Mặc định tính tròn tháng.\n- Gọi lại nhiều lần không bị cộng trùng, vì dòng phí gửi xe cũ được thay bằng dòng mới.\n- Ghi Audit Log `PARKING_FEES_CALCULATED`."
+          }
         }
       ]
     },
@@ -2625,6 +2671,410 @@
             },
             "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-20. Theo mẫu Hình 1-1: STT, Căn hộ/Chủ hộ, mỗi quỹ một cột, Tổng cộng, Ký nhận (để trống).\nMỗi hộ có góp một dòng, chỉ tính phiếu `COMPLETED`. Bỏ trống `feeTypeId` thì gồm mọi quỹ."
           }
+        },
+        {
+          "id": "cc7252bb-2e38-4474-acae-27091e9f3469",
+          "name": "Tổng hợp gửi xe và thu hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stats/v2-summary",
+              "host": ["{{baseUrl}}"],
+              "path": ["stats", "v2-summary"],
+              "query": [
+                {
+                  "key": "billingPeriodId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-24. Số xe đang gửi, tiền phí gửi xe phải thu, đã thu, còn nợ và tổng hợp bảng kê điện, nước, internet.\nBỏ trống `billingPeriodId` thì tổng hợp mọi kỳ và `billingPeriod = null`.\nTiền thu hộ tách riêng, không cộng vào doanh thu vận hành của BQT."
+          }
+        },
+        {
+          "id": "bbbdf7b7-7d5b-46c2-a20b-68025105f8e5",
+          "name": "Xuất báo cáo đối soát thu hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Trả 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/export/utilities",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "export", "utilities"],
+              "query": [
+                {
+                  "key": "billingPeriodId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "utilityType",
+                  "value": "",
+                  "description": "Giá trị: ELECTRICITY, WATER, INTERNET",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Giá trị: IMPORTED, BILLED, PAID",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "xlsx",
+                  "description": "Giá trị: xlsx, csv",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-24. Mỗi bảng kê một dòng: căn hộ, loại dịch vụ, chỉ số cũ, chỉ số mới, số tiền, trạng thái.\nSố liệu tách riêng với doanh thu vận hành của BQT."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vehicles",
+      "description": "Phương tiện gửi xe (v2.0)",
+      "item": [
+        {
+          "id": "caa07a26-9a9c-4343-a361-235fb083d7e0",
+          "name": "Danh sách phương tiện gửi xe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));",
+                  "const first = pm.response.json().data?.[0];",
+                  "if (first) pm.collectionVariables.set('vehicleId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/vehicles",
+              "host": ["{{baseUrl}}"],
+              "path": ["vehicles"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "householdId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "vehicleType",
+                  "value": "",
+                  "description": "Giá trị: MOTORBIKE, CAR",
+                  "disabled": true
+                },
+                {
+                  "key": "isActive",
+                  "value": "",
+                  "description": "`true` là xe đang gửi, `false` là xe đã ngừng gửi. Bỏ trống thì lấy cả hai Giá trị: true, false",
+                  "disabled": true
+                },
+                {
+                  "key": "licensePlate",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT, STAFF\n\nFR-21. Sắp xếp xe đang gửi trước, sau đó theo `registeredAt` mới nhất.\n`search` tìm trong biển số, mã hộ và mã căn hộ. `licensePlate` chỉ tìm trong biển số."
+          }
+        },
+        {
+          "id": "6de339e4-512c-4e54-a3b1-705f0bf3a1a4",
+          "name": "Đăng ký phương tiện cho hộ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"householdId\": \"{{householdId}}\",\n  \"licensePlate\": \"30K-999.88\",\n  \"vehicleType\": \"MOTORBIKE\",\n  \"registeredAt\": \"2026-12-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/vehicles",
+              "host": ["{{baseUrl}}"],
+              "path": ["vehicles"]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-21. Biển số được viết hoa và bỏ khoảng trắng trước khi lưu, ví dụ `29a1 23456` thành `29A123456`.\nMột biển số chỉ được có một xe đang gửi. Bỏ trống `registeredAt` thì lấy ngày hiện tại theo giờ Việt Nam.\nGhi Audit Log `VEHICLE_REGISTERED`."
+          }
+        },
+        {
+          "id": "69d06166-5bbd-4d86-a6e9-460391271ca7",
+          "name": "Sửa thông tin phương tiện",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleType\": \"CAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/vehicles/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["vehicles", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{vehicleId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-21. Gửi ít nhất một trường. Không sửa được xe đã ngừng gửi. Ghi Audit Log `VEHICLE_UPDATED`."
+          }
+        },
+        {
+          "id": "d1f796b8-a59b-4ce8-a5b3-60c1c40fd7d7",
+          "name": "Ngừng gửi xe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/vehicles/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["vehicles", ":id"],
+              "query": [
+                {
+                  "key": "unregisteredAt",
+                  "value": "",
+                  "description": "Không được trước `registeredAt`",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{vehicleId}}"
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, STAFF\n\nFR-21. Xóa mềm: đặt `isActive = false` và ghi `unregisteredAt`, giữ lại bản ghi để tính phí các kỳ trước.\nBỏ trống `unregisteredAt` thì lấy ngày hiện tại theo giờ Việt Nam. Ghi Audit Log `VEHICLE_UNREGISTERED`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Utilities",
+      "description": "Nhập bảng kê và thu hộ điện, nước, internet (v2.0)",
+      "item": [
+        {
+          "id": "98696514-17c5-40a2-a19a-8e3716c60204",
+          "name": "Tải file mẫu bảng kê điện, nước, internet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Trả 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/template",
+              "host": ["{{baseUrl}}"],
+              "path": ["utilities", "template"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "xlsx",
+                  "description": "Giá trị: xlsx, csv",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-23. File có dòng tiêu đề `apartmentCode, utilityType, oldIndex, newIndex, amount` và 3 dòng ví dụ.\nBản CSV dùng UTF-8 có BOM để Excel đọc đúng tiếng Việt."
+          }
+        },
+        {
+          "id": "6623b347-3fc2-499b-a30a-6d5d4a27e067",
+          "name": "Kiểm tra bảng kê trước khi phát hành",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingPeriodId\": \"{{billingPeriodId}}\",\n  \"rows\": [\n    {\n      \"apartmentCode\": \"601\",\n      \"utilityType\": \"ELECTRICITY\",\n      \"oldIndex\": 1200,\n      \"newIndex\": 1350,\n      \"amount\": 385000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/utilities/import/preview",
+              "host": ["{{baseUrl}}"],
+              "path": ["utilities", "import", "preview"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-23. Đọc dữ liệu và báo lỗi từng dòng, **không ghi vào CSDL**. Nguồn dữ liệu theo thứ tự ưu tiên:\n`rows`, rồi `csvContent`, rồi file tải lên (multipart, trường bất kỳ) hoặc `fileBase64`.\nFile `.csv` đọc dạng CSV, còn lại đọc dạng Excel `.xlsx`. Giới hạn 5MB.\n\nMột dòng bị lỗi khi: thiếu hoặc sai mã căn hộ, `utilityType` không hợp lệ, chỉ số hay số tiền không phải số,\ntrùng (căn hộ, loại dịch vụ) trong cùng file, hoặc đã có bảng kê cùng loại trong kỳ (`duplicate = true`)."
+          }
+        },
+        {
+          "id": "88745dcc-690c-45ed-a37b-482b4573009c",
+          "name": "Phát hành khoản thu hộ điện, nước, internet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Đúng khung phản hồi', () => pm.expect(pm.response.json()).to.include.keys('success', 'data', 'meta', 'error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingPeriodId\": \"{{billingPeriodId}}\",\n  \"rows\": [\n    {\n      \"apartmentCode\": \"601\",\n      \"utilityType\": \"ELECTRICITY\",\n      \"oldIndex\": 1200,\n      \"newIndex\": 1350,\n      \"amount\": 385000\n    }\n  ],\n  \"skipDuplicates\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/utilities/import/commit",
+              "host": ["{{baseUrl}}"],
+              "path": ["utilities", "import", "commit"]
+            },
+            "description": "**Vai trò:** ADMIN, ACCOUNTANT\n\nFR-23. Kiểm tra lại toàn bộ `rows` như bước xem trước, rồi trong một transaction: lưu bảng kê, thêm dòng phí\n`UTILITY` vào hóa đơn của hộ đang ở căn hộ, tính lại `totalAmount`. Ghi Audit Log `UTILITY_BILLS_COMMITTED`.\n\n- Còn dòng lỗi thì không ghi gì và trả lỗi kèm `error.details.errors`.\n- `skipDuplicates = true`: bỏ qua dòng đã có bảng kê trong kỳ thay vì báo lỗi.\n- Đơn giá lấy từ các khoản `UTILITY` đang áp dụng (`ELECTRICITY`, `WATER`, `INTERNET`)."
+          }
         }
       ]
     }
@@ -2676,6 +3126,10 @@
     },
     {
       "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
       "value": ""
     }
   ]
