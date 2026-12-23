@@ -1,42 +1,17 @@
 const express = require('express');
-const rateLimit = require('express-rate-limit');
 const { login, logout, refresh, me, changePassword } = require('../controllers/auth.controller');
 const { authenticate, verifyActiveUser } = require('../middlewares/authMiddleware');
+const { createAuthRateLimiter } = require('../middlewares/security');
 const { validateRequest } = require('../middlewares/validateRequest');
 const { loginBodySchema, changePasswordBodySchema } = require('../validators/auth.validator');
 
 const router = express.Router();
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 15,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    data: null,
-    meta: null,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Bạn đã gửi quá nhiều yêu cầu xác thực, vui lòng thử lại sau ít phút.',
-    },
-  },
-});
+const authLimiter = createAuthRateLimiter();
 
-const refreshLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+const refreshLimiter = createAuthRateLimiter({
   max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    data: null,
-    meta: null,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Bạn đã gửi quá nhiều yêu cầu làm mới phiên, vui lòng thử lại sau ít phút.',
-    },
-  },
+  errorMessage: 'Bạn đã gửi quá nhiều yêu cầu làm mới phiên, vui lòng thử lại sau ít phút.',
 });
 
 router.post('/login', authLimiter, validateRequest({ body: loginBodySchema }), login);
