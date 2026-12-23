@@ -212,4 +212,4 @@ Ngày 23/12/2026 đã bù 4 khoảng trống ở bản đầu bằng 20 ca mới
 | 3   | ~~Tạo GitHub Issue cho 7 lỗi~~ Xong 24/12    | Đã thay mã lỗi bằng issue #80 → #86                               | —                                                 |
 | 4   | Lỗi được sửa                                 | `Lỗi` thành `Đạt`, đổi `test.failing` thành `test`                | TV1, TV2, TV3                                     |
 | 5   | Kiểm tra trên bản deploy                     | NFR-06 (TC-UI-08), NFR-10                                         | Link Vercel + Render                              |
-| 6   | Chốt số liệu sau code freeze                 | Mục 1, 6: chạy lại toàn bộ test trên `main`                       | Giờ code freeze                                   |
+| 6   | Chốt số liệu sau code freeze                 | Mục 1, 6: chạy lại toàn bộ test trên `main`                       | Code freeze 24:00 ngày 24/12/2026                 |

@@ -18,7 +18,7 @@ Mỗi lần có PR merge, TV6 cập nhật cột Trạng thái. Trước khi n�
 | --: | --------------------- | ---------------------------------------------------------------------- | ------- | :--------: | ------------------------------------------------------------------------------------------------------------ |
 |   1 | Product Vision, SRS   | `docs/PRODUCT_VISION.md`, `docs/SRS.md`                                | TV2     |     ✅     | SRS còn ghi 59 API, số đúng là 61 + health (vấn đề số 6 trong `docs/USER_STORIES.md`)                        |
 |   2 | Product Backlog       | `docs/PRODUCT_BACKLOG.md`                                              | TV5     |     ✅     |                                                                                                              |
-|   3 | Sprint Backlogs       | `docs/sprint-1/SPRINT1_BACKLOG.md`, `docs/sprint-2/SPRINT2_BACKLOG.md` | TV6     |     🔄     | Sprint 2 ở PR #75. Ngày bắt đầu và ngày Sprint Review của cả 2 Sprint còn để `__/__/2026`                    |
+|   3 | Sprint Backlogs       | `docs/sprint-1/SPRINT1_BACKLOG.md`, `docs/sprint-2/SPRINT2_BACKLOG.md` | TV6     |     🔄     | Sprint 2 và ngày của cả 2 Sprint ở PR #75: S1 15/12 → 20/12, S2 21/12 → 25/12/2026                           |
 |   4 | User Stories          | `docs/USER_STORIES.md`                                                 | TV6     |     🔄     | Cập nhật trạng thái v2 (US-46 → 55) ở PR #75                                                                 |
 |   5 | Prototype / Wireframe | `docs/wireframes/`                                                     | TV4     |     ⚠️     | 14 màn của TV4 đã có trên `main` (PR #73). Thiếu 14 màn còn lại của TV5 (Cư dân, Thống kê, v2) và link Figma |
 | 6.1 | Use Case Diagram      | `docs/diagrams/use-cases.md`, `01…04-*.puml/.svg`                      | TV4     |     ✅     |                                                                                                              |
@@ -43,7 +43,7 @@ Mỗi lần có PR merge, TV6 cập nhật cột Trạng thái. Trước khi n�
 | 9.1 | Test Execution Report | `tests/reports/`                                                                                 | TV6       |     ⬜     | E2E đã có kết quả. Chờ kết quả chạy thủ công                                                                                        |
 | 9.2 | Bug Report            | `tests/reports/`                                                                                 | TV6       |     ⬜     | 8 lỗi đều có ca tự động tái hiện và GitHub Issue: #55, #80 → #86. Còn viết file Bug Report                                          |
 | 9.3 | Evidence              | `tests/reports/`                                                                                 | TV6       |     ⬜     | Ảnh CI xanh, log Supertest, Vitest, ảnh chạy thủ công và E2E                                                                        |
-| 9.4 | Regression Checklist  | `tests/reports/`                                                                                 | TV6       |     ⬜     | Chạy sau code freeze                                                                                                                |
+| 9.4 | Regression Checklist  | `tests/reports/`                                                                                 | TV6       |     ⬜     | Chạy sau code freeze (24:00 ngày 24/12/2026)                                                                                        |
 
 ## 3. Sản phẩm và nghiệm thu
 
@@ -77,8 +77,8 @@ PR #70 → #73 của TV4 đã merge ngày 23/12/2026.
 
 ## 5. Việc cần cả nhóm chốt
 
-1. Ngày Sprint 1 Review, Sprint 2 Review và giờ code freeze.
+1. ~~Ngày Sprint và giờ code freeze~~ Đã chốt: code freeze 24:00 ngày 24/12/2026, nộp sản phẩm 25/12/2026.
 2. Link deploy Vercel + Render, seed trên Supabase.
 3. Người tổng hợp slide bảo vệ (S2-42).
-4. Lỗi nào sửa trước code freeze: #81 (TV1), #82, #83, #84 (TV2), #55, #80, #85, #86 (TV3).
+4. Lỗi nào sửa trước code freeze (ưu tiên #85, #86, #80, #83): #81 (TV1), #82, #83, #84 (TV2), #55, #80, #85, #86 (TV3).
 5. Wireframe 14 màn của TV5.
