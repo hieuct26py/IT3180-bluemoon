@@ -1,4 +1,5 @@
 import {
+  HeartHandshake,
   Tags,
   CalendarDays,
   Building,
@@ -90,6 +91,7 @@ export const NAV_GROUPS = [
   {
     group: 'Tài chính',
     items: [
+      { label: 'Quỹ tự nguyện', to: '/voluntary-campaigns', icon: HeartHandshake, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
       { label: 'Kỳ thu và hóa đơn', to: '/billing-periods', icon: CalendarDays, allowedRoles: ALL_ROLES },
     ],
