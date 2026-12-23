@@ -55,7 +55,7 @@ function authenticate(req, _res, next) {
  * Chặn tài khoản bị Soft-Disable, chặn Access Token cấp trước passwordChangedAt và đồng bộ role mới nhất từ DB.
  */
 function createVerifyActiveUser(userRepository = new PrismaUserRepository()) {
-  return async (req, _res, next) => {
+  return async function verifyActiveUserMiddleware(req, _res, next) {
     try {
       if (!req.user || !req.user.sub) {
         return next(new AppError(401, 'UNAUTHORIZED', 'Không tìm thấy thông tin xác thực'));
@@ -99,9 +99,12 @@ const verifyActiveUser = createVerifyActiveUser();
  * Middleware phân quyền RBAC theo vai trò (ADMIN, ACCOUNTANT, STAFF).
  */
 function requireRole(...roles) {
-  const allowedRoles = roles.map((role) => String(role).toUpperCase());
+  const allowedRoles = roles.map((role) => String(role).trim().toUpperCase()).filter(Boolean);
+  if (allowedRoles.length === 0) {
+    throw new Error('requireRole requires at least one allowed role');
+  }
 
-  return (req, _res, next) => {
+  function requireRoleGuard(req, _res, next) {
     if (!req.user) {
       return next(new AppError(401, 'UNAUTHORIZED', 'Chưa xác thực người dùng'));
     }
@@ -112,7 +115,10 @@ function requireRole(...roles) {
     }
 
     return next();
-  };
+  }
+
+  requireRoleGuard.allowedRoles = Object.freeze([...allowedRoles]);
+  return requireRoleGuard;
 }
 
 module.exports = {
