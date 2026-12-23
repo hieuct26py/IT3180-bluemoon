@@ -26,7 +26,21 @@ function buildTokenPayload(user) {
   return {
     sub: user.id,
     role: String(user.role || 'STAFF').toUpperCase(),
+    iatMs: Date.now(),
   };
+}
+
+/**
+ * Lấy thời điểm phát hành token theo mili giây (ưu tiên claim iatMs, fallback iat * 1000).
+ */
+function getTokenIssuedAtMs(decoded) {
+  if (typeof decoded?.iatMs === 'number' && Number.isFinite(decoded.iatMs)) {
+    return decoded.iatMs;
+  }
+  if (typeof decoded?.iat === 'number' && Number.isFinite(decoded.iat)) {
+    return decoded.iat * 1000;
+  }
+  return 0;
 }
 
 /**
@@ -106,6 +120,7 @@ module.exports = {
   verifyAccessToken,
   verifyRefreshToken,
   hashTokenSha256,
+  getTokenIssuedAtMs,
   getCookieOptions,
   setAuthCookies,
   clearAuthCookies,
