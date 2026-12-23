@@ -2352,7 +2352,6 @@ components:
         - moveOutDate
         - apartment
         - headResident
-        - memberCount
         - createdAt
         - updatedAt
       properties:
@@ -2378,7 +2377,12 @@ components:
             id: { type: string, format: uuid }
             fullName: { type: string }
             phone: { type: string, nullable: true }
-        memberCount: { type: integer, minimum: 0, description: Số nhân khẩu đang thuộc hộ }
+        _count:
+          type: object
+          description: Chỉ có ở `GET /households`
+          required: [residents]
+          properties:
+            residents: { type: integer, minimum: 0, description: Số nhân khẩu đang thuộc hộ }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     HouseholdDetail:
@@ -2488,10 +2492,44 @@ components:
         generatedAt: { type: string, format: date-time }
         households:
           type: array
-          items: { $ref: '#/components/schemas/HouseholdDetail' }
+          description: Chỉ gồm hộ còn ít nhất một nhân khẩu thỏa bộ lọc
+          items: { $ref: '#/components/schemas/AuthorityExportHousehold' }
         temporaryResidences:
           type: array
           items: { $ref: '#/components/schemas/TemporaryResidence' }
+
+    AuthorityExportHousehold:
+      type: object
+      required:
+        [
+          id,
+          householdCode,
+          status,
+          moveInDate,
+          moveOutDate,
+          apartment,
+          headResident,
+          memberCount,
+          residents,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        householdCode: { type: string }
+        status: { $ref: '#/components/schemas/HouseholdStatus' }
+        moveInDate: { $ref: '#/components/schemas/Household/properties/moveInDate' }
+        moveOutDate: { $ref: '#/components/schemas/Household/properties/moveOutDate' }
+        apartment: { $ref: '#/components/schemas/Household/properties/apartment' }
+        headResident: { $ref: '#/components/schemas/Household/properties/headResident' }
+        memberCount: { type: integer, minimum: 0, description: Số nhân khẩu được xuất của hộ }
+        residents:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Resident'
+              - type: object
+                required: [isHead]
+                properties:
+                  isHead: { type: boolean }
 
     CccdInput:
       type: string
