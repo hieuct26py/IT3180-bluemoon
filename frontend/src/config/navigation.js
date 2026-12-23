@@ -11,6 +11,7 @@ import {
   Home,
   LayoutDashboard,
   ParkingSquare,
+  ReceiptText,
   Scale,
   ScrollText,
   SearchCheck,
@@ -96,6 +97,7 @@ export const NAV_GROUPS = [
       { label: 'Quỹ tự nguyện', to: '/voluntary-campaigns', icon: HeartHandshake, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
       { label: 'Kỳ thu và hóa đơn', to: '/billing-periods', icon: CalendarDays, allowedRoles: ALL_ROLES },
+      { label: 'Lịch sử thu', to: '/payments/history', icon: ReceiptText, allowedRoles: ALL_ROLES },
     ],
   },
   {
