@@ -115,7 +115,7 @@ test('E2E-04 nhập bảng kê thu hộ, kiểm tra trước, phát hành, thu h
   });
 });
 
-// Lỗi đã biết BUG-E2E-01: thu đủ hóa đơn nhưng bảng kê thu hộ vẫn ở BILLED, không chuyển PAID,
+// Lỗi đã biết BUG-E2E-01 (issue #80): thu đủ hóa đơn nhưng bảng kê thu hộ vẫn ở BILLED, không chuyển PAID,
 // nên mục "Đã thu hộ xong" trên màn đối soát luôn bằng 0. Sửa xong ca này báo đỏ, bỏ test.fail.
 test('E2E-04b sau khi thu hộ, bảng kê chuyển trạng thái đã thu (BUG-E2E-01)', async ({ page }) => {
   test.fail();

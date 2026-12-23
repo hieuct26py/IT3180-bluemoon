@@ -8,7 +8,7 @@
 | `specs/flow2-billing.spec.cjs`   | E2E-02  | ACCOUNTANT tạo kỳ thu → phát hành → thu một phần, bấm xác nhận 2 lần → thu nốt → hủy phiếu → chốt sổ → xuất sổ → Dashboard | US-30, 31, 33, 34, 35, 37, 39, 41, 44 |
 | `specs/flow3-parking.spec.cjs`   | E2E-03  | STAFF đăng ký xe → ACCOUNTANT phát hành kỳ, tính phí gửi xe → thu gộp một lần                                              | US-46, 48, 49, 53                     |
 | `specs/flow4-utilities.spec.cjs` | E2E-04  | Tải mẫu → tải lên bảng kê → xem trước → xác nhận phát hành → thu hộ → đối soát, xuất bảng đối soát                         | US-50, 51, 52, 53, 54, 55             |
-| `specs/flow4-utilities.spec.cjs` | E2E-04b | Bảng kê chuyển "đã thu hộ" sau khi hóa đơn thu đủ. **Lỗi đã biết BUG-E2E-01**, giữ bằng `test.fail()`                      | US-54                                 |
+| `specs/flow4-utilities.spec.cjs` | E2E-04b | Bảng kê chuyển "đã thu hộ" sau khi hóa đơn thu đủ. **Lỗi đã biết BUG-E2E-01 (issue #80)**, giữ bằng `test.fail()`          | US-54                                 |
 
 Mỗi bước chính có kiểm tra dữ liệu (số tiền hóa đơn, số phiếu, nội dung file Excel, số trên Dashboard) và chụp ảnh làm bằng chứng.
 
@@ -46,6 +46,6 @@ Khi có `E2E_BASE_URL`, test không khởi động server cục bộ và không 
 
 ## Lỗi đã biết
 
-| Mã         | Ca      | Mô tả                                                                                                                                 | Phụ trách |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| BUG-E2E-01 | E2E-04b | Hóa đơn đã thu đủ nhưng bảng kê thu hộ vẫn `BILLED`, không có code chuyển sang `PAID`. Màn đối soát luôn báo "Đã thu hộ xong" bằng 0. | TV3       |
+| Mã               | Ca      | Mô tả                                                                                                                                 | Phụ trách |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| BUG-E2E-01 (#80) | E2E-04b | Hóa đơn đã thu đủ nhưng bảng kê thu hộ vẫn `BILLED`, không có code chuyển sang `PAID`. Màn đối soát luôn báo "Đã thu hộ xong" bằng 0. | TV3       |
