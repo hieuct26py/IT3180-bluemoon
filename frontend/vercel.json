@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node scripts/check-vercel.mjs && npm run build",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
