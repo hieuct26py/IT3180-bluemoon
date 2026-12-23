@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const { AuthService } = require('../../../src/services/auth.service');
+const { AuthService, INVALID_CREDENTIALS_MESSAGE } = require('../../../src/services/auth.service');
 const {
   hashTokenSha256,
   signRefreshToken,
@@ -83,31 +83,34 @@ describe('AuthService', () => {
   test('2. login uniformly rejects unknown user, wrong password, and DISABLED user with 401 INVALID_CREDENTIALS', async () => {
     const deps = makeDeps();
     const service = new AuthService(deps);
+    const compareSpy = jest.spyOn(bcrypt, 'compare');
+
+    const expectedError = {
+      statusCode: 401,
+      code: 'INVALID_CREDENTIALS',
+      message: INVALID_CREDENTIALS_MESSAGE,
+      details: undefined,
+    };
 
     deps.userRepository.findByUsername.mockResolvedValueOnce(null);
     await expect(
       service.login({ username: 'ghost', password: 'Password@123' })
-    ).rejects.toMatchObject({
-      statusCode: 401,
-      code: 'INVALID_CREDENTIALS',
-    });
+    ).rejects.toMatchObject(expectedError);
+    expect(compareSpy).toHaveBeenCalledTimes(1);
 
     deps.userRepository.findByUsername.mockResolvedValueOnce(makeUser());
     await expect(
       service.login({ username: 'admin', password: 'WrongPassword' })
-    ).rejects.toMatchObject({
-      statusCode: 401,
-      code: 'INVALID_CREDENTIALS',
-    });
+    ).rejects.toMatchObject(expectedError);
+    expect(compareSpy).toHaveBeenCalledTimes(2);
 
     deps.userRepository.findByUsername.mockResolvedValueOnce(makeUser({ status: 'DISABLED' }));
     await expect(
       service.login({ username: 'admin', password: 'Password@123' })
-    ).rejects.toMatchObject({
-      statusCode: 401,
-      code: 'INVALID_CREDENTIALS',
-    });
+    ).rejects.toMatchObject(expectedError);
+    expect(compareSpy).toHaveBeenCalledTimes(3);
 
+    compareSpy.mockRestore();
     expect(deps.refreshTokenRepository.create).not.toHaveBeenCalled();
   });
 

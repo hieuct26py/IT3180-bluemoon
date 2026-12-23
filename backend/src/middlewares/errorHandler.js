@@ -35,6 +35,24 @@ function errorHandler(err, req, res, _next) {
     return sendError(res, 400, 'VALIDATION_ERROR', 'Dữ liệu đầu vào không hợp lệ', err.flatten());
   }
 
+  if (err?.type === 'entity.too.large' || err?.status === 413 || err?.statusCode === 413) {
+    return sendError(
+      res,
+      413,
+      'PAYLOAD_TOO_LARGE',
+      'Kích thước dữ liệu gửi lên vượt quá giới hạn cho phép (tối đa 1MB).'
+    );
+  }
+
+  if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && err?.status === 400)) {
+    return sendError(
+      res,
+      400,
+      'INVALID_JSON',
+      'Định dạng JSON trong phần thân yêu cầu không hợp lệ.'
+    );
+  }
+
   // Ánh xạ lỗi Prisma sang mã HTTP và thông báo thân thiện
   if (err?.code === 'P2002') {
     const target = Array.isArray(err.meta?.target) ? err.meta.target.join(', ') : err.meta?.target;
