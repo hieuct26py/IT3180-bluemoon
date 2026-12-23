@@ -48,7 +48,7 @@ function formatRate(fee: Fee) {
 
 export function FeeTypeListPage() {
   const { admin, canCollect } = useFinanceRole();
-  const { table, filter, refresh } = useFinanceList(api.fees);
+  const { table, filter, filters, resetFilters, refresh } = useFinanceList(api.fees);
   const [selected, setSelected] = useState<Fee | null>(null);
   const { busy, error, setError, run, toast } = useAction();
   const open = (fee: Fee) => {
@@ -150,6 +150,7 @@ export function FeeTypeListPage() {
         <FormField
           as="select"
           label="Nhóm khoản thu"
+          value={String(filters.category ?? '')}
           onChange={(e) => filter('category', e.target.value)}
         >
           <option value="">Tất cả nhóm</option>
@@ -159,11 +160,24 @@ export function FeeTypeListPage() {
             </option>
           ))}
         </FormField>
-        <FormField as="select" label="Áp dụng" onChange={(e) => filter('isActive', e.target.value)}>
+        <FormField
+          as="select"
+          label="Áp dụng"
+          value={String(filters.isActive ?? '')}
+          onChange={(e) => filter('isActive', e.target.value)}
+        >
           <option value="">Mọi trạng thái</option>
           <option value="true">Đang áp dụng</option>
           <option value="false">Đã ngừng</option>
         </FormField>
+        <button
+          type="button"
+          onClick={resetFilters}
+          disabled={!filters.category && !filters.isActive && !filters.search}
+          className="self-end rounded-lg px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:text-slate-400"
+        >
+          Xóa bộ lọc
+        </button>
       </div>
       <div className="max-sm:[&_thead]:sr-only max-sm:[&_tbody_tr]:grid max-sm:[&_tbody_tr]:grid-cols-2
         max-sm:[&_tbody_tr]:py-3 max-sm:[&_td]:py-1 max-sm:[&_td:nth-child(-n+2)]:col-span-2

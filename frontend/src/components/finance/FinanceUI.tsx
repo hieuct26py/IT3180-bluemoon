@@ -160,5 +160,9 @@ export function useFinanceList<T>(load: ListLoader<T>, fixed: Query = {}) {
       },
     },
   };
-  return { table, refresh, filter, filters, total: data?.total };
+  function resetFilters() {
+    setFilters({});
+    setPage(1);
+  }
+  return { table, refresh, filter, filters, resetFilters, total: data?.total };
 }
