@@ -159,7 +159,7 @@ export function Layout({ children }) {
         </dialog>
 
         <main className="flex-1 p-4 sm:p-6 min-w-0 w-full">
-          <Breadcrumbs groups={visibleGroups} />
+          <Breadcrumbs groups={visibleGroups} role={user?.role} />
           {children}
         </main>
       </div>

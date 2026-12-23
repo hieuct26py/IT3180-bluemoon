@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { Layout } from '../../components/Layout';
 import * as auth from '../../context/AuthContext';
 
@@ -35,6 +36,40 @@ describe('Navigation', () => {
     expect(within(path).getByText('Chi tiết hộ khẩu')).toHaveAttribute('aria-current', 'page');
     expect(path).not.toHaveTextContent('123');
   });
+
+  it('links the price history back to fees only for administrators', () => {
+    show('/fee-types/history', 'ADMIN');
+    const path = screen.getByRole('navigation', { name: 'Đường dẫn' });
+    expect(within(path).getByRole('link', { name: 'Khoản thu' })).toHaveAttribute('href', '/fee-types');
+    expect(within(path).getByText('Lịch sử đơn giá')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it.each([
+    ['/billing-periods/abc', '/billing-periods', 'Chi tiết kỳ thu'],
+    ['/invoices/abc', '/billing-periods', 'Chi tiết hóa đơn'],
+    ['/receipts/abc', '/payments/history', 'Biên lai'],
+    ['/payments/abc/void', '/payments/history', 'Hủy phiếu thu'],
+    ['/payments/voided', '/payments/history', 'Phiếu đã hủy'],
+  ])('links %s to its visible list without displaying an internal ID', (url, to, label) => {
+    const groups = [{ items: [{ to, label: 'Danh sách' }] }];
+    render(<MemoryRouter initialEntries={[url]}>
+      <Breadcrumbs groups={groups} role="ACCOUNTANT" />
+    </MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Danh sách' })).toHaveAttribute('href', to);
+    expect(screen.getByText(label)).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('navigation')).not.toHaveTextContent('abc');
+  });
+
+  it.each(['/fee-types/history', '/payments/abc/void', '/payments/voided'])(
+    'omits restricted breadcrumbs on %s for staff even with the parent link',
+    (url) => {
+      const groups = [{ items: [{ to: '/fee-types' }, { to: '/payments/history' }] }];
+      render(<MemoryRouter initialEntries={[url]}>
+        <Breadcrumbs groups={groups} role="STAFF" />
+      </MemoryRouter>);
+      expect(screen.queryByRole('navigation')).toBeNull();
+    }
+  );
 
   it('uses the exact history route, not its parent', () => {
     show('/residents/history');
