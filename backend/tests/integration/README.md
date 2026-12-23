@@ -51,8 +51,30 @@ npm run test:it -- users         # một file
 - Mọi phản hồi chính đều qua `expectContract` để phát hiện lệch contract.
 - Lỗi backend đã biết được giữ bằng `test.failing` kèm mã bug. Khi backend sửa xong, ca đó sẽ báo đỏ: đổi lại thành `test`.
 
+## Các file test
+
+| File                      | Phạm vi                                                                                | Số ca |
+| ------------------------- | -------------------------------------------------------------------------------------- | ----- |
+| `auth.test.js`            | Đăng nhập, refresh, đăng xuất, phiên                                                   | 14    |
+| `auth-password.test.js`   | Đổi mật khẩu, thu hồi phiên                                                            | 7     |
+| `auth-rate-limit.test.js` | Giới hạn số lần đăng nhập                                                              | 3     |
+| `users.test.js`           | Tài khoản BQT, hồ sơ cá nhân                                                           | 51    |
+| `auditLogs.test.js`       | Nhật ký kiểm toán                                                                      | 12    |
+| `rbac.test.js`            | Ma trận phân quyền mọi API nghiệp vụ, sinh từ `x-roles` trong contract                 | 201   |
+| `residency.test.js`       | Căn hộ, hộ khẩu, tách hộ, đổi chủ hộ, nhân khẩu, tạm trú/tạm vắng, xuất dữ liệu cư trú | 36    |
+| `finance.test.js`         | Khoản thu, quỹ tự nguyện, kỳ thu, hóa đơn, thu phí chống trùng, hủy phiếu, biên lai    | 36    |
+| `statsReports.test.js`    | Dashboard, thống kê theo kỳ, quỹ, công nợ, xuất báo cáo                                | 11    |
+| `v2.test.js`              | Phương tiện, phí gửi xe, nhập bảng kê thu hộ, thống kê và đối soát v2                  | 33    |
+
 ## Lỗi đã biết
 
-| Mã        | Ca        | Mô tả                                                                                                                                                                                                                                                                                                                                              | Phụ trách |
-| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| BUG-IT-01 | IT-PWD-05 | JWT `iat` tính theo giây còn `passwordChangedAt` tính theo mili giây, nên đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị trả 401. Nếu chỉ sửa bằng cách so theo giây thì IT-PWD-04 hỏng, vì token cũ cấp trong cùng giây sẽ còn dùng được. Hướng sửa gợi ý: thêm claim thời điểm cấp tính theo mili giây hoặc thêm `tokenVersion` cho user. | TV1       |
+Các ca dưới đây dùng `test.failing`: hiện báo xanh vì backend còn lỗi. Khi backend sửa xong, ca đó sẽ báo đỏ, đổi lại thành `test`.
+
+| Mã        | Ca         | Mô tả                                                                                                                                                                                                                                                 | Phụ trách |
+| --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| BUG-IT-01 | IT-PWD-05  | JWT `iat` tính theo giây còn `passwordChangedAt` tính theo mili giây, nên đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị trả 401. Nếu chỉ so theo giây thì IT-PWD-04 hỏng. Gợi ý: thêm claim thời điểm cấp theo mili giây hoặc `tokenVersion`. | TV1       |
+| BUG-IT-02 | IT-HH-07   | Hộ đã `MOVED_OUT` vẫn sửa được (ví dụ đổi mã hộ), contract yêu cầu trả 409.                                                                                                                                                                           | TV2       |
+| BUG-IT-03 | IT-HH-04   | `GET /households/{id}` trả cả nhân khẩu đã chuyển đi (`isActive = false`), contract chỉ gồm nhân khẩu đang thuộc hộ.                                                                                                                                  | TV2       |
+| BUG-IT-04 | IT-HH-10   | Cho cả hộ chuyển đi (`status = MOVED_OUT`) nhưng nhân khẩu vẫn `PERMANENT`, `isActive = true` và không có biến động `MOVE_OUT`.                                                                                                                       | TV2       |
+| BUG-IT-05 | IT-HIST-01 | `GET /households/{id}/payment-history` trả `data = { household, payments }`, contract và màn hình đọc mảng nên tab lịch sử nộp phí trống.                                                                                                             | TV3       |
+| BUG-IT-06 | IT-PAY-02  | `POST /payments` trả `payment.invoice.paidAmount` là số trước khi cộng khoản vừa thu.                                                                                                                                                                 | TV3       |
