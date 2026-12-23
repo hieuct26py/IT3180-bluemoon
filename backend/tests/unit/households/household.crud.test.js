@@ -199,6 +199,24 @@ describe('Household CRUD module (Service, Repository & Routes)', () => {
       );
       expect(result.household.status).toBe('MOVED_OUT');
     });
+
+    test('updateHousehold throws 409 HOUSEHOLD_MOVED_OUT when household already moved out', async () => {
+      const deps = createMockDeps();
+      deps.householdRepository.findById.mockResolvedValue({
+        id: validHouseholdId,
+        householdCode: 'HK-601',
+        apartmentId: validApartmentId,
+        status: 'MOVED_OUT',
+        moveInDate: new Date('2026-01-01'),
+        moveOutDate: new Date('2026-12-15'),
+      });
+      const service = new HouseholdService(deps);
+
+      await expect(
+        service.updateHousehold(validHouseholdId, { householdCode: 'HK-601B' }, 'staff-1')
+      ).rejects.toMatchObject({ statusCode: 409, code: 'HOUSEHOLD_MOVED_OUT' });
+      expect(deps.householdRepository.updateWithApartmentSync).not.toHaveBeenCalled();
+    });
   });
 
   describe('PrismaHouseholdRepository', () => {
