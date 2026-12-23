@@ -45,15 +45,15 @@
 
 ### 3.1. Các mức kiểm thử
 
-| Mức                     | Công cụ                                   | Người viết    | Đối tượng                                                           | Khi nào chạy                                |
-| ----------------------- | ----------------------------------------- | ------------- | ------------------------------------------------------------------- | ------------------------------------------- |
-| Unit Test Backend       | Jest                                      | TV1, TV2, TV3 | Service, Strategy, Validator, Observer (mock repository)            | Mỗi PR, trên CI                             |
-| Component Test Frontend | Vitest + React Testing Library            | TV4, TV5      | Trang, form, hook, phân quyền hiển thị                              | Mỗi PR, trên CI                             |
-| Contract Test Mock      | Vitest + MSW + Ajv                        | TV6           | Mock trong `frontend/src/mocks/` trả đúng schema của `openapi.yaml` | Mỗi lần sửa contract hoặc mock              |
-| **Integration Test**    | **Jest + Supertest + PostgreSQL test DB** | **TV6**       | Toàn bộ API qua HTTP thật, database thật                            | Mỗi PR Backend khi CI có PostgreSQL (S1-07) |
-| E2E Test                | Kịch bản trong `tests/e2e/`               | TV6           | 4 luồng liên phân hệ trên bản deploy                                | Cuối Tuần 4 và Tuần 7                       |
-| Manual Test             | Test Case trong `tests/manual/`           | TV6           | Giao diện, responsive, các ca khó tự động                           | Trước Sprint Review                         |
-| Regression              | Regression Checklist                      | TV6           | Toàn bộ chức năng đã xong                                           | Trước khi đóng v1.0 và v2.0                 |
+| Mức                     | Công cụ                                   | Người viết    | Đối tượng                                                           | Khi nào chạy                           |
+| ----------------------- | ----------------------------------------- | ------------- | ------------------------------------------------------------------- | -------------------------------------- |
+| Unit Test Backend       | Jest                                      | TV1, TV2, TV3 | Service, Strategy, Validator, Observer (mock repository)            | Mỗi PR, trên CI                        |
+| Component Test Frontend | Vitest + React Testing Library            | TV4, TV5      | Trang, form, hook, phân quyền hiển thị                              | Mỗi PR, trên CI                        |
+| Contract Test Mock      | Vitest + MSW + Ajv                        | TV6           | Mock trong `frontend/src/mocks/` trả đúng schema của `openapi.yaml` | Mỗi lần sửa contract hoặc mock         |
+| **Integration Test**    | **Jest + Supertest + PostgreSQL test DB** | **TV6**       | Toàn bộ API qua HTTP thật, database thật                            | Mỗi PR, trên CI (PostgreSQL container) |
+| E2E Test                | Kịch bản trong `tests/e2e/`               | TV6           | 4 luồng liên phân hệ trên bản deploy                                | Cuối Tuần 4 và Tuần 7                  |
+| Manual Test             | Test Case trong `tests/manual/`           | TV6           | Giao diện, responsive, các ca khó tự động                           | Trước Sprint Review                    |
+| Regression              | Regression Checklist                      | TV6           | Toàn bộ chức năng đã xong                                           | Trước khi đóng v1.0 và v2.0            |
 
 ### 3.2. Thiết kế Integration Test
 
@@ -103,27 +103,27 @@ Mỗi API có các nhóm ca sau. Nhóm nào không áp dụng thì bỏ.
 
 ## 4. Môi trường kiểm thử
 
-| Môi trường                              | Dùng cho                                 | Database                                                                                | Ghi chú                                                                                    |
-| --------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Máy cá nhân                             | Unit, Integration khi viết test          | PostgreSQL riêng tên `bluemoon_test`, cấu hình trong `backend/.env.test` (không commit) | Không dùng chung database dev, vì test xóa và tạo lại dữ liệu                              |
-| GitHub Actions                          | Unit, Component, Integration trên mỗi PR | PostgreSQL container                                                                    | Cần TV1 làm S1-07. Trước khi có, Integration Test chạy trên máy TV6 và đính kèm log vào PR |
-| Bản deploy (Vercel + Render + Supabase) | E2E, Manual, kiểm tra cookie khác domain | Supabase                                                                                | Dùng tài khoản test, không có dữ liệu cá nhân thật                                         |
+| Môi trường                              | Dùng cho                                 | Database                                                                                | Ghi chú                                                       |
+| --------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Máy cá nhân                             | Unit, Integration khi viết test          | PostgreSQL riêng tên `bluemoon_test`, cấu hình trong `backend/.env.test` (không commit) | Không dùng chung database dev, vì test xóa và tạo lại dữ liệu |
+| GitHub Actions                          | Unit, Component, Integration trên mỗi PR | PostgreSQL container                                                                    | Job Integration Test đã chạy trên CI từ PR #46                |
+| Bản deploy (Vercel + Render + Supabase) | E2E, Manual, kiểm tra cookie khác domain | Supabase                                                                                | Dùng tài khoản test, không có dữ liệu cá nhân thật            |
 
-**Cách chạy Integration Test** (sẽ có sau S1-18):
+**Cách chạy Integration Test** (`cd backend && npm run test:it`, chi tiết trong `backend/tests/integration/README.md`):
 
-1. `npx prisma migrate reset --force` trên `bluemoon_test` trước mỗi lần chạy.
-2. Mỗi file test tự tạo dữ liệu cần dùng từ `backend/tests/fixtures/`, không phụ thuộc thứ tự chạy giữa các file.
+1. `globalSetup` tự dựng lại schema bằng `prisma migrate reset` trên `bluemoon_test`, sau khi kiểm tra `DATABASE_URL` và `DIRECT_URL` đều trỏ tới CSDL test trên máy.
+2. Mỗi ca gọi `resetDatabase()` để xóa dữ liệu và nạp lại seed, dùng helper trong `backend/tests/integration/helpers/`, nên không phụ thuộc thứ tự chạy giữa các file.
 3. Chạy tuần tự (`jest --runInBand`) vì các file dùng chung một database.
 
 ---
 
 ## 5. Dữ liệu kiểm thử
 
-| Nguồn                     | Vị trí                     | Người phụ trách | Dùng cho                                               |
-| ------------------------- | -------------------------- | --------------- | ------------------------------------------------------ |
-| Fixtures Integration Test | `backend/tests/fixtures/`  | TV6             | Integration Test, mỗi file tự nạp dữ liệu nhỏ cần dùng |
-| Mock MSW                  | `frontend/src/mocks/data/` | TV6             | Frontend làm song song, Contract Test Mock             |
-| Seed                      | `backend/prisma/seed.js`   | TV1             | Môi trường dev, bản demo, đo hiệu năng                 |
+| Nguồn                     | Vị trí                               | Người phụ trách | Dùng cho                                               |
+| ------------------------- | ------------------------------------ | --------------- | ------------------------------------------------------ |
+| Fixtures Integration Test | `backend/tests/integration/helpers/` | TV6             | Integration Test, mỗi file tự nạp dữ liệu nhỏ cần dùng |
+| Mock MSW                  | `frontend/src/mocks/data/`           | TV6             | Frontend làm song song, Contract Test Mock             |
+| Seed                      | `backend/prisma/seed.js`             | TV1             | Môi trường dev, bản demo, đo hiệu năng                 |
 
 - Toàn bộ là dữ liệu giả: họ tên mẫu, CCCD và số điện thoại không thuộc người thật.
 - Tài khoản test cho cả 3 vai trò và 1 tài khoản bị khóa, mật khẩu chỉ dùng cho môi trường test.
@@ -295,7 +295,7 @@ Các route đã có trên `main` dùng đúng vai trò như bảng (đối chi�
 | #   | Rủi ro                                                                                                                                        | Ảnh hưởng                                                   | Hướng xử lý                                                                                                                                                                                                                            |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Giới hạn **15 request / 15 phút** dùng chung cho đăng nhập và đổi mật khẩu                                                                    | Integration Test đăng nhập nhiều lần sẽ bị `429` giữa chừng | Mỗi file test tạo app mới nên có bộ đếm riêng. Đăng nhập một lần cho mỗi vai trò rồi dùng lại cookie. Riêng ca kiểm tra `429` đặt ở file riêng. Nếu vẫn vướng, đề nghị TV1 cho chỉnh giới hạn bằng biến môi trường khi `NODE_ENV=test` |
-| 2   | CI chưa có PostgreSQL (S1-07)                                                                                                                 | Integration Test chưa chặn được PR lỗi                      | TV6 chạy trên máy và đính kèm log vào PR cho đến khi có S1-07                                                                                                                                                                          |
+| 2   | CI chưa có PostgreSQL (S1-07)                                                                                                                 | Integration Test chưa chặn được PR lỗi                      | Đã xử lý: job Integration Test chạy trên CI từ PR #46                                                                                                                                                                                  |
 | 3   | Code Backend viết trước contract                                                                                                              | Lệch trường, lệch định dạng ngày như ở Hộ khẩu              | Kiểm tra schema bằng Ajv trong mọi Integration Test                                                                                                                                                                                    |
 | 4   | Thu phí đã merge (PR #33) nhưng còn 2 chỗ lệch contract: lịch sử nộp của hộ trả object thay vì mảng, phản hồi sau khi thu trả `paidAmount` cũ | Tab lịch sử nộp phí trống khi chạy với Backend thật         | Đã báo TV3. Integration Test Thu phí viết theo contract, giữ 2 ca này bằng `test.failing` cho đến khi sửa                                                                                                                              |
 | 5   | Test dùng chung database nên dữ liệu file trước ảnh hưởng file sau                                                                            | Test lúc đạt lúc không                                      | Reset database trước khi chạy, mỗi file tự tạo dữ liệu, chạy tuần tự                                                                                                                                                                   |
@@ -309,8 +309,8 @@ Các route đã có trên `main` dùng đúng vai trò như bảng (đối chi�
 | ----------------------------------------------------------------- | ------------------------------------------- | ----------------------- |
 | Test Plan (tài liệu này)                                          | `tests/TEST_PLAN.md`                        | Tuần 2, cập nhật Tuần 5 |
 | Postman Collection                                                | `docs/api/bluemoon.postman_collection.json` | Tuần 2, cập nhật Tuần 5 |
-| Integration Test                                                  | `backend/tests/integration/*.it.test.js`    | Tuần 2 → 7              |
-| Fixtures                                                          | `backend/tests/fixtures/`                   | Tuần 2                  |
+| Integration Test                                                  | `backend/tests/integration/*.test.js`       | Tuần 2 → 7              |
+| Fixtures                                                          | `backend/tests/integration/helpers/`        | Tuần 2                  |
 | E2E                                                               | `tests/e2e/`                                | Tuần 4 và 7             |
 | Manual Test Case (≥ 80 ca)                                        | `tests/manual/`                             | Tuần 4 và 7             |
 | Test Execution Report, Bug Report, Evidence, Regression Checklist | `tests/reports/`                            | Tuần 4 và 8             |
