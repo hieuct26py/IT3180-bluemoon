@@ -53,7 +53,8 @@ const HOUSEHOLD_DETAIL_INCLUDE = Object.freeze({
     },
   },
   residents: {
-    orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+    where: { isActive: true },
+    orderBy: [{ createdAt: 'asc' }],
   },
   vehicles: {
     orderBy: [{ isActive: 'desc' }, { registeredAt: 'desc' }],

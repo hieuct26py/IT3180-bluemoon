@@ -3,6 +3,7 @@ const request = require('supertest');
 const { HouseholdService } = require('../../../src/services/household.service');
 const {
   PrismaHouseholdRepository,
+  HOUSEHOLD_DETAIL_INCLUDE,
 } = require('../../../src/repositories/prisma/PrismaHouseholdRepository');
 const { createHouseholdController } = require('../../../src/controllers/household.controller');
 const { createHouseholdRoutes } = require('../../../src/routes/household.routes');
@@ -201,6 +202,13 @@ describe('Household CRUD module (Service, Repository & Routes)', () => {
   });
 
   describe('PrismaHouseholdRepository', () => {
+    test('HOUSEHOLD_DETAIL_INCLUDE filters active residents only', () => {
+      expect(HOUSEHOLD_DETAIL_INCLUDE.residents).toEqual({
+        where: { isActive: true },
+        orderBy: [{ createdAt: 'asc' }],
+      });
+    });
+
     test('findMany builds search/filter clauses across householdCode, apartment and headResident', async () => {
       const mockPrisma = {
         household: {
