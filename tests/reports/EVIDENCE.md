@@ -35,7 +35,7 @@ cd tests/e2e && npm ci && npm test                  # E2E, xem tests/e2e/README.
 Lần chạy cuối trên `main` (commit `43692f3`, sau khi merge PR #73): 3 job đều xanh.
 
 - Lần chạy: https://github.com/hieuct26py/IT3180-bluemoon/actions/runs/51385251099
-- Ảnh chụp: `evidence/ci/ci-main.png` (TV6 chụp từ link trên và bổ sung)
+- Ảnh chụp: `evidence/ci/ci-main.png`: lần chạy #170, 3 job xanh trong 1 phút 3 giây. 3 cảnh báo chỉ là thông báo GitHub sắp ngừng Node.js 20 cho `actions/checkout` và `actions/setup-node`, không ảnh hưởng kết quả test
 
 Lần chạy của các PR kiểm thử: xem bảng mục 6 `TEST_EXECUTION_REPORT.md`.
 
