@@ -2386,16 +2386,20 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     HouseholdDetail:
+      description: |
+        Hộ kèm thành viên. `GET /households/{id}`, tách hộ và đổi chủ hộ có `residents`.
+        Tạo và sửa hộ chỉ trả thông tin hộ, không kèm `residents`.
       allOf:
         - $ref: '#/components/schemas/Household'
         - type: object
-          required: [residents]
           properties:
             residents:
               type: array
-              items: { $ref: '#/components/schemas/Resident' }
-    Resident:
+              description: Chỉ gồm nhân khẩu đang thuộc hộ
+              items: { $ref: '#/components/schemas/HouseholdMember' }
+    HouseholdMember:
       type: object
+      description: Nhân khẩu khi nằm trong thông tin hộ, không lặp lại `isHead` và `household`
       required:
         - id
         - fullName
@@ -2406,8 +2410,6 @@ components:
         - relationshipToHead
         - residencyStatus
         - isActive
-        - isHead
-        - household
         - createdAt
         - updatedAt
       properties:
@@ -2420,16 +2422,22 @@ components:
         relationshipToHead: { type: string, maxLength: 50, example: Vợ }
         residencyStatus: { $ref: '#/components/schemas/ResidencyStatus' }
         isActive: { type: boolean }
-        isHead: { type: boolean, description: Có phải chủ hộ không }
-        household:
-          type: object
-          required: [id, householdCode, apartmentCode]
-          properties:
-            id: { type: string, format: uuid }
-            householdCode: { type: string }
-            apartmentCode: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    Resident:
+      allOf:
+        - $ref: '#/components/schemas/HouseholdMember'
+        - type: object
+          required: [isHead, household]
+          properties:
+            isHead: { type: boolean, description: Có phải chủ hộ không }
+            household:
+              type: object
+              required: [id, householdCode, apartmentCode]
+              properties:
+                id: { type: string, format: uuid }
+                householdCode: { type: string }
+                apartmentCode: { type: string }
     ResidentHistory:
       type: object
       required: [id, changeType, changeDate, note, resident, household, recordedBy, createdAt]
