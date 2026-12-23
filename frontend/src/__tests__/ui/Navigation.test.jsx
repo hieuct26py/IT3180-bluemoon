@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { Layout } from '../../components/Layout';
@@ -102,6 +102,37 @@ describe('Navigation', () => {
     expect(await screen.findByRole('button', { name: 'Đăng xuất' })).toBeEnabled();
     expect(logout).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('lets keyboard users skip the side menu and focus the main landmark', () => {
+    show('/');
+    expect(screen.getByRole('link', { name: 'Đến nội dung chính' })).toHaveAttribute('href', '#main-content');
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('id', 'main-content');
+    main.focus();
+    expect(main).toHaveFocus();
+  });
+
+  it('closes an open mobile dialog on history navigation without a menu click', () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    };
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { role: 'STAFF' } });
+    function HistoryControl() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Back</button>;
+    }
+    render(<MemoryRouter initialEntries={['/', '/profile']}>
+      <Layout><HistoryControl /></Layout>
+    </MemoryRouter>);
+    const trigger = screen.getByRole('button', { name: 'Mở menu điều hướng' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Back'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('closes the mobile menu on navigation and on dismissal', () => {

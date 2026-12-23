@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Building2, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { NAV_GROUPS } from '../config/navigation';
@@ -12,6 +12,12 @@ export function Layout({ children }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
   const menu = useRef(null);
+  const { key } = useLocation();
+
+  // Browser back/forward can change the page without a click on a menu item.
+  useEffect(() => {
+    if (menu.current?.open) menu.current.close();
+  }, [key]);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -79,6 +85,12 @@ export function Layout({ children }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-blue-700 focus:p-3 focus:text-white"
+      >
+        Đến nội dung chính
+      </a>
       <header className="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between gap-2 sticky top-0 z-20">
         <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
           <button
@@ -158,7 +170,7 @@ export function Layout({ children }) {
           </div>
         </dialog>
 
-        <main className="flex-1 p-4 sm:p-6 min-w-0 w-full">
+        <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-20 p-4 sm:p-6 min-w-0 w-full">
           <Breadcrumbs groups={visibleGroups} role={user?.role} />
           {children}
         </main>
