@@ -4,10 +4,10 @@
 |---|---|
 | **Người chủ trì** | **TV6** — QA Automation & PM |
 | **Người review** | **TV1** (BE Lead), **TV4** (FE Lead) |
-| **Thời gian** | Tuần 5 → Tuần 7 (bắt đầu: `__/__/2026`, Sprint Review: `__/__/2026`) |
+| **Thời gian** | Tuần 5 → Tuần 7 (bắt đầu: 21/12/2026, code freeze: 24:00 ngày 24/12/2026, Sprint Review và nộp sản phẩm: 25/12/2026) |
 | **Phạm vi** | 8 PBI (PBI-17 → PBI-24), 10 User Stories (US-46 → US-55), **51 điểm** |
 | **Tài liệu gốc** | `docs/PRODUCT_BACKLOG.md`, `docs/USER_STORIES.md`, `docs/api/openapi.yaml` (bản 2.0.0) |
-| **Cập nhật trạng thái** | 23/12/2026, theo PR đã merge trên GitHub |
+| **Cập nhật trạng thái** | 24/12/2026, theo PR đã merge và issue trên GitHub |
 
 ---
 
@@ -164,12 +164,13 @@ Phần code v2 đã xong gần hết. Phần còn lại chủ yếu là kiểm t
 |---|---|---|---|---|
 | 1 | Contract v2 viết sau khi code đã merge | Dễ lệch giữa code, contract và màn hình | TV6 | Contract v2 viết theo code và đã chạy thử 21 ca với Backend thật: phân quyền, mã lỗi và dữ liệu trả về đều khớp |
 | 2 | Trường ngày trả hai dạng: `YYYY-MM-DD` (Tạm trú) và `YYYY-MM-DDT00:00:00.000Z` (các phần còn lại) | Hiển thị lệch ngày nếu client đổi múi giờ | TV4, TV5 | Contract chấp nhận cả hai dạng. Client chỉ lấy 10 ký tự đầu, không dùng `new Date()` để đổi múi giờ |
-| 3 | `GET /households/{id}/payment-history` trả object `{ household, payments }`, contract là mảng | Tab lịch sử nộp phí trống | TV3 | Chưa sửa đến 23/12 |
-| 4 | `POST /payments` trả `invoice.paidAmount` trước khi cộng khoản vừa thu | Màn thu tiền hiện sai số đã thu | TV3 | Chưa sửa đến 23/12 |
-| 5 | BUG-IT-01: đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị `401` | Hiếm gặp, chỉ khi thao tác rất nhanh | TV1 | Chưa sửa đến 23/12, Integration Test giữ ca `test.failing` |
-| 6 | Màn thu phí v2 (#70, #71, #72) chưa merge | Chưa chạy được E2E luồng thu phí | TV4 | Review và merge trước khi chạy E2E |
+| 3 | `GET /households/{id}/payment-history` trả object `{ household, payments }`, contract là mảng | Tab lịch sử nộp phí trống | TV3 | Issue #85, ca IT-HIST-01 giữ `test.failing` |
+| 4 | `POST /payments` trả `invoice.paidAmount` trước khi cộng khoản vừa thu | Màn thu tiền hiện sai số đã thu | TV3 | Issue #86, ca IT-PAY-02 giữ `test.failing` |
+| 5 | BUG-IT-01: đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị `401` | Hiếm gặp, chỉ khi thao tác rất nhanh | TV1 | Issue #81, ca IT-PWD-05 giữ `test.failing` |
+| 6 | Màn thu phí (#70, #71, #72) merge muộn | E2E luồng thu phí phải chờ | TV4 | Đã merge 23/12. E2E 4 luồng đạt ngày 24/12 (PR #79) |
 | 7 | Chưa có link chạy thật | Chưa quay được video, chưa chạy E2E trên bản deploy | TV1, TV2 | Công bố link Vercel và Render trong README |
 | 8 | Nhập bảng kê cho căn hộ trống vẫn lưu bảng kê nhưng không vào hóa đơn nào | Tiền thu hộ không có người nộp | TV3 | Cần chốt: chặn ở bước xem trước, hay giữ để đối soát với nhà cung cấp |
+| 9 | Bảng kê thu hộ không chuyển `PAID` khi hóa đơn thu đủ | Đối soát luôn báo "Đã thu hộ xong" bằng 0 | TV3 | Issue #80, ca E2E-04b giữ `test.fail()` |
 
 ---
 
@@ -177,7 +178,8 @@ Phần code v2 đã xong gần hết. Phần còn lại chủ yếu là kiểm t
 
 | Buổi | Thời gian | Nội dung |
 |---|---|---|
-| Sprint Planning | Đầu Tuần 5 | Chốt 8 PBI, chia việc BE, FE, QA |
+| Sprint Planning | Đầu Tuần 5 (21/12/2026) | Chốt 8 PBI, chia việc BE, FE, QA |
 | Daily | Mỗi ngày trên nhóm chat | Hôm qua làm gì, hôm nay làm gì, đang vướng gì |
-| Sprint Review | Cuối Tuần 7, ngày `__/__/2026` | Demo v2.0 trên bản chạy thật, đối chiếu tiêu chí chấp nhận của 10 US |
+| Code freeze | 24:00 ngày 24/12/2026 | Không merge thêm tính năng. Chỉ merge PR sửa lỗi có issue khi TV1 và TV6 đồng ý. TV6 chạy lại toàn bộ test trên `main` (Regression) |
+| Sprint Review | Cuối Tuần 7, ngày 25/12/2026 | Demo v2.0 trên bản chạy thật, đối chiếu tiêu chí chấp nhận của 10 US |
 | Retrospective | Sau Sprint Review | Rút kinh nghiệm: contract đi sau code, gộp PR muộn |
