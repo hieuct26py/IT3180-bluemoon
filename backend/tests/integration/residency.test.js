@@ -120,7 +120,7 @@ describe('Hộ khẩu', () => {
     expect(res.body.data[0]._count.residents).toBe(2);
   });
 
-  // BUG-IT-03: chi tiết hộ vẫn trả nhân khẩu đã chuyển đi (isActive = false).
+  // BUG-IT-03, issue #83: chi tiết hộ vẫn trả nhân khẩu đã chuyển đi (isActive = false).
   test.failing('IT-HH-04 chi tiết hộ chỉ gồm nhân khẩu đang thuộc hộ', async () => {
     await call('delete', `/api/residents/${seed.dung.id}?changeType=MOVE_OUT`);
 
@@ -156,7 +156,7 @@ describe('Hộ khẩu', () => {
     expect(apartment.status).toBe('VACANT');
   });
 
-  // BUG-IT-04: cả hộ chuyển đi nhưng nhân khẩu vẫn PERMANENT, isActive = true, không có biến động.
+  // BUG-IT-04, issue #84: cả hộ chuyển đi nhưng nhân khẩu vẫn PERMANENT, isActive = true, không có biến động.
   test.failing(
     'IT-HH-10 cả hộ chuyển đi: mọi nhân khẩu chuyển MOVED_OUT và có biến động',
     async () => {
@@ -171,7 +171,7 @@ describe('Hộ khẩu', () => {
     }
   );
 
-  // BUG-IT-02: hộ đã chuyển đi vẫn đổi được mã hộ, contract yêu cầu 409.
+  // BUG-IT-02, issue #82: hộ đã chuyển đi vẫn đổi được mã hộ, contract yêu cầu 409.
   test.failing('IT-HH-07 hộ đã chuyển đi không sửa được (409)', async () => {
     await call('patch', `/api/households/${seed.hh['HK-601'].id}`).send({
       status: 'MOVED_OUT',
