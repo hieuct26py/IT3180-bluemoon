@@ -174,6 +174,7 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
   @@index([action, createdAt])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -221,6 +222,7 @@ model Household {
 
   @@index([apartmentId, status])
   @@index([headResidentId])
+  @@index([status, createdAt])
   @@map("households")
 }
 
@@ -245,6 +247,7 @@ model Resident {
   temporaryResidences TemporaryResidence[]
 
   @@index([householdId, isActive])
+  @@index([isActive, residencyStatus])
   @@index([fullName])
   @@map("residents")
 }
@@ -265,7 +268,8 @@ model ResidentHistory {
   recordedBy User?     @relation(fields: [recordedById], references: [id], onDelete: SetNull)
 
   @@index([residentId, changeDate])
-  @@index([householdId])
+  @@index([householdId, changeDate])
+  @@index([changeDate])
   @@index([recordedById])
   @@map("resident_histories")
 }
@@ -287,6 +291,7 @@ model TemporaryResidence {
 
   @@index([residentId, status])
   @@index([type, status])
+  @@index([status, endDate])
   @@map("temporary_residences")
 }
 
@@ -331,6 +336,7 @@ model BillingPeriod {
   utilityBills UtilityBill[]
 
   @@unique([year, month])
+  @@index([status, dueDate])
   @@map("billing_periods")
 }
 
@@ -355,6 +361,7 @@ model Invoice {
   @@unique([billingPeriodId, householdId])
   @@index([householdId, status])
   @@index([billingPeriodId, status])
+  @@index([status, dueDate])
   @@map("invoices")
 }
 
@@ -403,8 +410,8 @@ model Payment {
 
   @@index([householdId, paymentDate])
   @@index([invoiceId])
-  @@index([feeTypeId])
-  @@index([status])
+  @@index([feeTypeId, status, paymentDate])
+  @@index([status, paymentDate])
   @@index([collectedById])
   @@map("payments")
 }
@@ -428,6 +435,7 @@ model Vehicle {
   household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
 
   @@index([householdId, isActive])
+  @@index([isActive, vehicleType])
   @@index([licensePlate])
   @@map("vehicles")
 }
@@ -450,6 +458,7 @@ model UtilityBill {
 
   @@unique([billingPeriodId, apartmentId, utilityType])
   @@index([billingPeriodId, utilityType])
+  @@index([billingPeriodId, status])
   @@index([apartmentId])
   @@map("utility_bills")
 }
