@@ -23,6 +23,7 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { PaymentCollectionPage } from './pages/PaymentCollectionPage';
 import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { ParkingFeeSummaryPage } from './pages/ParkingFeeSummaryPage';
 import { UtilityImportPage } from './pages/UtilityImportPage';
@@ -64,6 +65,8 @@ export function App() {
 
           <Route path="/users" element={renderProtectedPage(<UserManagementPage />, [ROLES.ADMIN])} />
           <Route path="/audit-logs" element={renderProtectedPage(<AuditLogPage />, [ROLES.ADMIN])} />
+
+          <Route path="/payments/collect" element={renderProtectedPage(<PaymentCollectionPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
 
           {/* Lookup & Reports (v1.0) */}
           <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
