@@ -53,18 +53,19 @@ npm run test:it -- users         # một file
 
 ## Các file test
 
-| File                      | Phạm vi                                                                                | Số ca |
-| ------------------------- | -------------------------------------------------------------------------------------- | ----- |
-| `auth.test.js`            | Đăng nhập, refresh, đăng xuất, phiên                                                   | 14    |
-| `auth-password.test.js`   | Đổi mật khẩu, thu hồi phiên                                                            | 7     |
-| `auth-rate-limit.test.js` | Giới hạn số lần đăng nhập                                                              | 3     |
-| `users.test.js`           | Tài khoản BQT, hồ sơ cá nhân                                                           | 51    |
-| `auditLogs.test.js`       | Nhật ký kiểm toán                                                                      | 12    |
-| `rbac.test.js`            | Ma trận phân quyền mọi API nghiệp vụ, sinh từ `x-roles` trong contract                 | 201   |
-| `residency.test.js`       | Căn hộ, hộ khẩu, tách hộ, đổi chủ hộ, nhân khẩu, tạm trú/tạm vắng, xuất dữ liệu cư trú | 36    |
-| `finance.test.js`         | Khoản thu, quỹ tự nguyện, kỳ thu, hóa đơn, thu phí chống trùng, hủy phiếu, biên lai    | 36    |
-| `statsReports.test.js`    | Dashboard, thống kê theo kỳ, quỹ, công nợ, xuất báo cáo                                | 11    |
-| `v2.test.js`              | Phương tiện, phí gửi xe, nhập bảng kê thu hộ, thống kê và đối soát v2                  | 33    |
+| File                      | Phạm vi                                                                                     | Số ca |
+| ------------------------- | ------------------------------------------------------------------------------------------- | ----- |
+| `auth.test.js`            | Đăng nhập, refresh, đăng xuất, phiên                                                        | 14    |
+| `auth-password.test.js`   | Đổi mật khẩu, thu hồi phiên                                                                 | 7     |
+| `auth-rate-limit.test.js` | Giới hạn số lần đăng nhập                                                                   | 3     |
+| `users.test.js`           | Tài khoản BQT, hồ sơ cá nhân                                                                | 52    |
+| `auditLogs.test.js`       | Nhật ký kiểm toán                                                                           | 12    |
+| `rbac.test.js`            | Ma trận phân quyền mọi API nghiệp vụ, sinh từ `x-roles` trong contract                      | 201   |
+| `residency.test.js`       | Căn hộ, hộ khẩu, tách hộ, đổi chủ hộ, nhân khẩu, tạm trú/tạm vắng, xuất dữ liệu cư trú      | 41    |
+| `finance.test.js`         | Khoản thu, quỹ tự nguyện, kỳ thu, hóa đơn, thu phí chống trùng, hủy phiếu, biên lai         | 40    |
+| `statsReports.test.js`    | Dashboard, thống kê theo kỳ, quỹ, công nợ, xuất báo cáo                                     | 11    |
+| `v2.test.js`              | Phương tiện, phí gửi xe, nhập bảng kê thu hộ, thống kê và đối soát v2                       | 33    |
+| `performance.test.js`     | Thời gian phản hồi theo NFR-06 (API dưới 500ms, xuất báo cáo dưới 3 giây) trên dữ liệu seed | 10    |
 
 ## Lỗi đã biết
 

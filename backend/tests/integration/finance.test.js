@@ -123,6 +123,43 @@ describe('Khoản thu', () => {
     expect(fee.isActive).toBe(false);
   });
 
+  test('IT-FEE-06 lọc danh mục theo nhóm khoản thu', async () => {
+    const res = await call('get', '/api/fee-types?category=PARKING');
+
+    expect(res.status).toBe(200);
+    expectContract(res, 'get', '/fee-types');
+    expect(res.body.data.map((f) => f.code).sort()).toEqual(['PARKING_CAR', 'PARKING_MOTORBIKE']);
+    expect(res.body.meta.total).toBe(2);
+  });
+
+  test('IT-FEE-07 tìm theo mã hoặc tên không phân biệt hoa thường', async () => {
+    const res = await call('get', '/api/fee-types?search=internet');
+
+    expect(res.status).toBe(200);
+    expectContract(res, 'get', '/fee-types');
+    expect(res.body.data.map((f) => f.code)).toEqual(['UTILITY_INTERNET']);
+  });
+
+  test('IT-FEE-08 lọc theo trạng thái áp dụng sau khi ngừng một khoản', async () => {
+    await call('delete', `/api/fee-types/${seed.fee.UTILITY_INTERNET.id}`);
+
+    const active = await call('get', '/api/fee-types?isActive=true&limit=100');
+    const inactive = await call('get', '/api/fee-types?isActive=false');
+
+    expectContract(active, 'get', '/fee-types');
+    expectContract(inactive, 'get', '/fee-types');
+    expect(active.body.data.map((f) => f.code)).not.toContain('UTILITY_INTERNET');
+    expect(inactive.body.data.map((f) => f.code)).toEqual(['UTILITY_INTERNET']);
+  });
+
+  test('IT-FEE-09 nhóm khoản thu không hợp lệ trả 400', async () => {
+    const res = await call('get', '/api/fee-types?category=OTHER');
+
+    expect(res.status).toBe(400);
+    expectContract(res, 'get', '/fee-types');
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   test('IT-VOL-01 tạo đợt quỹ tự nguyện', async () => {
     const res = await call('post', '/api/voluntary-campaigns').send({
       code: 'flood_relief_2026',

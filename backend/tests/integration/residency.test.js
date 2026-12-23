@@ -381,6 +381,53 @@ describe('Nhân khẩu', () => {
     expect(res.body.data.length).toBeGreaterThan(0);
     expect(res.body.data.every((h) => h.resident.id === seed.dung.id)).toBe(true);
   });
+
+  test('IT-RSD-09 tìm theo họ tên không phân biệt hoa thường', async () => {
+    const res = await call('get', `/api/residents?search=${encodeURIComponent('NGUYỄN VĂN AN')}`);
+
+    expect(res.status).toBe(200);
+    expectContract(res, 'get', '/residents');
+    expect(res.body.data.map((r) => r.id)).toEqual([seed.an.id]);
+    expect(res.body.meta.total).toBe(1);
+  });
+
+  test('IT-RSD-10 tìm theo một phần CCCD', async () => {
+    const res = await call('get', `/api/residents?search=${seed.an.cccd.slice(-6)}`);
+
+    expect(res.status).toBe(200);
+    expectContract(res, 'get', '/residents');
+    expect(res.body.data.map((r) => r.id)).toContain(seed.an.id);
+    expect(res.body.data.every((r) => r.cccd.includes(seed.an.cccd.slice(-6)))).toBe(true);
+  });
+
+  test('IT-RSD-11 lọc theo hộ khẩu, sắp xếp theo họ tên', async () => {
+    const res = await call('get', `/api/residents?householdId=${seed.hh['HK-601'].id}`);
+
+    expect(res.status).toBe(200);
+    expectContract(res, 'get', '/residents');
+    expect(res.body.data.map((r) => r.fullName)).toEqual(['Lê Thị Dung', 'Nguyễn Văn An']);
+  });
+
+  test('IT-RSD-12 mặc định ẩn nhân khẩu đã chuyển đi, isActive=false thì xem được', async () => {
+    const moved = await call('delete', `/api/residents/${seed.dung.id}?changeType=MOVE_OUT`);
+    expect(moved.status).toBe(200);
+
+    const active = await call('get', `/api/residents?householdId=${seed.hh['HK-601'].id}`);
+    const inactive = await call('get', '/api/residents?isActive=false');
+
+    expectContract(active, 'get', '/residents');
+    expectContract(inactive, 'get', '/residents');
+    expect(active.body.data.map((r) => r.id)).toEqual([seed.an.id]);
+    expect(inactive.body.data.map((r) => r.id)).toEqual([seed.dung.id]);
+  });
+
+  test('IT-RSD-13 householdId sai định dạng trả 400', async () => {
+    const res = await call('get', '/api/residents?householdId=abc');
+
+    expect(res.status).toBe(400);
+    expectContract(res, 'get', '/residents');
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
 
 describe('Tạm trú, tạm vắng', () => {
