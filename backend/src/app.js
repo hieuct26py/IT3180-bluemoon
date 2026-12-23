@@ -20,6 +20,7 @@ const statsRoutes = require('./routes/stats.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const utilityRoutes = require('./routes/utility.routes');
 const reportRoutes = require('./routes/report.routes');
+const vehicleRoutes = require('./routes/vehicle.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { DomainEventBus } = require('./events/DomainEventBus');
 const { AuditLogObserver } = require('./events/observers/AuditLogObserver');
@@ -56,6 +57,7 @@ function createApp() {
   app.use('/api/payments', paymentRoutes);
   app.use('/api/utilities', utilityRoutes);
   app.use('/api/reports', reportRoutes);
+  app.use('/api/vehicles', vehicleRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
