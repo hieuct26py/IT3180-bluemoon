@@ -23,7 +23,7 @@ flowchart TB
 
     subgraph CloudProd["Môi trường Cloud Production (HTTPS / TLS)"]
         subgraph VercelTier["2. Frontend Hosting — Vercel CDN"]
-            FE["BlueMoon Frontend (Vite Static Bundle)\nhttps://bluemoon-fe.vercel.app\nEnv: VITE_API_URL"]
+            FE["BlueMoon Frontend (Vite Static Bundle)\nhttps://bluemoon-fe.vercel.app\nEnv: VITE_API_BASE_URL, VITE_USE_MOCK=false"]
         end
 
         subgraph RenderTier["3. Backend Runtime — Render Web Service (Singapore)"]
@@ -46,7 +46,7 @@ flowchart TB
 
     Browser -->|"HTTPS (443) — Tải SPA"| FE
     Browser -->|"HTTPS (443) — REST API\nwithCredentials: true + CORS Whitelist"| BE
-    FE -.->|"Cấu hình build-time VITE_API_URL"| BE
+    FE -.->|"Cấu hình build-time VITE_API_BASE_URL"| BE
     BE -->|"TLS :6543 (DATABASE_URL)"| Pooler
     BE -.->|"TLS :5432 (DIRECT_URL) — migrate deploy"| Direct
     Pooler --> DB
@@ -78,7 +78,8 @@ flowchart TB
 
 | Nền tảng | Biến môi trường | Giá trị / Ghi chú bảo mật |
 |---|---|---|
-| **Vercel (Frontend)** | `VITE_API_URL` | `https://<render-service>.onrender.com/api` (không có dấu `/` cuối). |
+| **Vercel (Frontend)** | `VITE_API_BASE_URL` | `https://<render-service>.onrender.com/api` (không có dấu `/` cuối). |
+| | `VITE_USE_MOCK` | `false` (bắt buộc tắt MSW mock ở môi trường production). |
 | **Render (Backend)** | `NODE_ENV` | `production` (bật `Secure` + `SameSite=None` cho Cookie Auth). |
 | | `PORT` | `10000` (mặc định của Render, định nghĩa trong `render.yaml`). |
 | | `DATABASE_URL` | URL Supabase **Transaction Pooler** (cổng `6543`, kèm `?pgbouncer=true&connection_limit=1`). |

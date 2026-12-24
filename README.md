@@ -176,7 +176,9 @@ Xem chi tiết kiến trúc triển khai tại [Sơ đồ triển khai (Deployme
    - **Root Directory:** `frontend`
    - **Build Command:** `npm run build`
    - **Output Directory:** `dist`
-   - **Environment Variable:** `VITE_API_URL=https://<render-service>.onrender.com/api`
+   - **Environment Variables:**
+     - `VITE_API_BASE_URL=https://<render-service>.onrender.com/api`
+     - `VITE_USE_MOCK=false`
 2. Sau khi có domain Vercel chính thức, quay lại Render cập nhật `FRONTEND_URL` và `CORS_ORIGINS` chứa chính xác domain đó (và `http://localhost:5173` nếu cần test local).
 
 ### Đường dẫn Demo Live & Lưu ý vận hành

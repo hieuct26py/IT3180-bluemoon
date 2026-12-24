@@ -227,6 +227,6 @@ Lặp lại bước 1–2 với `accountant` và `staff`, xác nhận `staff` g�
 
 1. **`prisma migrate deploy` bị treo hoặc báo lỗi prepared statement:** Kiểm tra `DIRECT_URL` phải dùng cổng `5432` (Direct Connection), không dùng cổng Transaction Pooler `6543`.
 2. **`prisma:reset-seed` báo lỗi từ chối reset trên production:** Bổ sung `ALLOW_PRODUCTION_RESET=true` cùng `NODE_ENV=production` trước lệnh chạy; nhớ bỏ cờ này sau khi hoàn tất.
-3. **Đăng nhập trả `200 OK` nhưng `GET /api/auth/me` trả `401` trên Vercel + Render:** Kiểm tra `NODE_ENV=production` trên Render (`Secure` + `SameSite=None`), `CORS_ORIGINS` phải chứa đúng domain Vercel (tuyệt đối không dùng `*` khi `credentials: true`), và Frontend đặt đúng `VITE_API_URL`.
+3. **Đăng nhập trả `200 OK` nhưng `GET /api/auth/me` trả `401` trên Vercel + Render:** Kiểm tra `NODE_ENV=production` trên Render (`Secure` + `SameSite=None`), `CORS_ORIGINS` phải chứa đúng domain Vercel (tuyệt đối không dùng `*` khi `credentials: true`), và Frontend đặt đúng `VITE_API_BASE_URL` (kèm `VITE_USE_MOCK=false`).
 4. **Request đầu tiên mất 30–50 giây:** Bình thường do Render Free-Tier cold start; gọi trước `/api/health` để làm nóng server và kết nối pool trước khi demo.
 5. **Gặp `HTTP 429 Too Many Requests` khi demo hoặc chạy E2E:** Đặt `RATE_LIMIT_MAX=5000` trong `backend/.env` (local) hoặc biến môi trường Render (`render.yaml` đã cấu hình sẵn `5000`) và khởi động lại backend để reset bộ đếm trong RAM.
