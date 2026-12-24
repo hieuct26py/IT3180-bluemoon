@@ -414,4 +414,11 @@ describe('PATCH /api/users/profile', () => {
     expect(res.status).toBe(400);
     expectContract(res, 'patch', '/users/profile');
   });
+
+  test('IT-USR-21 chưa đăng nhập trả 401', async () => {
+    const res = await request(app).patch('/api/users/profile').send({ fullName: 'Không Ai' });
+
+    expect(res.status).toBe(401);
+    expectContract(res, 'patch', '/users/profile');
+  });
 });
