@@ -99,40 +99,37 @@ describe('PATCH /api/auth/change-password', () => {
   });
 
   // Đã sửa issue #81 (TV1): token bổ sung claim `iatMs` theo mili giây để phân biệt chính xác trong cùng giây.
-  test(
-    'IT-PWD-05 đăng nhập lại trong cùng giây với lúc đổi mật khẩu vẫn dùng được',
-    async () => {
-      // Cố định đồng hồ ở giữa một giây để lần đổi mật khẩu và lần đăng nhập luôn rơi vào cùng giây.
-      jest.useFakeTimers({
-        now: new Date('2026-12-20T03:00:00.500Z'),
-        doNotFake: [
-          'nextTick',
-          'setImmediate',
-          'clearImmediate',
-          'setTimeout',
-          'clearTimeout',
-          'setInterval',
-          'clearInterval',
-          'queueMicrotask',
-          'hrtime',
-          'performance',
-        ],
-      });
-      try {
-        const accountant = await findUser('accountant');
-        const changed = await request(app)
-          .patch('/api/auth/change-password')
-          .set(bearer(accountant))
-          .send({ currentPassword: SEED_PASSWORD, newPassword: NEW_PASSWORD });
-        expect(changed.status).toBe(200);
+  test('IT-PWD-05 đăng nhập lại trong cùng giây với lúc đổi mật khẩu vẫn dùng được', async () => {
+    // Cố định đồng hồ ở giữa một giây để lần đổi mật khẩu và lần đăng nhập luôn rơi vào cùng giây.
+    jest.useFakeTimers({
+      now: new Date('2026-12-20T03:00:00.500Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    });
+    try {
+      const accountant = await findUser('accountant');
+      const changed = await request(app)
+        .patch('/api/auth/change-password')
+        .set(bearer(accountant))
+        .send({ currentPassword: SEED_PASSWORD, newPassword: NEW_PASSWORD });
+      expect(changed.status).toBe(200);
 
-        const agent = await loginAgent(app, 'accountant', NEW_PASSWORD);
-        const res = await agent.get('/api/auth/me');
+      const agent = await loginAgent(app, 'accountant', NEW_PASSWORD);
+      const res = await agent.get('/api/auth/me');
 
-        expect(res.status).toBe(200);
-      } finally {
-        jest.useRealTimers();
-      }
+      expect(res.status).toBe(200);
+    } finally {
+      jest.useRealTimers();
     }
-  );
+  });
 });
