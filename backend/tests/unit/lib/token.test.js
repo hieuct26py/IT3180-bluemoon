@@ -8,6 +8,7 @@ const {
   verifyAccessToken,
   verifyRefreshToken,
   hashTokenSha256,
+  getTokenIssuedAtMs,
   setAuthCookies,
   clearAuthCookies,
 } = require('../../../src/lib/token');
@@ -33,7 +34,15 @@ describe('token helper utilities', () => {
 
     expect(decoded.sub).toBe('user-uuid-1');
     expect(decoded.role).toBe('ACCOUNTANT');
+    expect(typeof decoded.iatMs).toBe('number');
     expect(decoded.exp).toBeGreaterThan(decoded.iat);
+  });
+
+  test('getTokenIssuedAtMs prefers iatMs and falls back to iat * 1000', () => {
+    expect(getTokenIssuedAtMs({ iat: 1700000000, iatMs: 1700000000500 })).toBe(1700000000500);
+    expect(getTokenIssuedAtMs({ iat: 1700000000 })).toBe(1700000000000);
+    expect(getTokenIssuedAtMs({})).toBe(0);
+    expect(getTokenIssuedAtMs(null)).toBe(0);
   });
 
   test('signRefreshToken produces unique tokens with jti and verifyRefreshToken rejects wrong secret', () => {

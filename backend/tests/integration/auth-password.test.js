@@ -98,10 +98,8 @@ describe('PATCH /api/auth/change-password', () => {
     expect(JSON.stringify(logs[0].detail)).not.toMatch(/BlueMoon@/); // không ghi mật khẩu
   });
 
-  // BUG-IT-01 (TV1): JWT `iat` tính theo giây còn passwordChangedAt tính theo mili giây,
-  // nên token cấp trong cùng giây với lúc đổi mật khẩu bị coi là token cũ và trả 401.
-  // Khi backend sửa xong, ca này sẽ báo lỗi: đổi `test.failing` thành `test`.
-  test.failing(
+  // Đã sửa issue #81 (TV1): token bổ sung claim `iatMs` theo mili giây để phân biệt chính xác trong cùng giây.
+  test(
     'IT-PWD-05 đăng nhập lại trong cùng giây với lúc đổi mật khẩu vẫn dùng được',
     async () => {
       // Cố định đồng hồ ở giữa một giây để lần đổi mật khẩu và lần đăng nhập luôn rơi vào cùng giây.
