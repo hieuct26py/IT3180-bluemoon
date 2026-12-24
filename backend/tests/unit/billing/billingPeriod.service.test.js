@@ -240,4 +240,123 @@ describe('BillingPeriodService & BillingPeriodRepository', () => {
       code: 'BILLING_PERIOD_ALREADY_CLOSED',
     });
   });
+
+  test('generateInvoices appends missing mandatory fees after utility import or parking calculation', async () => {
+    const {
+      PrismaInvoiceRepository,
+    } = require('../../../src/repositories/prisma/PrismaInvoiceRepository');
+    const deps = createMockDeps();
+    deps.invoiceRepository.findInvoicesWithFeeTypeIdsByPeriod = jest.fn();
+    const service = new BillingPeriodService(deps);
+
+    deps.billingPeriodRepository.findById.mockResolvedValue({
+      id: periodId,
+      code: '2026-12',
+      status: 'OPEN',
+      dueDate: new Date('2026-12-31'),
+    });
+    deps.feeRepository.findActiveByCategory.mockResolvedValue([
+      {
+        id: feeServiceId,
+        code: 'SERVICE_FEE',
+        name: 'Phí dịch vụ',
+        calculationMethod: 'BY_AREA',
+        unitPrice: 5000,
+        unit: 'VND/m2',
+        isActive: true,
+      },
+      {
+        id: feeMgmtId,
+        code: 'MANAGEMENT_FEE',
+        name: 'Phí quản lý',
+        calculationMethod: 'BY_AREA',
+        unitPrice: 7000,
+        unit: 'VND/m2',
+        isActive: true,
+      },
+    ]);
+    deps.invoiceRepository.findActiveHouseholdsWithApartment.mockResolvedValue([
+      { id: hh1Id, householdCode: 'HK-601', apartment: { areaSqm: 75.5 } },
+      { id: hh2Id, householdCode: 'HK-K101', apartment: { areaSqm: 100 } },
+    ]);
+
+    // Case 1: hh1Id chỉ có khoản thu hộ UTILITY -> generate(skipExisting: true) vẫn bù đủ 2 phí bắt buộc
+    deps.invoiceRepository.findInvoicesWithFeeTypeIdsByPeriod.mockResolvedValueOnce([
+      { id: 'inv-1', householdId: hh1Id, items: [{ feeTypeId: 'fee-water-1' }] },
+    ]);
+    deps.invoiceRepository.createInvoicesWithItemsTransaction.mockImplementationOnce(
+      async (payloads) => payloads
+    );
+    const afterUtility = await service.generateInvoices(periodId, { skipExisting: true }, 'acc-1');
+    expect(afterUtility.generatedCount).toBe(2);
+    expect(afterUtility.invoices[0].items).toHaveLength(2);
+
+    // Case 2: cả 2 hộ đều đã có PARKING -> generate(skipExisting: true) không báo 409 mà bù đủ phí bắt buộc
+    deps.invoiceRepository.findInvoicesWithFeeTypeIdsByPeriod.mockResolvedValueOnce([
+      { id: 'inv-1', householdId: hh1Id, items: [{ feeTypeId: 'fee-parking-1' }] },
+      { id: 'inv-2', householdId: hh2Id, items: [{ feeTypeId: 'fee-parking-1' }] },
+    ]);
+    deps.invoiceRepository.createInvoicesWithItemsTransaction.mockImplementationOnce(
+      async (payloads) => payloads
+    );
+    const afterParking = await service.generateInvoices(periodId, { skipExisting: true }, 'acc-1');
+    expect(afterParking.generatedCount).toBe(2);
+
+    // Case 3: đã có phí bắt buộc và skipExisting=false -> vẫn chặn 409
+    deps.invoiceRepository.findInvoicesWithFeeTypeIdsByPeriod.mockResolvedValueOnce([
+      { id: 'inv-1', householdId: hh1Id, items: [{ feeTypeId: feeServiceId }] },
+    ]);
+    await expect(
+      service.generateInvoices(periodId, { skipExisting: false }, 'acc-1')
+    ).rejects.toMatchObject({ statusCode: 409, code: 'DUPLICATE_PERIOD_GENERATION' });
+
+    // Case 4: PrismaInvoiceRepository.createInvoicesWithItemsTransaction giữ paidAmount khi gộp thêm phí bắt buộc
+    const mockTx = {
+      invoice: {
+        findUnique: jest.fn().mockResolvedValueOnce({
+          id: 'inv-1',
+          totalAmount: 130000,
+          paidAmount: 130000,
+          status: 'PAID',
+          household: { apartmentId: 'apt-601' },
+          items: [{ feeTypeId: 'fee-water-1' }],
+        }),
+        create: jest.fn(),
+        update: jest.fn().mockResolvedValueOnce({
+          id: 'inv-1',
+          totalAmount: 1036000,
+          paidAmount: 130000,
+          status: 'PARTIAL',
+        }),
+      },
+      invoiceItem: { createMany: jest.fn().mockResolvedValueOnce({ count: 2 }) },
+      utilityBill: { updateMany: jest.fn().mockResolvedValueOnce({ count: 1 }) },
+    };
+    const repo = new PrismaInvoiceRepository({ $transaction: jest.fn((cb) => cb(mockTx)) });
+    const merged = await repo.createInvoicesWithItemsTransaction([
+      {
+        invoiceCode: 'INV-2026-12-HK-601',
+        billingPeriodId: periodId,
+        householdId: hh1Id,
+        totalAmount: 906000,
+        dueDate: new Date('2026-12-31'),
+        items: [
+          { feeTypeId: feeServiceId, feeName: 'Phí dịch vụ', quantity: 75.5, unitPrice: 5000, amount: 377500 },
+          { feeTypeId: feeMgmtId, feeName: 'Phí quản lý', quantity: 75.5, unitPrice: 7000, amount: 528500 },
+        ],
+      },
+    ]);
+    expect(mockTx.invoiceItem.createMany).toHaveBeenCalledTimes(1);
+    expect(mockTx.invoice.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'inv-1' },
+        data: { totalAmount: 1036000, status: 'PARTIAL' },
+      })
+    );
+    expect(mockTx.utilityBill.updateMany).toHaveBeenCalledWith({
+      where: { billingPeriodId: periodId, apartmentId: 'apt-601', status: 'PAID' },
+      data: { status: 'BILLED' },
+    });
+    expect(merged[0]).toMatchObject({ totalAmount: 1036000, paidAmount: 130000, status: 'PARTIAL' });
+  });
 });
