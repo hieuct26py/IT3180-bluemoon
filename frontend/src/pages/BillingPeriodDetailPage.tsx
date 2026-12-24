@@ -59,7 +59,7 @@ function Ledger({ period, onClosed, notify }: {
     try {
       if (generate) {
         const count = await api.generate(period.id, true);
-        notify('Đã phát hành ' + count + ' hóa đơn mới.');
+        notify('Đã tạo hoặc cập nhật ' + count + ' hóa đơn.');
         refresh();
       } else {
         await api.closePeriod(period.id);
@@ -172,10 +172,10 @@ function Ledger({ period, onClosed, notify }: {
       {confirm && (
         <ConfirmDialog
           isOpen
-          title={generate ? 'Phát hành hóa đơn mới?' : 'Chốt kỳ thu này?'}
+          title={generate ? 'Phát hành hóa đơn?' : 'Chốt kỳ thu này?'}
           message={
             generate
-              ? 'Tạo hóa đơn từ các khoản bắt buộc đang áp dụng cho hộ đang ở. Hộ đã có hóa đơn trong kỳ sẽ được bỏ qua.'
+              ? 'Với các hộ đang ở, hệ thống sẽ tạo hóa đơn nếu chưa có hoặc bổ sung phí bắt buộc còn thiếu vào hóa đơn trong kỳ. Số tiền đã thu được giữ nguyên.'
               : 'Hãy kiểm tra đủ các khoản bắt buộc trước khi chốt. Sau khi chốt, chỉ có thể thu nợ và hủy phiếu, không thể phát hành thêm hóa đơn.'
           }
           danger={!generate}
