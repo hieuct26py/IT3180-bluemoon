@@ -1,4 +1,4 @@
-const { ACCESS_TOKEN_COOKIE, verifyAccessToken } = require('../lib/token');
+const { ACCESS_TOKEN_COOKIE, getTokenIssuedAtMs, verifyAccessToken } = require('../lib/token');
 const { PrismaUserRepository } = require('../repositories/prisma/PrismaUserRepository');
 const { AppError } = require('./errorHandler');
 
@@ -76,7 +76,7 @@ function createVerifyActiveUser(userRepository = new PrismaUserRepository()) {
 
       if (user.passwordChangedAt) {
         const changedAtMs = new Date(user.passwordChangedAt).getTime();
-        const issuedAtMs = typeof req.user.iat === 'number' ? req.user.iat * 1000 : 0;
+        const issuedAtMs = getTokenIssuedAtMs(req.user);
         if (issuedAtMs < changedAtMs) {
           return next(
             new AppError(401, 'INVALID_TOKEN', 'Mật khẩu đã được thay đổi, vui lòng đăng nhập lại')

@@ -4,7 +4,7 @@ Integration Test gọi API thật qua Express, đọc ghi PostgreSQL thật và 
 
 ## Chuẩn bị (làm một lần)
 
-1. Tạo CSDL rỗng `bluemoon_test`, ví dụ trong pgAdmin: chuột phải **Databases → Create → Database…**. Tên CSDL bắt buộc có chữ `test`, nếu không test sẽ từ chối chạy.
+1. Tạo CSDL rỗng `bluemoon_test`, ví dụ trong pgAdmin: chuột phải **Databases → Create → Database…**. Guard chỉ cho chạy khi cả `DATABASE_URL` và `DIRECT_URL` cùng trỏ tới đúng CSDL `bluemoon_test` ở `localhost`, nếu không test sẽ dừng trước khi reset.
 2. Tạo file `backend/.env.test` (đã có trong `.gitignore`, không commit):
 
 ```env
@@ -29,20 +29,21 @@ npm run test:it                  # toàn bộ
 npm run test:it -- users         # một file
 ```
 
-- `npm test` và `npm run test:unit` không chạy thư mục này, nên CI hiện tại không cần PostgreSQL.
+- `npm test` và `npm run test:unit` không chạy thư mục này. CI chạy Integration Test ở job riêng `backend-integration` với PostgreSQL 15.
 - Mỗi lần chạy, `globalSetup` dựng lại schema bằng `prisma migrate reset`. Mỗi file test tự xóa sạch dữ liệu và nạp lại `prisma/seed.js`.
 - Các file chạy tuần tự (`--runInBand`) vì dùng chung một CSDL.
 
 ## Cấu trúc
 
-| Đường dẫn              | Nội dung                                                                     |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| `setup/loadEnv.js`     | Nạp `.env.test`, chặn chạy trên CSDL không có chữ `test`                     |
-| `setup/globalSetup.js` | Dựng lại schema từ migration                                                 |
-| `helpers/db.js`        | `resetDatabase()`: xóa 15 bảng và nạp lại seed                               |
-| `helpers/fixtures.js`  | Tài khoản seed, mật khẩu seed, tạo tài khoản phụ, đọc Audit Log              |
-| `helpers/auth.js`      | `bearer(user)` ký token sẵn, `loginAgent()` đăng nhập thật giữ cookie        |
-| `helpers/contract.js`  | `expectContract(res, method, path)`: kiểm tra mã HTTP và schema theo OpenAPI |
+| Đường dẫn              | Nội dung                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `setup/loadEnv.js`     | Nạp `.env.test`, chặn chạy nếu `DATABASE_URL` hoặc `DIRECT_URL` không phải `bluemoon_test` ở localhost |
+| `setup/setupEnv.js`    | Gọi `loadTestEnv()` trong từng file test                                                               |
+| `setup/globalSetup.js` | Dựng lại schema từ migration                                                                           |
+| `helpers/db.js`        | `resetDatabase()`: xóa 15 bảng và nạp lại seed                                                         |
+| `helpers/fixtures.js`  | Tài khoản seed, mật khẩu seed, tạo tài khoản phụ, đọc Audit Log                                        |
+| `helpers/auth.js`      | `bearer(user)` ký token sẵn, `loginAgent()` đăng nhập thật giữ cookie                                  |
+| `helpers/contract.js`  | `expectContract(res, method, path)`: kiểm tra mã HTTP và schema theo OpenAPI                           |
 
 ## Quy ước
 

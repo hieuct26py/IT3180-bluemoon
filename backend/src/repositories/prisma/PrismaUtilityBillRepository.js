@@ -118,7 +118,7 @@ class PrismaUtilityBillRepository extends IUtilityBillRepository {
         const itemData = {
           feeTypeId: feeType.id,
           feeName: feeType.name,
-          quantity: usageQty > 0 ? usageQty : 1,
+          quantity: 1,
           unitPrice: record.amount,
           amount: record.amount,
           note,
@@ -169,6 +169,18 @@ class PrismaUtilityBillRepository extends IUtilityBillRepository {
             },
             include: INVOICE_SUMMARY_INCLUDE,
           });
+        }
+
+        if (
+          invoice.status === 'PAID' &&
+          utilityBill.status === 'BILLED' &&
+          typeof tx.utilityBill?.update === 'function'
+        ) {
+          const syncedBill = await tx.utilityBill.update({
+            where: { id: utilityBill.id },
+            data: { status: 'PAID' },
+          });
+          createdBills[createdBills.length - 1] = syncedBill;
         }
 
         affectedInvoicesMap.set(invoice.id, invoice);

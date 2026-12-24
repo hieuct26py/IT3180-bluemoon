@@ -134,6 +134,48 @@ describe('authMiddleware (authenticate, verifyActiveUser, requireRole)', () => {
     expect(req.user.role).toBe('ADMIN');
   });
 
+  test('5b. verifyActiveUser handles same-second passwordChangedAt using iatMs', async () => {
+    const passwordChangedAt = new Date('2026-12-20T03:00:00.500Z');
+    const sec = Math.floor(passwordChangedAt.getTime() / 1000);
+
+    const userRepo = {
+      findById: jest.fn().mockResolvedValue({
+        id: 'user-1',
+        status: 'ACTIVE',
+        role: 'ACCOUNTANT',
+        passwordChangedAt,
+      }),
+    };
+    const verifyActiveUser = createVerifyActiveUser(userRepo);
+
+    const nextBefore = jest.fn();
+    await verifyActiveUser(
+      { user: { sub: 'user-1', role: 'ACCOUNTANT', iat: sec, iatMs: passwordChangedAt.getTime() - 100 } },
+      {},
+      nextBefore
+    );
+    expect(nextBefore.mock.calls[0][0]).toMatchObject({
+      statusCode: 401,
+      code: 'INVALID_TOKEN',
+    });
+
+    const nextSame = jest.fn();
+    await verifyActiveUser(
+      { user: { sub: 'user-1', role: 'ACCOUNTANT', iat: sec, iatMs: passwordChangedAt.getTime() } },
+      {},
+      nextSame
+    );
+    expect(nextSame).toHaveBeenCalledWith();
+
+    const nextAfter = jest.fn();
+    await verifyActiveUser(
+      { user: { sub: 'user-1', role: 'ACCOUNTANT', iat: sec, iatMs: passwordChangedAt.getTime() + 100 } },
+      {},
+      nextAfter
+    );
+    expect(nextAfter).toHaveBeenCalledWith();
+  });
+
   test('6. requireRole allows matching role and rejects unauthorized/forbidden requests', () => {
     const guard = requireRole('ADMIN', 'ACCOUNTANT');
 

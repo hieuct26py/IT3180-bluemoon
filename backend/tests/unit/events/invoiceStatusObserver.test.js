@@ -160,4 +160,75 @@ describe('InvoiceStatusObserver', () => {
       })
     ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
   });
+
+  test('syncs utilityBill status BILLED <-> PAID when invoice transitions to/from PAID', async () => {
+    const billingPeriodId = '22222222-2222-4222-8222-222222222222';
+    const apartmentId = '33333333-3333-4333-8333-333333333333';
+    const mockTx = {
+      invoice: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: invoiceId,
+            billingPeriodId,
+            totalAmount: 1000000,
+            paidAmount: 0,
+            status: 'UNPAID',
+            household: { apartmentId },
+          })
+          .mockResolvedValueOnce({
+            id: invoiceId,
+            billingPeriodId,
+            totalAmount: 1000000,
+            paidAmount: 500000,
+            status: 'PARTIAL',
+            household: { apartmentId },
+          })
+          .mockResolvedValueOnce({
+            id: invoiceId,
+            billingPeriodId,
+            totalAmount: 1000000,
+            paidAmount: 1000000,
+            status: 'PAID',
+            household: { apartmentId },
+          }),
+        update: jest.fn().mockImplementation(async ({ data }) => ({ id: invoiceId, ...data })),
+      },
+      utilityBill: {
+        updateMany: jest.fn().mockResolvedValue({ count: 3 }),
+      },
+    };
+
+    const observer = new InvoiceStatusObserver({});
+
+    // PARTIAL -> không cập nhật utilityBill
+    await observer.handle({
+      type: DOMAIN_EVENTS.PAYMENT_RECORDED,
+      entityType: 'Payment',
+      payload: { invoiceId, amount: 500000, tx: mockTx },
+    });
+    expect(mockTx.utilityBill.updateMany).not.toHaveBeenCalled();
+
+    // PAID -> chuyển BILLED sang PAID
+    await observer.handle({
+      type: DOMAIN_EVENTS.PAYMENT_RECORDED,
+      entityType: 'Payment',
+      payload: { invoiceId, amount: 500000, tx: mockTx },
+    });
+    expect(mockTx.utilityBill.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { billingPeriodId, apartmentId, status: 'BILLED' },
+      data: { status: 'PAID' },
+    });
+
+    // Hủy phiếu thu làm hóa đơn rời PAID -> đưa utilityBill về BILLED
+    await observer.handle({
+      type: DOMAIN_EVENTS.PAYMENT_VOIDED,
+      entityType: 'Payment',
+      payload: { invoiceId, amount: 500000, tx: mockTx },
+    });
+    expect(mockTx.utilityBill.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { billingPeriodId, apartmentId, status: 'PAID' },
+      data: { status: 'BILLED' },
+    });
+  });
 });

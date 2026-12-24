@@ -1,0 +1,13 @@
+# E2E Test (Playwright 1.66.1, Chromium)
+Chạy ngày 24/12/2026 trên máy local: backend :4000 và frontend :5173 trên CSDL bluemoon_test, mã main có PR #70 → #73 cộng nhánh test/e2e-playwright (PR #79).
+Lệnh: cd tests/e2e && npm test
+
+  ok 1 [chromium] › specs/flow1-residency.spec.cjs   › E2E-01 cấp tài khoản, tạo hộ khẩu, thêm nhân khẩu, khai báo tạm vắng, xuất dữ liệu (15.4s)
+  ok 2 [chromium] › specs/flow2-billing.spec.cjs     › E2E-02 kỳ thu, thu tiền chống trùng, hủy phiếu, chốt sổ, xuất sổ, Dashboard (11.1s)
+  ok 3 [chromium] › specs/flow3-parking.spec.cjs     › E2E-03 đăng ký xe, tính phí gửi xe vào kỳ thu, thu gộp một lần (8.3s)
+  ok 4 [chromium] › specs/flow4-utilities.spec.cjs   › E2E-04 nhập bảng kê thu hộ, kiểm tra trước, phát hành, thu hộ, xuất đối soát (8.1s)
+  x  5 [chromium] › specs/flow4-utilities.spec.cjs   › E2E-04b sau khi thu hộ, bảng kê chuyển trạng thái đã thu (BUG-E2E-01) (2.0s)
+  5 passed (58.7s)
+
+Ghi chú: "x" là ca giữ bằng test.fail() cho lỗi đã biết #80. Ca thất bại đúng như dự kiến nên Playwright tính là đạt (expected: 5, unexpected: 0).
+Chế độ một lần seed cho cả 4 luồng (E2E_KEEP_DATA=1) cũng cho kết quả 5 passed.

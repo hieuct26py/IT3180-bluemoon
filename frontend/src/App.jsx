@@ -15,6 +15,7 @@ import { FeeTypeListPage } from './pages/FeeTypeListPage';
 import { BillingPeriodListPage } from './pages/BillingPeriodListPage';
 import { BillingPeriodDetailPage } from './pages/BillingPeriodDetailPage';
 import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
+import { ReceiptPrintPage } from './pages/ReceiptPrintPage';
 import { FeeRateHistoryPage } from './pages/FeeRateHistoryPage';
 import { ResidentListPage } from './pages/ResidentListPage';
 import { ResidentHistoryPage } from './pages/ResidentHistoryPage';
@@ -23,10 +24,13 @@ import { HouseholdDetailPage } from './pages/HouseholdDetailPage';
 import { AuthorityExportPage } from './pages/AuthorityExportPage';
 import { DebtLookupPage } from './pages/DebtLookupPage';
 import { ReportExportPage } from './pages/ReportExportPage';
+import { PaymentCollectionPage } from './pages/PaymentCollectionPage';
 import { VehicleManagementPage } from './pages/VehicleManagementPage';
 import { ParkingFeeSummaryPage } from './pages/ParkingFeeSummaryPage';
 import { UtilityImportPage } from './pages/UtilityImportPage';
 import { UtilityReconciliationPage } from './pages/UtilityReconciliationPage';
+import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
+import { VoidPaymentPage } from './pages/VoidPaymentPage';
 
 const ALL_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.STAFF];
 
@@ -65,6 +69,8 @@ export function App() {
           <Route path="/users" element={renderProtectedPage(<UserManagementPage />, [ROLES.ADMIN])} />
           <Route path="/audit-logs" element={renderProtectedPage(<AuditLogPage />, [ROLES.ADMIN])} />
 
+          <Route path="/payments/collect" element={renderProtectedPage(<PaymentCollectionPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
+
           {/* Lookup & Reports (v1.0) */}
           <Route path="/debt-lookup" element={renderProtectedPage(<DebtLookupPage />)} />
           <Route
@@ -76,6 +82,10 @@ export function App() {
             element={renderProtectedPage(<AuthorityExportPage />, [ROLES.ADMIN, ROLES.STAFF])}
           />
 
+          <Route path="/payments/history" element={renderProtectedPage(<PaymentHistoryPage />)} />
+          <Route path="/payments/voided" element={renderProtectedPage(<VoidPaymentPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
+          <Route path="/payments/:id/void" element={renderProtectedPage(<VoidPaymentPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
+
           <Route path="/voluntary-campaigns" element={renderProtectedPage(<VoluntaryCampaignPage />, [ROLES.ADMIN, ROLES.ACCOUNTANT])} />
           <Route path="/fee-types" element={renderProtectedPage(<FeeTypeListPage />)} />
           <Route path="/fee-types/history" element={renderProtectedPage(<FeeRateHistoryPage />, [ROLES.ADMIN])} />
@@ -83,6 +93,7 @@ export function App() {
           <Route path="/billing-periods" element={renderProtectedPage(<BillingPeriodListPage />)} />
           <Route path="/billing-periods/:id" element={renderProtectedPage(<BillingPeriodDetailPage />)} />
           <Route path="/invoices/:id" element={renderProtectedPage(<InvoiceDetailPage />)} />
+          <Route path="/receipts/:id" element={renderProtectedPage(<ReceiptPrintPage />)} />
 
           {/* Extended Services (v2.0) */}
           <Route path="/vehicles" element={renderProtectedPage(<VehicleManagementPage />)} />
