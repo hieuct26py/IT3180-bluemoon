@@ -8,23 +8,23 @@ Tài liệu tổng hợp toàn bộ số liệu kỹ thuật thực tế trích 
 
 - **Repository:** `https://github.com/hieuct26py/IT3180-bluemoon`
 - **Nhánh trích xuất:** `origin/main`
-- **Commit snapshot:** `43692f3` (`2026-12-23 23:43:57 +0700` — ngay trước khi merge PR #12)
+- **Commit snapshot:** `6e1e3ef` (`2026-12-24` — đã merge đầy đủ PR `#1`–`#92`, gồm các PR QA `#74`–`#77`, `#79`, `#87`, `#92` và 4 PR sửa 8 lỗi `#88`–`#91`)
 - **Nguyên tắc minh bạch:**
-  - Mọi số liệu ở Mục 2, Mục 3 và Mục 4 được trích xuất trực tiếp từ `git log`, `git shortlog` và cây mã nguồn trên `origin/main` tại thời điểm `43692f3`.
-  - Mục 5 liệt kê rõ các nhánh PR đang mở trên `origin` (của **TV6**, cùng 3 nhánh lịch sử đã được thay thế bởi `#70`–`#72`) chưa merge vào `main` tại thời điểm snapshot, kèm bộ lệnh PowerShell/Git để **TV1 & TV6** chạy cập nhật lại lần cuối sau khi tất cả PR hoàn tất merge.
+  - Mọi số liệu ở Mục 2, Mục 3 và Mục 4 được trích xuất trực tiếp từ `git log`, `git shortlog` và cây mã nguồn trên `origin/main` tại thời điểm `6e1e3ef`.
+  - Mục 5 liệt kê rõ các nhánh PR còn đang mở trên `origin` (`#93`, `#94` và PR #12) tại thời điểm snapshot, kèm bộ lệnh PowerShell/Git để **TV1 & TV6** chạy cập nhật lại lần cuối sau khi tất cả PR hoàn tất merge.
 
 ---
 
 ## 2. Tổng hợp Chỉ số Kỹ thuật Toàn Dự án
 
-| Hạng mục | Kế hoạch | Thực tế trên `origin/main` (`43692f3`) | Ghi chú đối chiếu |
+| Hạng mục | Kế hoạch | Thực tế trên `origin/main` (`6e1e3ef`) | Ghi chú đối chiếu |
 |---|---:|---:|---|
 | **Database (PostgreSQL + Prisma)** | 15 bảng 3NF | **15 bảng + 15 enums + 3 migrations** | `20261215105454_init`, `20261222120000_unique_active_vehicle_license_plate`, `20261223094357_tune_composite_indexes` |
 | **Backend REST API** | 59 endpoints | **18 route modules / 62 route handlers** | Gồm **59** endpoints nghiệp vụ (TV1: 11, TV2: 28, TV3: 20) + `GET /api/health` (1) + `GET /api/households/:id` & `GET /api/residents/:id` (2) |
 | **Frontend UI (`frontend/src/pages/`)** | 27 màn hình | **29 file page trên `main`** | **28** màn nghiệp vụ (TV4: `14` màn gồm `FeeRateHistoryPage.tsx`; TV5: `14` màn) + `ModulePlaceholderPage.jsx` — đạt 100% kế hoạch 27 màn hình |
-| **Kiểm thử tự động (Automated Tests)** | ~91–109 files | **93 files (~584 test cases)** | BE Unit: **54** files (~294 ca); BE IT: **5** files (~44 ca); FE Vitest: **34** files (~246 ca) |
+| **Kiểm thử tự động (Automated Tests)** | ~91–109 files | **104 files / 1.041 test cases (100% Pass)** | BE Unit: **55** files (**320** ca); BE IT: **11** files (**427** ca); FE Vitest: **34** files (**289** ca); Playwright E2E: **4** files (**5** luồng) |
 | **Design Patterns** | 5 patterns | **5/5 patterns đã cài đặt** | Singleton, MVC 4 tầng, Repository (15 cặp), Strategy (6 concrete), Observer (2 observers) |
-| **PR Merged & Commits trên `main`** | 68–92 PRs | **68 PRs / 201 non-merge commits** | Tổng `289` commits (tính cả merge commits); TV1 sẽ thành 69 PRs sau PR #12 |
+| **PR Merged & Commits trên `main`** | 68–92 PRs | **79 PRs / 231 non-merge commits** | Tổng `331` commits (tính cả merge commits); thành `80` PRs sau khi merge PR #12 |
 
 ### 2.1. Chi tiết 18 Route Modules Backend (`backend/src/routes/`)
 
@@ -50,14 +50,15 @@ Tài liệu tổng hợp toàn bộ số liệu kỹ thuật thực tế trích 
 | Utilities Import (v2.0) | `utility.routes.js` | 3 | TV3 |
 | **Tổng** | **18 files** | **62** | **TV1 (11) + TV2 (31 gồm health & detail) + TV3 (20)** |
 
-### 2.2. Thống kê Kiểm thử Tự động trên `origin/main`
+### 2.2. Thống kê Kiểm thử Tự động trên `origin/main` (Đã chạy kiểm chứng 24/12/2026)
 
-| Loại kiểm thử | Số file | Số test cases (ước lượng `it`/`test`) | Phân bổ chi tiết |
+| Loại kiểm thử | Số file | Số test cases (Pass) | Phân bổ chi tiết |
 |---|---:|---:|---|
-| **BE Jest Unit Test** | **54** | **~294** | **TV1 (15):** `auditLogs/` (1), `auth/` (2), `events/` (3), `lib/` (2), `middlewares/` (5), `users/` (2).<br>**TV2 (20):** `health/` (1), `households/` (6), `middlewares/corsConfig` (1), `reports/` (3), `residents/` (4), `stats/` (3), `vehicles/` (2).<br>**TV3 (19):** `billing/` (15), `events/invoiceStatusObserver` (1), `feeStrategy` (1), `patterns/` (2). |
-| **BE Supertest Integration** | **5** | **~44** | **TV6:** `auth.test.js`, `auth-password.test.js`, `auth-rate-limit.test.js`, `users.test.js`, `auditLogs.test.js` (cộng thêm các file IT cư dân/tài chính/v2 ở nhánh đang mở `test/it-residency-finance-v2`). |
-| **FE Vitest + RTL** | **34** | **~246** | **TV4 (19):** `App`, `Layout`, `SessionRestore`, `apiClient`, `auth/*` (3), `billing/*` (1), `finance/*` (7, gồm `Collection.test.jsx`, `History.test.jsx`, `ReceiptPrint.test.jsx`), `ui/*` (4).<br>**TV5 (15):** `services`, `residents/*` (7), `stats/*` (3), `v2/*` (4). |
-| **Tổng trên `main`** | **93** | **~584** | Chưa tính các file test trên các nhánh PR chưa merge. |
+| **BE Jest Unit Test** | **55** | **320 / 320** | **TV1 (15):** `auditLogs/` (1), `auth/` (2), `events/` (3), `lib/` (2), `middlewares/` (5), `users/` (2).<br>**TV2 (20):** `health/` (1), `households/` (6), `middlewares/corsConfig` (1), `reports/` (3), `residents/` (4), `stats/` (3), `vehicles/` (2).<br>**TV3 (19):** `billing/` (15), `events/invoiceStatusObserver` (1), `feeStrategy` (1), `patterns/` (2).<br>**TV6 (1):** `integrationSetup/loadEnv.test.js`. |
+| **BE Supertest Integration (PostgreSQL)** | **11** | **427 / 427** | **TV6:** `auth`, `auth-password`, `auth-rate-limit`, `users`, `auditLogs`, `residency`, `finance`, `statsReports`, `v2`, `rbac`, `performance` (`0` `test.failing` còn lại). |
+| **FE Vitest + RTL** | **34** | **289 / 289** | **TV4 (19):** `App`, `Layout`, `SessionRestore`, `apiClient`, `auth/*` (3), `billing/*` (1), `finance/*` (7, gồm `Collection.test.jsx`, `History.test.jsx`, `ReceiptPrint.test.jsx`), `ui/*` (4).<br>**TV5 (15):** `services`, `residents/*` (7), `stats/*` (3), `v2/*` (4). |
+| **Playwright E2E (`http://localhost:5173`)** | **4** | **5 / 5** | **TV6:** `E2E-01` (Cư dân), `E2E-02` (Kỳ thu/Thu phí/Hủy/Dashboard), `E2E-03` (Gửi xe), `E2E-04` (Thu hộ/Đối soát), `E2E-04b` (`PAID` sau thu đủ — `0` `test.fail()`). |
+| **Tổng trên `main`** | **104** | **1.041 / 1.041** | **100% Pass** (cộng thêm **133** ca kiểm thử thủ công trong `tests/manual/MANUAL_TEST_CASES.md`). |
 
 ### 2.3. Đối chiếu 5 Design Patterns trong mã nguồn `backend/src/`
 
@@ -73,21 +74,21 @@ Tài liệu tổng hợp toàn bộ số liệu kỹ thuật thực tế trích 
 
 | Thành viên | Tài khoản Git / Author | Vai trò | PR Merged (`main`) | Non-merge Commits (`main`) | API | Màn UI | Bảng DB | File Test (`main`) | Tài liệu / UML / Vận hành trọng tâm |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|
-| **TV1** | `hieuct26py` (`Nguyen Cong Hieu`) | BE Lead (Platform, Security & DB) | **10** *(11 sau PR #12)* | **37** *(40 sau PR #12 với 3 commits trên nhánh)* | **11** | 0 | **15** (+3 migrations, `seed.js`, `resetSeed.js`) | **15** (BE Unit) | `erd.md` + `erd-v1.png` + `erd-v2.png`, `component-diagram.md/.png`, `ARCHITECTURE.md`, `DB_RUNBOOK.md`, `TECHNICAL_SUMMARY.md` |
+| **TV1** | `hieuct26py` (`Nguyen Cong Hieu`) | BE Lead (Platform, Security & DB) | **14** *(15 sau PR #12)* | **47** *(52 sau PR #12)* | **11** | 0 | **15** (+3 migrations, `seed.js`, `resetSeed.js`) | **15** (BE Unit) | `erd.md` + `erd-v1.png` + `erd-v2.png`, `component-diagram.md/.png`, `ARCHITECTURE.md`, `DB_RUNBOOK.md`, `TECHNICAL_SUMMARY.md` |
 | **TV2** | `AgentPengin` | BE Dev 2 (Cư dân, Stats & CI/CD) | **14** | **43** | **28** *(+3 health/detail)* | 0 | 0 *(review 15 bảng + 1 migration vehicle)* | **20** (BE Unit) | GitHub Actions CI, Render + Supabase deploy, `deployment-diagram.md/.png`, `PRODUCT_VISION.md`, `SRS.md`, `README.md` |
 | **TV3** | `minxtun` | BE Dev 3 (Tài chính & Thu phí) | **6** | **23** | **20** | 0 | 0 *(review 6 bảng Tài chính)* | **19** (BE Unit) | `class-diagram.md`, `sequence-diagrams.md`, `DESIGN_PATTERNS.md` |
 | **TV4** | `Đinh Thành Đạt` | FE Lead (Platform, Auth & Tài chính UI) | **18** | **30** | 0 | **14** *(đủ 13 màn kế hoạch + `FeeRateHistoryPage.tsx`, 100% đã merge trên `main`)* | 0 | **19** (FE Vitest) | FE Platform/UI Kit, Vercel deploy, `use-cases.md`, `docs/wireframes/` (14 SVG + `README.md`), `docs/slides/BlueMoon-Thu-phi-TV4.pptx` |
 | **TV5** | `Nolan0801` (`Phung Danh Chi Vi`) | FE Dev 2 (Cư dân, Stats & v2 UI) | **14** | **51** | 0 | **14** (+ Responsive) | 0 | **15** (FE Vitest) | `activity-diagrams.md`, `PRODUCT_BACKLOG.md`, hỗ trợ Slide |
-| **TV6** | `bachdeptrai190706` | QA Automation & PM | **6** *(+ nhánh mở)* | **17** | 0 | 0 | 0 | **5** (BE IT, *+ IT v2 ở nhánh mở*) | `openapi.yaml`, `bluemoon.postman_collection.json`, `USER_STORIES.md`, `SPRINT1_BACKLOG.md`, `tests/TEST_PLAN.md`, Báo cáo QA & Video Demo |
-| **Tổng** | **6 thành viên** | **3 BE – 2 FE – 1 QA** | **68** *(69 sau PR #12)* | **201** *(204 sau PR #12)* | **59** *(62 handlers)* | **28 màn nghiệp vụ** *(29 files trên `main`)* | **15** | **93** *(~584 ca)* | Hoàn thiện đồng bộ tài liệu & sản phẩm nghiệm thu |
+| **TV6** | `bachdeptrai190706` | QA Automation & PM | **13** | **37** | 0 | 0 | 0 | **16** (1 BE Unit + 11 BE IT + 4 E2E) | `openapi.yaml`, `bluemoon.postman_collection.json`, `USER_STORIES.md`, `SPRINT1_BACKLOG.md`, `SPRINT2_BACKLOG.md`, `tests/TEST_PLAN.md`, 133 Manual Cases, Báo cáo QA |
+| **Tổng** | **6 thành viên** | **3 BE – 2 FE – 1 QA** | **79** *(80 sau PR #12)* | **231** *(236 sau PR #12)* | **59** *(62 handlers)* | **28 màn nghiệp vụ** *(29 files trên `main`)* | **15** | **104** *(1.041 ca tự động — 100% Pass)* | Hoàn thiện đồng bộ tài liệu & sản phẩm nghiệm thu |
 
 > [!NOTE]
-> - Tổng `37` non-merge commits của `hieuct26py` trên `origin/main` gồm `36` commits từ `hieuct26.py@gmail.com` và `1` commit sửa web qua GitHub (`62280636+hieuct26py@users.noreply.github.com`).
-> - PR `#12` (`feat/be-users-management-rbac`) của TV1 gộp cả phần **Auth Dual-Token** (`feat/be-auth-dual-token-security`) và **Users RBAC** (`7` commits), do đó tổng số PR của TV1 là `10` PRs tại snapshot `43692f3` (thành `11` PRs sau khi merge PR #12).
+> - Tổng `47` non-merge commits của `hieuct26py` trên `origin/main` (`6e1e3ef`) gồm `46` commits từ `hieuct26.py@gmail.com` (kể cả 4 PR `#88`–`#91` sửa 8 bug) và `1` commit sửa web qua GitHub (`62280636+hieuct26py@users.noreply.github.com`).
+> - PR `#12` (`feat/be-users-management-rbac`) của TV1 gộp cả phần **Auth Dual-Token** (`feat/be-auth-dual-token-security`) và **Users RBAC** (`7` commits). Tổng số PR của TV1 tại snapshot `6e1e3ef` là `14` PRs (`15` PRs sau khi merge PR #12).
 
 ---
 
-## 4. Bảng Chi tiết cho Sheet `Commits & PRs` (68 PRs đã merge trên `origin/main`)
+## 4. Bảng Chi tiết cho Sheet `Commits & PRs` (79 PRs đã merge trên `origin/main`)
 
 | STT | PR # | Ngày merge | Tác giả chính | Nhánh | Số commits | Merge Commit | Phạm vi / Mô tả ngắn |
 |---:|---:|---|---|---|---:|---|---|
@@ -159,16 +160,27 @@ Tài liệu tổng hợp toàn bộ số liệu kỹ thuật thực tế trích 
 | 66 | #71 | 2026-12-23 | `Đinh Thành Đạt` (TV4) | `feat/fe-record-payment` | 1 | `92e8bd8` | UI Thu phí (`PaymentCollectionPage`) & Vitest |
 | 67 | #72 | 2026-12-23 | `Đinh Thành Đạt` (TV4) | `feat/fe-payment-ledger` | 1 | `1648f2f` | UI Lịch sử nộp phí & Hủy phiếu (`PaymentHistoryPage`, `VoidPaymentPage`) & Vitest |
 | 68 | #73 | 2026-12-23 | `Đinh Thành Đạt` (TV4) | `docs/fe-finance-handoff` | 1 | `43692f3` | 14 Wireframes SVG (`docs/wireframes/`) & Slide thuyết trình TV4 |
-| 69* | PR #12 | *Chờ merge* | `hieuct26py` (TV1) | `docs/final-db-release-and-technical-summary` | 3 | *Pending* | `docs/DB_RUNBOOK.md` & `docs/TECHNICAL_SUMMARY.md` (đồng bộ đến `#73`) |
+| 69 | #74 | 2026-12-24 | `bachdeptrai190706` (TV6) | `test/it-env-guard` | 1 | `768e10e` | Guard `DIRECT_URL` trước khi reset DB integration test |
+| 70 | #75 | 2026-12-24 | `bachdeptrai190706` (TV6) | `docs/api-contract-v2` | 6 | `8da63e2` | OpenAPI contract v2.0 & Sprint 2 backlog |
+| 71 | #76 | 2026-12-24 | `bachdeptrai190706` (TV6) | `test/it-residency-finance-v2` | 6 | `53e2c32` | Integration Tests cư dân, tài chính, thống kê, RBAC, v2 & performance |
+| 72 | #77 | 2026-12-24 | `bachdeptrai190706` (TV6) | `docs/manual-test-cases` | 1 | `42a554a` | 133 ca kiểm thử thủ công (`tests/manual/MANUAL_TEST_CASES.md`) |
+| 73 | #79 | 2026-12-24 | `bachdeptrai190706` (TV6) | `test/e2e-playwright` | 2 | `42ba0e0` | 4 luồng E2E Playwright + `E2E-04b` |
+| 74 | #87 | 2026-12-24 | `bachdeptrai190706` (TV6) | `docs/test-reports` | 3 | `104165b` | Báo cáo kiểm thử (`TEST_EXECUTION_REPORT`, `BUG_REPORT`, `EVIDENCE`) |
+| 75 | #88 | 2026-12-24 | `hieuct26py` (TV1) | `fix/be-residency-household-bugs` | 3 | `c88057d` | Sửa 3 bug cư dân/hộ khẩu (`#82`, `#83`, `#84`) + unit tests |
+| 76 | #89 | 2026-12-24 | `hieuct26py` (TV1) | `fix/be-finance-billing-utility-bugs` | 3 | `670836b` | Sửa bug thu hộ & thứ tự phát hành (`#80`, `#55`), bật `E2E-04b` |
+| 77 | #90 | 2026-12-24 | `hieuct26py` (TV1) | `fix/be-auth-same-second-password-login` | 2 | `f6b24fa` | Sửa bug đăng nhập lại cùng giây sau đổi mật khẩu (`#81`) + `IT-PWD-05` |
+| 78 | #91 | 2026-12-24 | `hieuct26py` (TV1) | `fix/be-finance-payment-and-history` | 2 | `ba12a2e` | Sửa bug lịch sử nộp phí hộ & phản hồi `paidAmount` (`#85`, `#86`) |
+| 79 | #92 | 2026-12-24 | `bachdeptrai190706` (TV6) | `docs/api-contract-v2` | 7 | `6e1e3ef` | Đồng bộ full IT tests lên `main` & đổi toàn bộ ca `test.failing` thành `test` |
+| 80* | PR #12 | *Chờ merge* | `hieuct26py` (TV1) | `docs/final-db-release-and-technical-summary` | 5 | *Pending* | `DB_RUNBOOK.md`, `TECHNICAL_SUMMARY.md`, cập nhật `BUG_REPORT.md`/`e2e/README.md` & `RATE_LIMIT_MAX` |
 
 ---
 
 ## 5. Nhánh PR đang mở chờ Merge cuối & Lệnh tái trích xuất
 
-Tại thời điểm snapshot `43692f3` (`2026-12-23 23:43:57 +0700`), trên `origin` còn các nhánh sau đang chờ review/merge vào `main`:
+Tại thời điểm snapshot `6e1e3ef` (`2026-12-24`), trên `origin` còn các PR sau đang mở chờ review/merge vào `main`:
 - **TV1:** `docs/final-db-release-and-technical-summary` (PR #12 — chính PR này).
-- **TV6:** `docs/api-contract-v2`, `docs/manual-test-cases`, `docs/traceability-matrix`, `test/it-env-guard`, `test/it-residency-finance-v2`.
-- *(Ghi chú: 3 nhánh lịch sử cũ của TV4 là `feat/fe-billing-periods-invoices`, `feat/fe-payment-collection-receipts`, `feat/fe-payment-history-void` đã được thay thế và merge qua các PR `#70`–`#72`).*
+- **TV6:** PR `#93` (`docs/matrix-to-main`).
+- **TV4:** PR `#94` (`feat/fe-invoice-generation-feedback`).
 
 Sau khi tất cả PR còn lại được merge vào `main`, **TV1 & TV6** chạy lại nhanh 3 lệnh PowerShell sau để cập nhật số liệu chốt cuối vào sheet Excel:
 
@@ -186,16 +198,16 @@ git log origin/main --merges --grep="Merge pull request" --format="%h | %ad | %s
 |---:|---|---|---|---|
 | 1 | Product Vision | `docs/PRODUCT_VISION.md`, `docs/SRS.md` | TV2 | Hoàn tất |
 | 2 | Product Backlog | `docs/PRODUCT_BACKLOG.md` | TV5 | Hoàn tất |
-| 3 | Sprint Backlogs | `docs/sprint-1/SPRINT1_BACKLOG.md` | TV6 | Đã có S1; S2 đang hoàn thiện cùng QA docs |
+| 3 | Sprint Backlogs | `docs/sprint-1/SPRINT1_BACKLOG.md`, `docs/sprint-2/SPRINT2_BACKLOG.md` | TV6 | Hoàn tất |
 | 4 | User Stories | `docs/USER_STORIES.md` | TV6 | Hoàn tất |
 | 5 | Prototype / Wireframe | `docs/wireframes/README.md` + 14 file `.svg` | TV4 | Hoàn tất |
 | 6 | 6 loại UML Diagrams | `docs/diagrams/` (`use-cases.md`, `activity-diagrams.md`, `class-diagram.md`, `sequence-diagrams.md`, `component-diagram.md/.png`, `deployment-diagram.md/.png`) | TV1–TV5 | Hoàn tất |
 | 7 | Database ERD | `docs/diagrams/erd.md`, `docs/diagrams/erd-v1.png`, `docs/diagrams/erd-v2.png` | TV1 | Hoàn tất |
-| 8 | Test (Unit / IT / Vitest / Plan) | `tests/TEST_PLAN.md`, `backend/tests/`, `frontend/src/__tests__/` | TV6 + BE/FE | 93 files (~584 ca) trên `main` (+ IT v2 & 133 Manual Cases ở nhánh mở TV6) |
-| 9 | Báo cáo kiểm thử | `tests/reports/` (TV6 hoàn thiện sau khi merge full IT/E2E) | TV6 | Đang chốt cuối |
+| 8 | Test (Unit / IT / Vitest / E2E / Plan) | `tests/TEST_PLAN.md`, `backend/tests/`, `frontend/src/__tests__/`, `tests/e2e/` | TV6 + BE/FE | **104 files / 1.041 ca tự động Pass 100%** + 133 Manual Cases |
+| 9 | Báo cáo kiểm thử | `tests/reports/TEST_EXECUTION_REPORT.md`, `BUG_REPORT.md`, `EVIDENCE.md` | TV6 | Hoàn tất (8/8 bug đã sửa & đóng) |
 | 10 | 5 Design Patterns | `docs/DESIGN_PATTERNS.md`, `docs/ARCHITECTURE.md` | TV3 + TV1 | Hoàn tất |
 | 11 | Increment cuối (DB + Account + Deploy) | `docs/DB_RUNBOOK.md`, `README.md`, `render.yaml` | TV2 + TV1 + TV4 | Hoàn tất phần DB/Account ở PR #12 |
 | 12 | Hoàn thành US / PBI | `docs/PRODUCT_BACKLOG.md` | TV6 | Theo dõi nghiệm thu cuối |
-| 13 | Tổng hợp kỹ thuật (Commits & PRs) | `docs/TECHNICAL_SUMMARY.md` | TV1 + TV6 | Hoàn tất bản snapshot ở PR #12 |
+| 13 | Tổng hợp kỹ thuật (Commits & PRs) | `docs/TECHNICAL_SUMMARY.md` | TV1 + TV6 | Hoàn tất đồng bộ `#1`–`#92` ở PR #12 |
 | 14 | Slide trình bày | `docs/slides/BlueMoon-Thu-phi-TV4.pptx` | TV4 + TV5 | Đã có bản TV4 trên `main`; tiếp tục tổng hợp toàn nhóm |
 | 15 | Video demo | Video 7–10 phút trên môi trường Deploy live | TV6 | Thực hiện sau Code Freeze |
