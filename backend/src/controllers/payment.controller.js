@@ -25,11 +25,11 @@ function createPaymentController(paymentService = new PaymentService()) {
 
   const getHouseholdPaymentHistory = async (req, res, next) => {
     try {
-      const { household, items, meta } = await paymentService.getHouseholdPaymentHistory(
+      const { items, meta } = await paymentService.getHouseholdPaymentHistory(
         req.params.id,
         req.query
       );
-      return sendSuccess(res, { household, payments: items }, 200, meta);
+      return sendSuccess(res, items, 200, meta);
     } catch (error) {
       return next(error);
     }
