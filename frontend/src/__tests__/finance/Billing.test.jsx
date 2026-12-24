@@ -80,14 +80,15 @@ it('shows the historical price and debt from the invoice detail', async () => {
   expect(screen.getByText('80.000 đ')).toBeVisible();
   expect(api.invoice).toHaveBeenCalledWith('i1', expect.anything());
 });
-it('confirms before generating and skips households already invoiced', async () => {
+it('explains missing fees before generating and reports created or updated invoices', async () => {
   const generate = vi.spyOn(api, 'generate').mockResolvedValue(2);
   open();
   fireEvent.click(await screen.findByText('Phát hành hóa đơn'));
   expect(generate).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toHaveTextContent(/bổ sung.*phí bắt buộc còn thiếu/i);
   fireEvent.click(screen.getByText('Xác nhận'));
   await waitFor(() => expect(generate).toHaveBeenCalledWith('p1', true));
-  expect(await screen.findByText(/Đã phát hành 2/)).toBeVisible();
+  expect(await screen.findByText('Đã tạo hoặc cập nhật 2 hóa đơn.')).toBeVisible();
 });
 it('re-reads the period and hides generation after closing', async () => {
   const close = vi.spyOn(api, 'closePeriod').mockResolvedValue({});
@@ -117,7 +118,7 @@ it('keeps the generation dialog open on conflict and never reports success', asy
   fireEvent.click(screen.getByText('Xác nhận'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Không có hộ mới');
   expect(generate).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText(/Đã phát hành/)).toBeNull();
+  expect(screen.queryByText(/Đã tạo hoặc cập nhật/)).toBeNull();
 });
 it('does not offer period creation to staff', async () => {
   role = 'STAFF';
@@ -159,6 +160,25 @@ const water = {
   unitPrice: 130000,
   amount: 130000,
 };
+it('refreshes the balance when mandatory fees are added to a partially paid utility invoice', async () => {
+  const original = { ...invoice, totalAmount: 130000, items: [water] };
+  const updated = {
+    ...original,
+    totalAmount: 230000,
+    items: [water, { ...invoice.items[0], feeType: { category: 'MANDATORY' } }],
+  };
+  api.invoices.mockResolvedValueOnce(page([original])).mockResolvedValue(page([updated]));
+  vi.spyOn(api, 'generate').mockResolvedValue(1);
+  open();
+  expect(await screen.findByText('Chưa có phí bắt buộc')).toBeVisible();
+  expect(screen.getByText('110.000 đ')).toBeVisible();
+  fireEvent.click(screen.getByText('Phát hành hóa đơn'));
+  fireEvent.click(screen.getByText('Xác nhận'));
+  expect(await screen.findByText('Đã tạo hoặc cập nhật 1 hóa đơn.')).toBeVisible();
+  expect(await screen.findByText('210.000 đ')).toBeVisible();
+  expect(screen.getByText('20.000 đ')).toBeVisible();
+  expect(screen.queryByText('Chưa có phí bắt buộc')).toBeNull();
+});
 it.each(['UTILITY', 'PARKING'])('flags an invoice containing only %s charges', async (category) => {
   const partial = {
     ...invoice,
