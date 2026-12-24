@@ -269,6 +269,44 @@ describe('Utility import (template, preview, commit, multipart parser & routes)'
         rows: [{ apartmentCode: '601', utilityType: 'INTERNET', amount: 220000 }],
       });
     expect(commitRes.status).toBe(201);
+
+    const commitZeroRes = await request(accApp)
+      .post('/api/utilities/import/commit')
+      .send({
+        billingPeriodId: periodId,
+        rows: [{ apartmentCode: '601', utilityType: 'INTERNET', amount: 0 }],
+      });
+    expect(commitZeroRes.status).toBe(201);
+
+    const commitNullRes = await request(accApp)
+      .post('/api/utilities/import/commit')
+      .send({
+        billingPeriodId: periodId,
+        rows: [{ apartmentCode: '601', utilityType: 'WATER', oldIndex: 45, newIndex: 58, amount: null }],
+      });
+    expect(commitNullRes.status).toBe(400);
+    expect(commitNullRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const commitBlankRes = await request(accApp)
+      .post('/api/utilities/import/commit')
+      .send({
+        billingPeriodId: periodId,
+        rows: [{ apartmentCode: '601', utilityType: 'WATER', amount: '' }],
+      });
+    expect(commitBlankRes.status).toBe(400);
+  });
+
+  test('previewImport flags CSV column count mismatch caused by unquoted thousands comma', async () => {
+    const service = new UtilityService(createMockDeps());
+    const csvContent = [
+      'apartmentCode,utilityType,oldIndex,newIndex,amount',
+      '601,ELECTRICITY,45,58,130,000',
+    ].join('\n');
+
+    const preview = await service.previewImport({ billingPeriodId: periodId, csvContent });
+    expect(preview.validCount).toBe(0);
+    expect(preview.errorCount).toBe(1);
+    expect(preview.errors[0].messages[0]).toContain('Sai số cột');
   });
 
   test('IUtilityBillRepository throws and PrismaUtilityBillRepository commits bills with invoice item snapshot', async () => {
@@ -324,7 +362,15 @@ describe('Utility import (template, preview, commit, multipart parser & routes)'
 
     expect(res.utilityBills).toHaveLength(1);
     expect(res.invoices).toHaveLength(1);
-    expect(mockTx.invoiceItem.create).toHaveBeenCalled();
+    expect(mockTx.invoiceItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        invoiceId: 'inv-1',
+        quantity: 1,
+        unitPrice: 350000,
+        amount: 350000,
+        note: 'Chỉ số: 100 -> 200 (100)',
+      }),
+    });
     expect(mockTx.invoice.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { totalAmount: 850000, status: 'UNPAID' },

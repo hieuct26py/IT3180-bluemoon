@@ -118,7 +118,7 @@ class PrismaUtilityBillRepository extends IUtilityBillRepository {
         const itemData = {
           feeTypeId: feeType.id,
           feeName: feeType.name,
-          quantity: usageQty > 0 ? usageQty : 1,
+          quantity: 1,
           unitPrice: record.amount,
           amount: record.amount,
           note,
