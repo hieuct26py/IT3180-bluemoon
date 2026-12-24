@@ -50,9 +50,15 @@ class InvoiceStatusObserver {
       where: { id: invoiceId },
       select: {
         id: true,
+        billingPeriodId: true,
         totalAmount: true,
         paidAmount: true,
         status: true,
+        household: {
+          select: {
+            apartmentId: true,
+          },
+        },
       },
     });
 
@@ -76,13 +82,43 @@ class InvoiceStatusObserver {
 
     const nextStatus = InvoiceStatusObserver.resolveStatus(invoice.totalAmount, nextPaidAmount);
 
-    return db.invoice.update({
+    const updatedInvoice = await db.invoice.update({
       where: { id: invoice.id },
       data: {
         paidAmount: nextPaidAmount,
         status: nextStatus,
       },
     });
+
+    const apartmentId = invoice.household?.apartmentId;
+    if (
+      db.utilityBill &&
+      typeof db.utilityBill.updateMany === 'function' &&
+      invoice.billingPeriodId &&
+      apartmentId
+    ) {
+      if (nextStatus === 'PAID') {
+        await db.utilityBill.updateMany({
+          where: {
+            billingPeriodId: invoice.billingPeriodId,
+            apartmentId,
+            status: 'BILLED',
+          },
+          data: { status: 'PAID' },
+        });
+      } else if (invoice.status === 'PAID' && nextStatus !== 'PAID') {
+        await db.utilityBill.updateMany({
+          where: {
+            billingPeriodId: invoice.billingPeriodId,
+            apartmentId,
+            status: 'PAID',
+          },
+          data: { status: 'BILLED' },
+        });
+      }
+    }
+
+    return updatedInvoice;
   }
 }
 

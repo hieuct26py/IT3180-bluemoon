@@ -502,32 +502,36 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-46 — Đăng ký và sửa phương tiện
 - **Câu chuyện:** Là `STAFF`, tôi muốn đăng ký xe của từng hộ để tính phí gửi xe hằng tháng.
 - **PBI / FR:** PBI-17 / FR-21 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `GET`, `POST`, `PATCH /api/vehicles` ⬜ | **Màn hình:** `VehicleManagementPage.jsx`
+- **API:** `GET`, `POST`, `PATCH /api/vehicles` ✅ | **Màn hình:** `VehicleManagementPage.jsx`
 - **AC:**
-  - Loại xe `MOTORBIKE` hoặc `CAR`. Trùng biển số với xe đang gửi thì trả `409`.
-  - Lọc theo hộ, loại xe, trạng thái.
+  - Loại xe `MOTORBIKE` hoặc `CAR`. Biển số được viết hoa và bỏ khoảng trắng trước khi lưu.
+  - Trùng biển số với xe đang gửi thì trả `409 DUPLICATE_LICENSE_PLATE`. Hộ không còn `ACTIVE` thì trả `409 HOUSEHOLD_INACTIVE`.
+  - Lọc theo hộ, loại xe, trạng thái, biển số. `ACCOUNTANT` được xem danh sách nhưng không được thêm, sửa.
+  - Không sửa được xe đã ngừng gửi (`409 VEHICLE_ALREADY_UNREGISTERED`).
 
 #### US-47 — Ngừng gửi xe
 - **Câu chuyện:** Là `STAFF`, tôi muốn ghi nhận xe ngừng gửi mà vẫn giữ lịch sử để tính đúng phí các tháng trước.
 - **PBI / FR:** PBI-17 / FR-21 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `STAFF`
-- **API:** `DELETE /api/vehicles/:id` ⬜ | **Màn hình:** `VehicleManagementPage.jsx`
+- **API:** `DELETE /api/vehicles/:id` ✅ | **Màn hình:** `VehicleManagementPage.jsx`
 - **AC:**
-  - Chỉ xóa mềm: `isActive = false`, lưu `unregisteredAt`.
+  - Chỉ xóa mềm: `isActive = false`, lưu `unregisteredAt` (bỏ trống thì lấy ngày hôm nay theo giờ Việt Nam).
+  - `unregisteredAt` trước ngày đăng ký thì trả `400 INVALID_UNREGISTER_DATE`. Ngừng gửi lần hai thì trả `409 VEHICLE_ALREADY_UNREGISTERED`.
 
 ### PBI-18 — Phí gửi xe gộp kỳ thu (5 pts)
 
 #### US-48 — Tính phí gửi xe vào kỳ thu
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn hệ thống tự cộng phí gửi xe vào hóa đơn tháng để cư dân nộp một lần.
 - **PBI / FR:** PBI-18 / FR-22 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `POST /api/billing-periods/:id/calculate-parking` ⬜ | **Màn hình:** `BillingPeriodDetailPage.jsx`
+- **API:** `POST /api/billing-periods/:id/calculate-parking` ✅ | **Màn hình:** `BillingPeriodDetailPage.jsx`
 - **AC:**
-  - 70.000 đ/xe máy/tháng và 1.200.000 đ/ô tô/tháng, chỉ tính xe đang gửi.
-  - Kỳ đã chốt thì trả `409`.
+  - Đơn giá lấy từ khoản `PARKING_MOTORBIKE` và `PARKING_CAR` đang áp dụng. Chưa có khoản nào thì trả `400 NO_ACTIVE_PARKING_FEE_TYPES`.
+  - Tính xe có gửi trong tháng của kỳ (tính cả xe ngừng gửi giữa tháng). Chọn `proRata` thì tính theo số ngày gửi.
+  - Chạy lại không bị cộng trùng. Kỳ đã chốt thì trả `409 BILLING_PERIOD_CLOSED`.
 
 #### US-49 — Xem bảng tổng hợp phí gửi xe
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn xem mỗi hộ có bao nhiêu xe và phải nộp bao nhiêu tiền gửi xe trong kỳ.
 - **PBI / FR:** PBI-18 / FR-22 | **Ưu tiên:** Should Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** dữ liệu hóa đơn kỳ thu ⬜ | **Màn hình:** `ParkingFeeSummaryPage.jsx`
+- **API:** `GET /api/vehicles`, `GET /api/stats/v2-summary` ✅ | **Màn hình:** `ParkingFeeSummaryPage.jsx`
 - **AC:**
   - Mỗi dòng có số xe máy, số ô tô và tổng tiền gửi xe của hộ.
 
@@ -536,32 +540,35 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-50 — Tải file mẫu
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn tải file mẫu để điền số liệu điện, nước, internet đúng cột.
 - **PBI / FR:** PBI-19 / FR-23 | **Ưu tiên:** Must Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `GET /api/utilities/template` ⬜ | **Màn hình:** `UtilityImportPage.jsx`
+- **API:** `GET /api/utilities/template` ✅ | **Màn hình:** `UtilityImportPage.jsx`
 - **AC:**
   - File có các cột `apartmentCode`, `utilityType`, `oldIndex`, `newIndex`, `amount`.
 
 #### US-51 — Tải lên và kiểm tra trước bảng kê
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn xem trước các dòng bị lỗi trước khi nhập để không phát hành sai tiền cho cư dân.
 - **PBI / FR:** PBI-19 / FR-23 | **Ưu tiên:** Must Have | **Điểm:** 8 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `POST /api/utilities/import/preview` ⬜ | **Màn hình:** `UtilityImportPage.jsx`
+- **API:** `POST /api/utilities/import/preview` ✅ | **Màn hình:** `UtilityImportPage.jsx`
 - **AC:**
   - Báo lỗi từng dòng khi: mã căn hộ không tồn tại, chỉ số mới nhỏ hơn chỉ số cũ, số tiền âm, trùng `(kỳ thu, căn hộ, loại dịch vụ)`.
   - Dòng lỗi được tô đỏ và ghi rõ lý do. Bước kiểm tra trước chưa lưu gì vào database.
+  - Nhận file `.xlsx` hoặc `.csv` tối đa 5MB (lớn hơn trả `413 FILE_TOO_LARGE`). Không gửi dữ liệu thì trả `400 MISSING_IMPORT_DATA`.
 
 #### US-52 — Xác nhận nhập bảng kê
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn xác nhận nhập khi dữ liệu đã đúng để tiền điện, nước, internet được cộng vào hóa đơn.
 - **PBI / FR:** PBI-19 / FR-23, NFR-04 | **Ưu tiên:** Must Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `POST /api/utilities/import/commit` ⬜ | **Màn hình:** `UtilityImportPage.jsx`
+- **API:** `POST /api/utilities/import/commit` ✅ | **Màn hình:** `UtilityImportPage.jsx`
 - **AC:**
   - Nút xác nhận chỉ bật khi không còn dòng lỗi.
   - Lưu bảng kê và cập nhật hóa đơn trong cùng transaction.
+  - Còn dòng lỗi thì không lưu gì: trả `400 UTILITY_VALIDATION_FAILED`, hoặc `409 DUPLICATE_UTILITY_BILL` nếu có dòng đã nhập trong kỳ. Chọn bỏ qua dòng trùng thì chỉ nhập dòng mới.
+  - Kỳ đã chốt thì trả `409 BILLING_PERIOD_CLOSED`.
 
 ### PBI-20 — Thu phí tổng hợp v2.0 (5 pts)
 
 #### US-53 — Thu gộp mọi khoản trong một lần
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn thu phí chung cư, phí gửi xe, tiền thu hộ và quỹ tự nguyện trên cùng một màn hình để cư dân không phải nộp nhiều lần.
 - **PBI / FR:** PBI-20 / FR-15, FR-22, FR-23 | **Ưu tiên:** Must Have | **Điểm:** 5 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `POST /api/payments` ⬜ | **Màn hình:** `PaymentCollectionPage.jsx`, `InvoiceDetailPage.jsx`
+- **API:** `POST /api/payments` ✅ | **Màn hình:** `PaymentCollectionPage.jsx`, `InvoiceDetailPage.jsx`
 - **AC:**
   - Các dòng phí được nhóm theo `MANDATORY`, `PARKING`, `UTILITY`.
   - Vẫn chống thu trùng (US-35), vẫn nộp một phần được, biên lai ghi rõ từng khoản.
@@ -571,14 +578,14 @@ PBI-22 → PBI-24 (bảo mật và kiểm thử hồi quy, tài liệu, triển 
 #### US-54 — Thống kê thu hộ tách khỏi doanh thu BQT
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn xem tiền thu hộ điện, nước, internet tách riêng khỏi doanh thu phí của BQT để không lẫn hai nguồn tiền.
 - **PBI / FR:** PBI-21 / FR-24, FR-17 | **Ưu tiên:** Should Have | **Điểm:** 3 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `GET /api/stats/v2-summary` ⬜ | **Màn hình:** `UtilityReconciliationPage.jsx`, `DashboardPage.jsx`
+- **API:** `GET /api/stats/v2-summary` ✅ | **Màn hình:** `UtilityReconciliationPage.jsx`, `DashboardPage.jsx`
 - **AC:**
   - Tách riêng doanh thu gửi xe và tiền thu hộ theo `ELECTRICITY` / `WATER` / `INTERNET` và trạng thái `IMPORTED` / `BILLED` / `PAID`.
 
 #### US-55 — Xuất bảng đối soát thu hộ
 - **Câu chuyện:** Là `ACCOUNTANT`, tôi muốn xuất bảng đối soát thu hộ để gửi cho nhà cung cấp điện, nước, internet.
 - **PBI / FR:** PBI-21 / FR-24 | **Ưu tiên:** Should Have | **Điểm:** 2 | **Vai trò:** `ADMIN`, `ACCOUNTANT`
-- **API:** `GET /api/reports/export/utilities` ⬜ | **Màn hình:** `UtilityReconciliationPage.jsx`
+- **API:** `GET /api/reports/export/utilities` ✅ | **Màn hình:** `UtilityReconciliationPage.jsx`
 - **AC:**
   - Xuất `.xlsx` hoặc `.csv` theo căn hộ và kỳ thu.
 

@@ -5,6 +5,7 @@ const {
   signRefreshToken,
   verifyRefreshToken,
   hashTokenSha256,
+  getTokenIssuedAtMs,
 } = require('../lib/token');
 const {
   PrismaUserRepository,
@@ -134,7 +135,7 @@ class AuthService {
 
     if (storedToken.user.passwordChangedAt) {
       const changedAtMs = new Date(storedToken.user.passwordChangedAt).getTime();
-      const issuedAtMs = typeof decoded?.iat === 'number' ? decoded.iat * 1000 : 0;
+      const issuedAtMs = getTokenIssuedAtMs(decoded);
       if (issuedAtMs < changedAtMs) {
         await this.refreshTokenRepository.revokeById(storedToken.id);
         throw new AppError(

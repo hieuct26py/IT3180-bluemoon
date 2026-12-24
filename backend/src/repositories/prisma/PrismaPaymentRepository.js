@@ -116,8 +116,8 @@ class PrismaPaymentRepository extends IPaymentRepository {
     return { items, total };
   }
 
-  async findById(id) {
-    return this.prisma.payment.findUnique({
+  async findById(id, txClient = this.prisma) {
+    return txClient.payment.findUnique({
       where: { id },
       include: PAYMENT_DETAIL_INCLUDE,
     });

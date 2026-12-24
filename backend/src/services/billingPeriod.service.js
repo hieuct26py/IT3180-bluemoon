@@ -197,40 +197,93 @@ class BillingPeriodService {
       );
     }
 
-    const existingHouseholdIds =
-      await this.invoiceRepository.findExistingHouseholdIdsByPeriod(billingPeriodId);
-    if (existingHouseholdIds.length > 0 && !payload.skipExisting) {
-      throw new AppError(
-        409,
-        'DUPLICATE_PERIOD_GENERATION',
-        'Kỳ thu này đã được phát hành hóa đơn trước đó.'
-      );
+    let invoicePayloads = [];
+
+    if (typeof this.invoiceRepository.findInvoicesWithFeeTypeIdsByPeriod === 'function') {
+      const existingInvoices =
+        await this.invoiceRepository.findInvoicesWithFeeTypeIdsByPeriod(billingPeriodId);
+      const existingByHousehold = new Map(existingInvoices.map((inv) => [inv.householdId, inv]));
+      const requestedFeeTypeIds = new Set(feeTypes.map((ft) => ft.id));
+
+      const alreadyGeneratedIds = existingInvoices
+        .filter((inv) => (inv.items || []).some((item) => requestedFeeTypeIds.has(item.feeTypeId)))
+        .map((inv) => inv.householdId);
+
+      if (alreadyGeneratedIds.length > 0 && !payload.skipExisting) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PERIOD_GENERATION',
+          'Kỳ thu này đã được phát hành hóa đơn trước đó.'
+        );
+      }
+
+      for (const household of activeHouseholds) {
+        const existingInv = existingByHousehold.get(household.id);
+        const existingFeeIds = new Set((existingInv?.items || []).map((item) => item.feeTypeId));
+        const missingFeeTypes = feeTypes.filter((ft) => !existingFeeIds.has(ft.id));
+
+        if (missingFeeTypes.length === 0) {
+          continue;
+        }
+
+        const items = missingFeeTypes.map((feeType) =>
+          this._calculateFeeLineItem(feeType, household)
+        );
+        const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
+
+        invoicePayloads.push({
+          invoiceCode: `INV-${billingPeriod.code}-${household.householdCode}`,
+          billingPeriodId: billingPeriod.id,
+          householdId: household.id,
+          totalAmount,
+          dueDate: billingPeriod.dueDate,
+          items,
+        });
+      }
+
+      if (invoicePayloads.length === 0) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PERIOD_GENERATION',
+          'Toàn bộ hộ khẩu đang cư trú đã có hóa đơn trong kỳ thu này.'
+        );
+      }
+    } else {
+      const existingHouseholdIds =
+        await this.invoiceRepository.findExistingHouseholdIdsByPeriod(billingPeriodId);
+      if (existingHouseholdIds.length > 0 && !payload.skipExisting) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PERIOD_GENERATION',
+          'Kỳ thu này đã được phát hành hóa đơn trước đó.'
+        );
+      }
+
+      const existingSet = new Set(existingHouseholdIds);
+      const targetHouseholds = activeHouseholds.filter((hh) => !existingSet.has(hh.id));
+
+      if (targetHouseholds.length === 0) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PERIOD_GENERATION',
+          'Toàn bộ hộ khẩu đang cư trú đã có hóa đơn trong kỳ thu này.'
+        );
+      }
+
+      invoicePayloads = targetHouseholds.map((household) => {
+        const items = feeTypes.map((feeType) => this._calculateFeeLineItem(feeType, household));
+        const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
+
+        return {
+          invoiceCode: `INV-${billingPeriod.code}-${household.householdCode}`,
+          billingPeriodId: billingPeriod.id,
+          householdId: household.id,
+          totalAmount,
+          dueDate: billingPeriod.dueDate,
+          items,
+        };
+      });
     }
-
-    const existingSet = new Set(existingHouseholdIds);
-    const targetHouseholds = activeHouseholds.filter((hh) => !existingSet.has(hh.id));
-
-    if (targetHouseholds.length === 0) {
-      throw new AppError(
-        409,
-        'DUPLICATE_PERIOD_GENERATION',
-        'Toàn bộ hộ khẩu đang cư trú đã có hóa đơn trong kỳ thu này.'
-      );
-    }
-
-    const invoicePayloads = targetHouseholds.map((household) => {
-      const items = feeTypes.map((feeType) => this._calculateFeeLineItem(feeType, household));
-      const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
-
-      return {
-        invoiceCode: `INV-${billingPeriod.code}-${household.householdCode}`,
-        billingPeriodId: billingPeriod.id,
-        householdId: household.id,
-        totalAmount,
-        dueDate: billingPeriod.dueDate,
-        items,
-      };
-    });
 
     const invoices =
       await this.invoiceRepository.createInvoicesWithItemsTransaction(invoicePayloads);

@@ -70,7 +70,12 @@ describe('Payment routes & controller', () => {
 
     expect((await request(app).get('/api/payments')).status).toBe(200);
     expect((await request(app).get(`/api/payments/${validId}/receipt`)).status).toBe(200);
-    expect((await request(app).get(`/api/households/${validId}/payment-history`)).status).toBe(200);
+
+    const historyRes = await request(app).get(`/api/households/${validId}/payment-history`);
+    expect(historyRes.status).toBe(200);
+    expect(Array.isArray(historyRes.body.data)).toBe(true);
+    expect(historyRes.body.data).toEqual([{ id: validId2, amount: 400000 }]);
+    expect(historyRes.body.meta).toEqual({ total: 1, page: 1, limit: 20, totalPages: 1 });
 
     const postRes = await request(app).post('/api/payments').set('Idempotency-Key', 'k1').send({
       householdId: validId,

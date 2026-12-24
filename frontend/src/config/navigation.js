@@ -11,6 +11,7 @@ import {
   Home,
   LayoutDashboard,
   ParkingSquare,
+  ReceiptText,
   Scale,
   ScrollText,
   SearchCheck,
@@ -18,6 +19,7 @@ import {
   UserCog,
   Users,
   UserRound,
+  Wallet,
 } from 'lucide-react';
 
 export const ROLES = {
@@ -91,9 +93,11 @@ export const NAV_GROUPS = [
   {
     group: 'Tài chính',
     items: [
+      { label: 'Thu phí', to: '/payments/collect', icon: Wallet, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
       { label: 'Quỹ tự nguyện', to: '/voluntary-campaigns', icon: HeartHandshake, allowedRoles: [ROLES.ADMIN, ROLES.ACCOUNTANT] },
       { label: 'Khoản thu', to: '/fee-types', icon: Tags, allowedRoles: ALL_ROLES },
       { label: 'Kỳ thu và hóa đơn', to: '/billing-periods', icon: CalendarDays, allowedRoles: ALL_ROLES },
+      { label: 'Lịch sử thu', to: '/payments/history', icon: ReceiptText, allowedRoles: ALL_ROLES },
     ],
   },
   {

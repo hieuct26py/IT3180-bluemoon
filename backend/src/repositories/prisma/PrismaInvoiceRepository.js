@@ -151,6 +151,29 @@ class PrismaInvoiceRepository extends IInvoiceRepository {
     return existing.map((row) => row.householdId);
   }
 
+  async findInvoicesWithFeeTypeIdsByPeriod(billingPeriodId) {
+    return this.prisma.invoice.findMany({
+      where: { billingPeriodId },
+      select: {
+        id: true,
+        householdId: true,
+        totalAmount: true,
+        paidAmount: true,
+        status: true,
+        household: {
+          select: {
+            apartmentId: true,
+          },
+        },
+        items: {
+          select: {
+            feeTypeId: true,
+          },
+        },
+      },
+    });
+  }
+
   async findActiveHouseholdsWithApartment() {
     return this.prisma.household.findMany({
       where: { status: 'ACTIVE' },
@@ -173,22 +196,102 @@ class PrismaInvoiceRepository extends IInvoiceRepository {
     return this.prisma.$transaction(async (tx) => {
       const created = [];
       for (const payload of invoicePayloads) {
-        const invoice = await tx.invoice.create({
-          data: {
-            invoiceCode: payload.invoiceCode,
-            billingPeriodId: payload.billingPeriodId,
-            householdId: payload.householdId,
-            totalAmount: payload.totalAmount,
-            paidAmount: 0,
-            status: 'UNPAID',
-            dueDate: payload.dueDate,
-            items: {
-              create: payload.items,
+        const existing =
+          typeof tx.invoice.findUnique === 'function'
+            ? await tx.invoice.findUnique({
+                where: {
+                  billingPeriodId_householdId: {
+                    billingPeriodId: payload.billingPeriodId,
+                    householdId: payload.householdId,
+                  },
+                },
+                select: {
+                  id: true,
+                  totalAmount: true,
+                  paidAmount: true,
+                  status: true,
+                  household: {
+                    select: {
+                      apartmentId: true,
+                    },
+                  },
+                  items: {
+                    select: {
+                      feeTypeId: true,
+                    },
+                  },
+                },
+              })
+            : null;
+
+        if (!existing) {
+          const invoice = await tx.invoice.create({
+            data: {
+              invoiceCode: payload.invoiceCode,
+              billingPeriodId: payload.billingPeriodId,
+              householdId: payload.householdId,
+              totalAmount: payload.totalAmount,
+              paidAmount: 0,
+              status: 'UNPAID',
+              dueDate: payload.dueDate,
+              items: {
+                create: payload.items,
+              },
             },
+            include: INVOICE_SUMMARY_INCLUDE,
+          });
+          created.push(invoice);
+          continue;
+        }
+
+        const existingFeeTypeIds = new Set((existing.items || []).map((item) => item.feeTypeId));
+        const itemsToAdd = (payload.items || []).filter(
+          (item) => !existingFeeTypeIds.has(item.feeTypeId)
+        );
+        if (itemsToAdd.length === 0) {
+          continue;
+        }
+
+        await tx.invoiceItem.createMany({
+          data: itemsToAdd.map((item) => ({
+            invoiceId: existing.id,
+            ...item,
+          })),
+        });
+
+        const addedTotal = itemsToAdd.reduce((sum, item) => sum + item.amount, 0);
+        const nextTotalAmount = existing.totalAmount + addedTotal;
+        const nextStatus = InvoiceStatusObserver.resolveStatus(
+          nextTotalAmount,
+          existing.paidAmount
+        );
+
+        const updated = await tx.invoice.update({
+          where: { id: existing.id },
+          data: {
+            totalAmount: nextTotalAmount,
+            status: nextStatus,
           },
           include: INVOICE_SUMMARY_INCLUDE,
         });
-        created.push(invoice);
+
+        if (
+          existing.status === 'PAID' &&
+          nextStatus !== 'PAID' &&
+          existing.household?.apartmentId &&
+          typeof tx.utilityBill?.updateMany === 'function'
+        ) {
+          await tx.utilityBill.updateMany({
+            where: {
+              billingPeriodId: payload.billingPeriodId,
+              apartmentId: existing.household.apartmentId,
+              status: 'PAID',
+            },
+            data: { status: 'BILLED' },
+          });
+        }
+
+        created.push(updated);
       }
       return created;
     });

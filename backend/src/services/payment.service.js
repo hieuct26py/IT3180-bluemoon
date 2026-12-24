@@ -258,6 +258,13 @@ class PaymentService {
         actorUserId,
       });
 
+      if (created.invoiceId && typeof this.paymentRepository.findById === 'function') {
+        const refreshed = await this.paymentRepository.findById(created.id, tx);
+        if (refreshed) {
+          return refreshed;
+        }
+      }
+
       return created;
     });
 
@@ -306,6 +313,13 @@ class PaymentService {
         entityId: updated.id,
         actorUserId,
       });
+
+      if (updated.invoiceId && typeof this.paymentRepository.findById === 'function') {
+        const refreshed = await this.paymentRepository.findById(updated.id, tx);
+        if (refreshed) {
+          return refreshed;
+        }
+      }
 
       return updated;
     });
