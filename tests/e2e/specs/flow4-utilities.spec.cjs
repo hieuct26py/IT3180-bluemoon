@@ -115,10 +115,8 @@ test('E2E-04 nhập bảng kê thu hộ, kiểm tra trước, phát hành, thu h
   });
 });
 
-// Lỗi đã biết BUG-E2E-01 (issue #80): thu đủ hóa đơn nhưng bảng kê thu hộ vẫn ở BILLED, không chuyển PAID,
-// nên mục "Đã thu hộ xong" trên màn đối soát luôn bằng 0. Sửa xong ca này báo đỏ, bỏ test.fail.
+// Đã sửa BUG-E2E-01 (issue #80): khi thu đủ hóa đơn (PAID), InvoiceStatusObserver đồng bộ UtilityBill sang PAID.
 test('E2E-04b sau khi thu hộ, bảng kê chuyển trạng thái đã thu (BUG-E2E-01)', async ({ page }) => {
-  test.fail();
   await login(page, 'accountant');
   const periods = await (await page.request.get('/api/billing-periods?limit=100')).json();
   const period = periods.data.find((p) => p.code === '2027-01');

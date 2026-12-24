@@ -171,6 +171,18 @@ class PrismaUtilityBillRepository extends IUtilityBillRepository {
           });
         }
 
+        if (
+          invoice.status === 'PAID' &&
+          utilityBill.status === 'BILLED' &&
+          typeof tx.utilityBill?.update === 'function'
+        ) {
+          const syncedBill = await tx.utilityBill.update({
+            where: { id: utilityBill.id },
+            data: { status: 'PAID' },
+          });
+          createdBills[createdBills.length - 1] = syncedBill;
+        }
+
         affectedInvoicesMap.set(invoice.id, invoice);
       }
 
