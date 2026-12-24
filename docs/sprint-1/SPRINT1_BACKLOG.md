@@ -4,7 +4,7 @@
 |---|---|
 | **Người chủ trì** | **TV6** — QA Automation & PM |
 | **Người review** | **TV1** (BE Lead), **TV4** (FE Lead) |
-| **Thời gian** | Tuần 1 → Tuần 4 (bắt đầu: `__/__/2026`, Sprint Review: `__/__/2026`) |
+| **Thời gian** | Tuần 1 → Tuần 4 (bắt đầu: 15/12/2026, Sprint Review: 20/12/2026) |
 | **Phạm vi** | 16 PBI (PBI-01 → PBI-16), 45 User Stories (US-01 → US-45), **97 điểm** |
 | **Tài liệu gốc** | `docs/PRODUCT_BACKLOG.md`, `docs/USER_STORIES.md`, `docs/api/openapi.yaml` |
 | **Cập nhật trạng thái** | 18/12/2026, thay đổi đến 21/12/2026 ở mục 3.7 |
@@ -249,7 +249,7 @@ Cập nhật mỗi cuối tuần. Một PBI chỉ được tính là xong khi th
 
 | Buổi | Thời điểm | Nội dung | Kết quả |
 |---|---|---|---|
-| Sprint Planning | Đầu Tuần 1 | Chốt phạm vi 16 PBI, phân công | |
+| Sprint Planning | Đầu Tuần 1 (15/12/2026) | Chốt phạm vi 16 PBI, phân công | |
 | Họp tiến độ | Cuối mỗi tuần | Cập nhật bảng Burndown, gỡ việc bị chặn | |
-| Sprint Review | Cuối Tuần 4 | Demo v1.0 trên bản live | |
-| Retrospective | Cuối Tuần 4 | Điều làm tốt, điều cần sửa cho Sprint 2 | |
+| Sprint Review | Cuối Tuần 4 (20/12/2026) | Demo v1.0 trên bản live | Việc v1 chưa xong chuyển sang Sprint 2 |
+| Retrospective | Cuối Tuần 4 (20/12/2026) | Điều làm tốt, điều cần sửa cho Sprint 2 | |
