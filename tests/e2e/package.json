@@ -1,0 +1,16 @@
+{
+  "name": "bluemoon-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E2E Playwright cho 4 luồng liên phân hệ BlueMoon (tests/TEST_PLAN.md mục 3.4)",
+  "scripts": {
+    "test": "playwright test -c playwright.config.cjs",
+    "test:headed": "playwright test -c playwright.config.cjs --headed",
+    "report": "playwright show-report playwright-report",
+    "install:browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "dotenv": "^16.6.1"
+  }
+}
