@@ -268,4 +268,82 @@ describe('PaymentService', () => {
       { entityId: paymentId, actorUserId: 'acc-1' }
     );
   });
+
+  test('createPayment and voidPayment refetch payment inside tx to return updated invoice paidAmount and status', async () => {
+    const deps = createMockDeps();
+    const service = new PaymentService(deps);
+
+    deps.paymentRepository.findByIdempotencyKey.mockResolvedValueOnce(null);
+    deps.householdRepository.findById.mockResolvedValueOnce({
+      id: householdId,
+      householdCode: 'HK-601',
+    });
+    deps.mockTx.invoice.findUnique.mockResolvedValueOnce({
+      id: invoiceId,
+      householdId,
+      totalAmount: 1000000,
+      paidAmount: 0,
+      status: 'UNPAID',
+    });
+    deps.paymentRepository.createPayment.mockResolvedValueOnce({
+      id: paymentId,
+      receiptCode: 'PT-202612-ABCDEF',
+      householdId,
+      invoiceId,
+      feeTypeId: null,
+      amount: 500000,
+      status: 'COMPLETED',
+      invoice: { id: invoiceId, totalAmount: 1000000, paidAmount: 0, status: 'UNPAID' },
+    });
+    deps.paymentRepository.findById.mockResolvedValueOnce({
+      id: paymentId,
+      receiptCode: 'PT-202612-ABCDEF',
+      householdId,
+      invoiceId,
+      feeTypeId: null,
+      amount: 500000,
+      status: 'COMPLETED',
+      invoice: { id: invoiceId, totalAmount: 1000000, paidAmount: 500000, status: 'PARTIAL' },
+    });
+
+    const createdRes = await service.createPayment(
+      { householdId, invoiceId, payerName: 'An', amount: 500000 },
+      'idem-refresh-1',
+      'acc-1'
+    );
+    expect(deps.paymentRepository.findById).toHaveBeenCalledWith(paymentId, deps.mockTx);
+    expect(createdRes.payment.invoice).toMatchObject({ paidAmount: 500000, status: 'PARTIAL' });
+
+    deps.paymentRepository.findById
+      .mockResolvedValueOnce({
+        id: paymentId,
+        householdId,
+        invoiceId,
+        feeTypeId: null,
+        amount: 500000,
+        status: 'COMPLETED',
+      })
+      .mockResolvedValueOnce({
+        id: paymentId,
+        householdId,
+        invoiceId,
+        feeTypeId: null,
+        amount: 500000,
+        status: 'VOIDED',
+        invoice: { id: invoiceId, totalAmount: 1000000, paidAmount: 0, status: 'UNPAID' },
+      });
+    deps.paymentRepository.voidPayment.mockResolvedValueOnce({
+      id: paymentId,
+      householdId,
+      invoiceId,
+      feeTypeId: null,
+      amount: 500000,
+      status: 'VOIDED',
+      invoice: { id: invoiceId, totalAmount: 1000000, paidAmount: 500000, status: 'PARTIAL' },
+    });
+
+    const voidRes = await service.voidPayment(paymentId, 'Thu nhầm', 'acc-1');
+    expect(deps.paymentRepository.findById).toHaveBeenLastCalledWith(paymentId, deps.mockTx);
+    expect(voidRes.payment.invoice).toMatchObject({ paidAmount: 0, status: 'UNPAID' });
+  });
 });
