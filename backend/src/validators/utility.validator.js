@@ -2,6 +2,20 @@ const { z } = require('zod');
 const { UTILITY_TYPES } = require('../patterns/strategies/fee/UtilityImportFeeStrategy');
 const { emptyToUndefined } = require('../lib/pagination');
 
+function parseRequiredNumber(value) {
+  if (value === null || value === undefined || typeof value === 'boolean') {
+    return undefined;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      return undefined;
+    }
+    return Number(trimmed);
+  }
+  return value;
+}
+
 const utilityTemplateQuerySchema = z.object({
   format: z.preprocess(
     (value) => (emptyToUndefined(value) ? String(value).trim().toLowerCase() : 'xlsx'),
@@ -29,10 +43,16 @@ const utilityRowSchema = z.object({
     ),
   oldIndex: z.preprocess(emptyToUndefined, z.coerce.number().optional()).nullable().optional(),
   newIndex: z.preprocess(emptyToUndefined, z.coerce.number().optional()).nullable().optional(),
-  amount: z.coerce.number({
-    required_error: 'Số tiền thu hộ là bắt buộc',
-    invalid_type_error: 'Số tiền thu hộ phải là số',
-  }),
+  amount: z.preprocess(
+    parseRequiredNumber,
+    z
+      .number({
+        required_error: 'Số tiền thu hộ là bắt buộc',
+        invalid_type_error: 'Số tiền thu hộ phải là số',
+      })
+      .finite('Số tiền thu hộ phải là số hợp lệ')
+      .min(0, 'Số tiền thu hộ phải >= 0')
+  ),
 });
 
 const previewUtilityImportBodySchema = z.object({

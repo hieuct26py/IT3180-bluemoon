@@ -94,6 +94,9 @@ function parseCsvRows(csvText) {
   for (let i = 1; i < lines.length; i += 1) {
     const cells = splitCsvLine(lines[i]);
     const row = { rowNumber: i + 1 };
+    if (cells.length !== headers.length) {
+      row._columnCountError = `Sai số cột ở dòng ${i + 1}: có ${cells.length} cột, yêu cầu ${headers.length} cột.`;
+    }
     headers.forEach((key, idx) => {
       if (key) {
         row[key] = cells[idx] !== undefined ? cells[idx].trim() : '';
@@ -287,6 +290,10 @@ class UtilityService {
       const rawAmount = parseOptionalNumber(raw.amount);
 
       const rowErrors = [];
+
+      if (raw._columnCountError) {
+        rowErrors.push(raw._columnCountError);
+      }
 
       if (!apartmentCode) {
         rowErrors.push('Thiếu mã căn hộ (apartmentCode).');
