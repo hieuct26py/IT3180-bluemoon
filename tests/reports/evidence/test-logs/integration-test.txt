@@ -1,0 +1,18 @@
+# Integration Test (Jest + Supertest, PostgreSQL bluemoon_test)
+Chạy ngày 24/12/2026 trên máy local (Windows 11, Node v22.16.0).
+
+Suites: 11/11 đạt · Tests: 427/427 đạt · Lỗi: 0
+
+PASS  tests/integration/auditLogs.test.js  (12/12)
+PASS  tests/integration/auth-password.test.js  (7/7)
+PASS  tests/integration/auth-rate-limit.test.js  (3/3)
+PASS  tests/integration/auth.test.js  (14/14)
+PASS  tests/integration/finance.test.js  (40/40)
+PASS  tests/integration/performance.test.js  (10/10)
+PASS  tests/integration/rbac.test.js  (201/201)
+PASS  tests/integration/residency.test.js  (41/41)
+PASS  tests/integration/statsReports.test.js  (11/11)
+PASS  tests/integration/users.test.js  (52/52)
+PASS  tests/integration/v2.test.js  (36/36)
+
+Coverage: statements 86.88% (3245/3735) · branches 63.91% (1587/2483) · functions 80.28% (570/710) · lines 86.96% (3190/3668)
