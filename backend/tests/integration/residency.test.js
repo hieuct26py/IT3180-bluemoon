@@ -120,8 +120,8 @@ describe('Hộ khẩu', () => {
     expect(res.body.data[0]._count.residents).toBe(2);
   });
 
-  // BUG-IT-03, issue #83: chi tiết hộ vẫn trả nhân khẩu đã chuyển đi (isActive = false).
-  test.failing('IT-HH-04 chi tiết hộ chỉ gồm nhân khẩu đang thuộc hộ', async () => {
+  // Đã sửa issue #83 (BUG-IT-03): chi tiết hộ chỉ trả nhân khẩu đang thuộc hộ.
+  test('IT-HH-04 chi tiết hộ chỉ gồm nhân khẩu đang thuộc hộ', async () => {
     await call('delete', `/api/residents/${seed.dung.id}?changeType=MOVE_OUT`);
 
     const res = await call('get', `/api/households/${seed.hh['HK-601'].id}`);
@@ -156,23 +156,20 @@ describe('Hộ khẩu', () => {
     expect(apartment.status).toBe('VACANT');
   });
 
-  // BUG-IT-04, issue #84: cả hộ chuyển đi nhưng nhân khẩu vẫn PERMANENT, isActive = true, không có biến động.
-  test.failing(
-    'IT-HH-10 cả hộ chuyển đi: mọi nhân khẩu chuyển MOVED_OUT và có biến động',
-    async () => {
-      await moveOut601();
+  // Đã sửa issue #84 (BUG-IT-04): cả hộ chuyển đi thì nhân khẩu chuyển MOVED_OUT và có biến động MOVE_OUT.
+  test('IT-HH-10 cả hộ chuyển đi: mọi nhân khẩu chuyển MOVED_OUT và có biến động', async () => {
+    await moveOut601();
 
-      const residents = await prisma.resident.findMany({
-        where: { householdId: seed.hh['HK-601'].id },
-      });
-      expect(residents.every((r) => r.residencyStatus === 'MOVED_OUT' && !r.isActive)).toBe(true);
-      const history = await historyOf(seed.dung.id);
-      expect(history.map((h) => h.changeType)).toContain('MOVE_OUT');
-    }
-  );
+    const residents = await prisma.resident.findMany({
+      where: { householdId: seed.hh['HK-601'].id },
+    });
+    expect(residents.every((r) => r.residencyStatus === 'MOVED_OUT' && !r.isActive)).toBe(true);
+    const history = await historyOf(seed.dung.id);
+    expect(history.map((h) => h.changeType)).toContain('MOVE_OUT');
+  });
 
-  // BUG-IT-02, issue #82: hộ đã chuyển đi vẫn đổi được mã hộ, contract yêu cầu 409.
-  test.failing('IT-HH-07 hộ đã chuyển đi không sửa được (409)', async () => {
+  // Đã sửa issue #82 (BUG-IT-02): hộ đã chuyển đi không sửa được, trả 409.
+  test('IT-HH-07 hộ đã chuyển đi không sửa được (409)', async () => {
     await call('patch', `/api/households/${seed.hh['HK-601'].id}`).send({
       status: 'MOVED_OUT',
       moveOutDate: '2026-12-15',

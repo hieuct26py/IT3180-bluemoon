@@ -50,7 +50,7 @@ npm run test:it -- users         # một file
 - Tên ca: `IT-<MODULE>-<số>`, khớp với Test Plan và Traceability Matrix.
 - Ca phân quyền dùng `bearer(user)` thay vì đăng nhập: `authLimiter` chỉ cho 15 lượt đăng nhập hoặc đổi mật khẩu mỗi file test.
 - Mọi phản hồi chính đều qua `expectContract` để phát hiện lệch contract.
-- Lỗi backend đã biết được giữ bằng `test.failing` kèm mã bug. Khi backend sửa xong, ca đó sẽ báo đỏ: đổi lại thành `test`.
+- Lỗi backend mới phát hiện được giữ bằng `test.failing` kèm số issue. Khi backend sửa xong, ca đó sẽ báo đỏ: đổi lại thành `test`.
 
 ## Các file test
 
@@ -68,9 +68,9 @@ npm run test:it -- users         # một file
 | `v2.test.js`              | Phương tiện, phí gửi xe, nhập bảng kê thu hộ, thứ tự phát hành, thống kê và đối soát v2     | 36    |
 | `performance.test.js`     | Thời gian phản hồi theo NFR-06 (API dưới 500ms, xuất báo cáo dưới 3 giây) trên dữ liệu seed | 10    |
 
-## Lỗi đã biết
+## Lỗi đã phát hiện và đã sửa
 
-Các ca dưới đây dùng `test.failing`: hiện báo xanh vì backend còn lỗi. Khi backend sửa xong, ca đó sẽ báo đỏ, đổi lại thành `test`.
+Các lỗi dưới đây do Integration Test phát hiện, từng được giữ bằng `test.failing`. TV1 sửa trong PR #88 → #91 ngày 24/12/2026, các ca đã đổi lại thành `test` và đều đạt. Hiện không còn ca `test.failing` nào.
 
 | Mã              | Ca                              | Mô tả                                                                                                                                                                                                                                                 | Phụ trách |
 | --------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |

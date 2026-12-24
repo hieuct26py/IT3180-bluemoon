@@ -275,8 +275,8 @@ describe('Thu phí', () => {
     expect(invoice).toMatchObject({ paidAmount: 1000000, status: 'PARTIAL' });
   });
 
-  // BUG-IT-06, issue #86: phản hồi trả invoice.paidAmount trước khi cộng khoản vừa thu.
-  test.failing('IT-PAY-02 phản hồi trả số đã thu sau khi cộng khoản vừa thu', async () => {
+  // Đã sửa issue #86 (BUG-IT-06): phản hồi trả invoice.paidAmount sau khi cộng khoản vừa thu.
+  test('IT-PAY-02 phản hồi trả số đã thu sau khi cộng khoản vừa thu', async () => {
     const res = await payInvoice('HK-P3001', 1000000);
 
     expect(res.body.data.payment.invoice.paidAmount).toBe(1000000);
@@ -488,8 +488,8 @@ describe('Hủy phiếu và biên lai', () => {
     expect(res.body.data.receipt.status).toBe('VOIDED');
   });
 
-  // BUG-IT-05, issue #85: payment-history trả data = { household, payments }, contract và màn hình đọc mảng.
-  test.failing('IT-HIST-01 lịch sử nộp phí của hộ trả mảng, gồm cả phiếu đã hủy', async () => {
+  // Đã sửa issue #85 (BUG-IT-05): payment-history trả mảng phiếu thu, phân trang ở meta.
+  test('IT-HIST-01 lịch sử nộp phí của hộ trả mảng, gồm cả phiếu đã hủy', async () => {
     const payment = await k101Payment();
     await call('post', `/api/payments/${payment.id}/void`).send({ voidReason: 'Ghi nhầm số tiền' });
 
