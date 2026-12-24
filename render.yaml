@@ -30,3 +30,5 @@ services:
         value: 15m
       - key: JWT_REFRESH_EXPIRES_IN
         value: 7d
+      - key: RATE_LIMIT_MAX
+        value: "5000"

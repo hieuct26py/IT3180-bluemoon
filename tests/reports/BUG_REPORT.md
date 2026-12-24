@@ -13,26 +13,30 @@
 
 ## 1. Tổng hợp
 
-| Issue | Mã nội bộ  | Tóm tắt                                                                     | Module       | Mức          | Phụ trách  | Phát hiện bởi       | Ca tái hiện                     | US            | Trạng thái |
-| ----- | ---------- | --------------------------------------------------------------------------- | ------------ | ------------ | ---------- | ------------------- | ------------------------------- | ------------- | ---------- |
-| #55   | —          | Phát hành sau khi tính tiền xe hoặc nhập bảng kê có thể bỏ sót phí bắt buộc | Tài chính v2 | Nghiêm trọng | TV3 (Tuấn) | Review, IT tái hiện | IT-ORD-01, IT-ORD-02, IT-UTL-13 | US-31, 48, 52 | Mở         |
-| #80   | BUG-E2E-01 | Bảng kê thu hộ không chuyển `PAID` khi hóa đơn đã thu đủ                    | Thu hộ v2    | Cao          | TV3 (Tuấn) | E2E                 | E2E-04b                         | US-54, 55     | Mở         |
-| #81   | BUG-IT-01  | Đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị `401`                 | Xác thực     | Trung bình   | TV1 (Hiếu) | Integration Test    | IT-PWD-05                       | US-05         | Mở         |
-| #82   | BUG-IT-02  | Hộ khẩu đã chuyển đi vẫn sửa được                                           | Cư dân       | Trung bình   | TV2 (Phúc) | Integration Test    | IT-HH-07                        | US-14         | Mở         |
-| #83   | BUG-IT-03  | Chi tiết hộ khẩu trả cả nhân khẩu đã chuyển đi                              | Cư dân       | Cao          | TV2 (Phúc) | Integration Test    | IT-HH-04                        | US-12         | Mở         |
-| #84   | BUG-IT-04  | Cả hộ chuyển đi nhưng nhân khẩu vẫn đang cư trú                             | Cư dân       | Cao          | TV2 (Phúc) | Integration Test    | IT-HH-10                        | US-14         | Mở         |
-| #85   | BUG-IT-05  | Lịch sử nộp phí của hộ trả object thay vì mảng, tab lịch sử trống           | Tài chính    | Cao          | TV3 (Tuấn) | Integration Test    | IT-HIST-01                      | US-38         | Mở         |
-| #86   | BUG-IT-06  | Phản hồi sau khi thu tiền trả số đã thu cũ                                  | Tài chính    | Cao          | TV3 (Tuấn) | Integration Test    | IT-PAY-02                       | US-34         | Mở         |
+| Issue | Mã nội bộ  | Tóm tắt                                                                     | Module       | Mức          | Phụ trách  | Phát hiện bởi       | Ca tái hiện                     | US            | Trạng thái              |
+| ----- | ---------- | --------------------------------------------------------------------------- | ------------ | ------------ | ---------- | ------------------- | ------------------------------- | ------------- | ----------------------- |
+| #55   | —          | Phát hành sau khi tính tiền xe hoặc nhập bảng kê có thể bỏ sót phí bắt buộc | Tài chính v2 | Nghiêm trọng | TV3 (Tuấn) | Review, IT tái hiện | IT-ORD-01, IT-ORD-02, IT-UTL-13 | US-31, 48, 52 | Đã sửa (PR #89, #92)    |
+| #80   | BUG-E2E-01 | Bảng kê thu hộ không chuyển `PAID` khi hóa đơn đã thu đủ                    | Thu hộ v2    | Cao          | TV3 (Tuấn) | E2E                 | E2E-04b                         | US-54, 55     | Đã sửa (PR #89)         |
+| #81   | BUG-IT-01  | Đăng nhập lại trong cùng giây với lúc đổi mật khẩu bị `401`                 | Xác thực     | Trung bình   | TV1 (Hiếu) | Integration Test    | IT-PWD-05                       | US-05         | Đã sửa (PR #90)         |
+| #82   | BUG-IT-02  | Hộ khẩu đã chuyển đi vẫn sửa được                                           | Cư dân       | Trung bình   | TV2 (Phúc) | Integration Test    | IT-HH-07                        | US-14         | Đã sửa (PR #88, #92)    |
+| #83   | BUG-IT-03  | Chi tiết hộ khẩu trả cả nhân khẩu đã chuyển đi                              | Cư dân       | Cao          | TV2 (Phúc) | Integration Test    | IT-HH-04                        | US-12         | Đã sửa (PR #88, #92)    |
+| #84   | BUG-IT-04  | Cả hộ chuyển đi nhưng nhân khẩu vẫn đang cư trú                             | Cư dân       | Cao          | TV2 (Phúc) | Integration Test    | IT-HH-10                        | US-14         | Đã sửa (PR #88, #92)    |
+| #85   | BUG-IT-05  | Lịch sử nộp phí của hộ trả object thay vì mảng, tab lịch sử trống           | Tài chính    | Cao          | TV3 (Tuấn) | Integration Test    | IT-HIST-01                      | US-38         | Đã sửa (PR #91, #92)    |
+| #86   | BUG-IT-06  | Phản hồi sau khi thu tiền trả số đã thu cũ                                  | Tài chính    | Cao          | TV3 (Tuấn) | Integration Test    | IT-PAY-02                       | US-34         | Đã sửa (PR #91, #92)    |
 
 | Thống kê             | Số lượng                                                            |
 | -------------------- | ------------------------------------------------------------------- |
-| Tổng lỗi             | 8, đang mở 8, đã đóng 0                                             |
+| Tổng lỗi             | 8, đang mở 0, đã đóng 8                                             |
 | Theo mức             | Nghiêm trọng 1 · Cao 5 · Trung bình 2 · Thấp 0                      |
 | Theo người phụ trách | TV3: 4 (#55, #80, #85, #86) · TV2: 3 (#82, #83, #84) · TV1: 1 (#81) |
 | Theo cấp phát hiện   | Integration Test 6 · E2E 1 · Review 1 (#55, có IT tái hiện)         |
 | Theo phân hệ         | Tài chính và v2: 4 · Cư dân: 3 · Xác thực: 1                        |
 
-**Ưu tiên sửa trước code freeze (24:00 ngày 24/12/2026):** #55, #85, #86, #80, #83, #84. Đây là các lỗi Nghiêm trọng hoặc Cao, lộ ra khi demo hoặc làm sai số liệu. #81 và #82 mức Trung bình, được phép chuyển sang sau nếu không kịp.
+**Kết quả kiểm chứng sau khi sửa (24/12/2026 trên `main` commit `6e1e3ef`):** Toàn bộ 8/8 issue đã được sửa xong qua các PR `#88`–`#91`, mở khóa toàn bộ ca giữ lỗi `test.failing` / `test.fail()` (`#89`, `#90`, `#92`) và đóng trên GitHub Issues (`0` issue mở):
+- Backend Jest Unit Test: **55/55 suites, 320/320 tests Pass**
+- Frontend Vitest + RTL: **34/34 files, 289/289 tests Pass**
+- Backend Integration Test (PostgreSQL `bluemoon_test`): **11/11 suites, 427/427 tests Pass** (`0` `test.failing`)
+- Playwright E2E (`http://localhost:5173`): **5/5 ca (`E2E-01`, `E2E-02`, `E2E-03`, `E2E-04`, `E2E-04b`) Pass** (`0` `test.fail()`)
 
 ---
 
