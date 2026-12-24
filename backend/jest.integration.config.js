@@ -8,7 +8,7 @@ module.exports = {
   roots: ['<rootDir>/tests/integration'],
   testMatch: ['**/*.test.js'],
   globalSetup: '<rootDir>/tests/integration/setup/globalSetup.js',
-  setupFiles: ['<rootDir>/tests/integration/setup/loadEnv.js'],
+  setupFiles: ['<rootDir>/tests/integration/setup/setupEnv.js'],
   testTimeout: 30000,
   clearMocks: true,
 };
