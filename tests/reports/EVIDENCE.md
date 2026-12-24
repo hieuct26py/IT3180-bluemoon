@@ -6,18 +6,18 @@
 | **Ngày thu**   | 24/12/2026                                                              |
 | **Đi kèm**     | `tests/reports/TEST_EXECUTION_REPORT.md`, `tests/reports/BUG_REPORT.md` |
 
-Mọi bằng chứng bên dưới lấy từ lần chạy thật ngày 24/12/2026. Ảnh E2E do Playwright chụp tự động ở cuối mỗi bước chính, trên CSDL test với dữ liệu seed (tên cư dân trong ảnh là dữ liệu mẫu, không phải người thật).
+Mọi bằng chứng bên dưới lấy từ lần chạy thật ngày 24/12/2026, sau khi các lỗi được sửa (PR #88 → #91). Ảnh E2E do Playwright chụp tự động ở cuối mỗi bước chính, trên CSDL test với dữ liệu seed (tên cư dân trong ảnh là dữ liệu mẫu, không phải người thật).
 
 ---
 
 ## 1. Log chạy test
 
-| File                                      | Nội dung                                             | Kết quả         |
-| ----------------------------------------- | ---------------------------------------------------- | --------------- |
-| `evidence/test-logs/unit-backend.txt`     | 54 file Unit Test Backend, số ca từng file, coverage | 294/294 đạt     |
-| `evidence/test-logs/vitest-frontend.txt`  | 34 file Vitest Frontend, số ca từng file, coverage   | 289/289 đạt     |
-| `evidence/test-logs/integration-test.txt` | 11 file Integration Test, số ca từng file, coverage  | 427/427 đạt     |
-| `evidence/test-logs/e2e-playwright.txt`   | 4 luồng E2E và ca giữ lỗi #80                        | 5/5 như dự kiến |
+| File                                      | Nội dung                                             | Kết quả     |
+| ----------------------------------------- | ---------------------------------------------------- | ----------- |
+| `evidence/test-logs/unit-backend.txt`     | 55 file Unit Test Backend, số ca từng file, coverage | 320/320 đạt |
+| `evidence/test-logs/vitest-frontend.txt`  | 34 file Vitest Frontend, số ca từng file, coverage   | 289/289 đạt |
+| `evidence/test-logs/integration-test.txt` | 11 file Integration Test, số ca từng file, coverage  | 427/427 đạt |
+| `evidence/test-logs/e2e-playwright.txt`   | 4 luồng E2E và ca E2E-04b                            | 5/5 đạt     |
 
 **Chạy lại để kiểm chứng:**
 
@@ -75,20 +75,20 @@ Lần chạy của các PR kiểm thử: xem bảng mục 6 `TEST_EXECUTION_REPO
 
 ### E2E-04 — Thu hộ điện, nước, internet (US-50 → 55)
 
-| Bước | Ảnh / file                                            | Kiểm tra trong test                                                                                 |
-| ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 1    | `evidence/e2e/E2E-04-bluemoon-utility-template.csv`   | File mẫu đúng cột `apartmentCode,utilityType,oldIndex,newIndex,amount`                              |
-| 2    | `evidence/e2e/E2E-04-bang-ke-2027-01.csv`             | Bảng kê tải lên: căn 601, điện, nước, internet, tổng 875.000                                        |
-| 3    | `evidence/e2e/E2E-04-01-xem-truoc-bang-ke.png`        | Xem trước hiện tổng 875.000 đ                                                                       |
-| 4    | `evidence/e2e/E2E-04-02-ket-qua-phat-hanh.png`        | Phát hành, hóa đơn kỳ 01/2027 tăng đúng 875.000                                                     |
-| 5    | `evidence/e2e/E2E-04-03-doi-soat.png`                 | Màn đối soát. **Ảnh cũng cho thấy lỗi #80:** cột PAID = 0 đ, 3 dòng vẫn BILLED dù hóa đơn đã thu đủ |
-| 6    | `evidence/e2e/E2E-04-bluemoon-utilities-2027-01.xlsx` | Bảng đối soát xuất ra có 3 dòng của căn 601, tổng 875.000                                           |
+| Bước | Ảnh / file                                            | Kiểm tra trong test                                                         |
+| ---- | ----------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1    | `evidence/e2e/E2E-04-bluemoon-utility-template.csv`   | File mẫu đúng cột `apartmentCode,utilityType,oldIndex,newIndex,amount`      |
+| 2    | `evidence/e2e/E2E-04-bang-ke-2027-01.csv`             | Bảng kê tải lên: căn 601, điện, nước, internet, tổng 875.000                |
+| 3    | `evidence/e2e/E2E-04-01-xem-truoc-bang-ke.png`        | Xem trước hiện tổng 875.000 đ                                               |
+| 4    | `evidence/e2e/E2E-04-02-ket-qua-phat-hanh.png`        | Phát hành, hóa đơn kỳ 01/2027 tăng đúng 875.000                             |
+| 5    | `evidence/e2e/E2E-04-03-doi-soat.png`                 | Màn đối soát sau khi sửa lỗi #80: 3 dòng `PAID`, "Đã thu hộ xong" 875.000 đ |
+| 6    | `evidence/e2e/E2E-04-bluemoon-utilities-2027-01.xlsx` | Bảng đối soát xuất ra có 3 dòng của căn 601, tổng 875.000                   |
 
-### E2E-04b — Lỗi đã biết #80
+### E2E-04b — Kiểm tra lỗi #80 đã sửa
 
-| Ảnh                                    | Nội dung                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| `evidence/e2e/E2E-04b-loi-da-biet.png` | Ảnh lúc ca kiểm tra trạng thái bảng kê thất bại như dự kiến (lỗi vẫn còn) |
+| Ảnh                                       | Nội dung                                              |
+| ----------------------------------------- | ----------------------------------------------------- |
+| `evidence/e2e/E2E-04b-bang-ke-da-thu.png` | Ca kiểm tra bảng kê chuyển `PAID` sau khi thu đủ, đạt |
 
 ---
 
