@@ -97,6 +97,10 @@ class HouseholdService {
       throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hộ khẩu yêu cầu.');
     }
 
+    if (existing.status === 'MOVED_OUT') {
+      throw new AppError(409, 'HOUSEHOLD_MOVED_OUT', 'Hộ khẩu đã chuyển đi, không thể chỉnh sửa.');
+    }
+
     const updateData = {};
 
     if (payload.householdCode !== undefined) {
@@ -162,7 +166,8 @@ class HouseholdService {
     const household = await this.householdRepository.updateWithApartmentSync(
       id,
       updateData,
-      existing
+      existing,
+      { recordedById: actorUserId }
     );
 
     if (existing.status !== household.status || existing.apartmentId !== household.apartmentId) {

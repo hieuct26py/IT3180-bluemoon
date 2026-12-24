@@ -3,6 +3,7 @@ const request = require('supertest');
 const { HouseholdService } = require('../../../src/services/household.service');
 const {
   PrismaHouseholdRepository,
+  HOUSEHOLD_DETAIL_INCLUDE,
 } = require('../../../src/repositories/prisma/PrismaHouseholdRepository');
 const { createHouseholdController } = require('../../../src/controllers/household.controller');
 const { createHouseholdRoutes } = require('../../../src/routes/household.routes');
@@ -184,7 +185,8 @@ describe('Household CRUD module (Service, Repository & Routes)', () => {
           status: 'MOVED_OUT',
           moveOutDate: expect.any(Date),
         }),
-        existing
+        existing,
+        { recordedById: 'staff-1' }
       );
       expect(deps.eventBus.publish).toHaveBeenCalledWith(
         DOMAIN_EVENTS.RESIDENCY_CHANGED,
@@ -198,9 +200,34 @@ describe('Household CRUD module (Service, Repository & Routes)', () => {
       );
       expect(result.household.status).toBe('MOVED_OUT');
     });
+
+    test('updateHousehold throws 409 HOUSEHOLD_MOVED_OUT when household already moved out', async () => {
+      const deps = createMockDeps();
+      deps.householdRepository.findById.mockResolvedValue({
+        id: validHouseholdId,
+        householdCode: 'HK-601',
+        apartmentId: validApartmentId,
+        status: 'MOVED_OUT',
+        moveInDate: new Date('2026-01-01'),
+        moveOutDate: new Date('2026-12-15'),
+      });
+      const service = new HouseholdService(deps);
+
+      await expect(
+        service.updateHousehold(validHouseholdId, { householdCode: 'HK-601B' }, 'staff-1')
+      ).rejects.toMatchObject({ statusCode: 409, code: 'HOUSEHOLD_MOVED_OUT' });
+      expect(deps.householdRepository.updateWithApartmentSync).not.toHaveBeenCalled();
+    });
   });
 
   describe('PrismaHouseholdRepository', () => {
+    test('HOUSEHOLD_DETAIL_INCLUDE filters active residents only', () => {
+      expect(HOUSEHOLD_DETAIL_INCLUDE.residents).toEqual({
+        where: { isActive: true },
+        orderBy: [{ createdAt: 'asc' }],
+      });
+    });
+
     test('findMany builds search/filter clauses across householdCode, apartment and headResident', async () => {
       const mockPrisma = {
         household: {
@@ -334,6 +361,72 @@ describe('Household CRUD module (Service, Repository & Routes)', () => {
       expect(tx.apartment.update).toHaveBeenNthCalledWith(2, {
         where: { id: otherApartmentId },
         data: { status: 'OCCUPIED' },
+      });
+    });
+
+    test('updateWithApartmentSync cascades MOVED_OUT and MOVE_OUT history to active residents', async () => {
+      const moveOutDate = new Date('2026-12-15');
+      const tx = {
+        household: {
+          update: jest.fn().mockResolvedValueOnce({
+            id: validHouseholdId,
+            apartmentId: validApartmentId,
+            status: 'MOVED_OUT',
+            moveOutDate,
+          }),
+          count: jest.fn().mockResolvedValueOnce(0),
+          findUnique: jest.fn().mockResolvedValueOnce({
+            id: validHouseholdId,
+            apartmentId: validApartmentId,
+            status: 'MOVED_OUT',
+            moveOutDate,
+          }),
+        },
+        resident: {
+          findMany: jest.fn().mockResolvedValueOnce([{ id: 'res-1' }, { id: 'res-2' }]),
+          updateMany: jest.fn().mockResolvedValueOnce({ count: 2 }),
+        },
+        residentHistory: {
+          createMany: jest.fn().mockResolvedValueOnce({ count: 2 }),
+        },
+        apartment: {
+          update: jest.fn().mockResolvedValue({}),
+        },
+      };
+
+      const mockPrisma = {
+        $transaction: jest.fn((cb) => cb(tx)),
+      };
+
+      const repo = new PrismaHouseholdRepository(mockPrisma);
+      await repo.updateWithApartmentSync(
+        validHouseholdId,
+        { status: 'MOVED_OUT', moveOutDate },
+        { apartmentId: validApartmentId, status: 'ACTIVE' },
+        { recordedById: 'staff-1' }
+      );
+
+      expect(tx.resident.updateMany).toHaveBeenCalledWith({
+        where: { householdId: validHouseholdId, isActive: true },
+        data: { residencyStatus: 'MOVED_OUT', isActive: false },
+      });
+      expect(tx.residentHistory.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            residentId: 'res-1',
+            householdId: validHouseholdId,
+            changeType: 'MOVE_OUT',
+            changeDate: moveOutDate,
+            recordedById: 'staff-1',
+          }),
+          expect.objectContaining({
+            residentId: 'res-2',
+            householdId: validHouseholdId,
+            changeType: 'MOVE_OUT',
+            changeDate: moveOutDate,
+            recordedById: 'staff-1',
+          }),
+        ],
       });
     });
   });
