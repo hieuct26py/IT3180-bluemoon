@@ -140,9 +140,10 @@ function createGlobalRateLimiter(options = {}, env = process.env) {
 /**
  * Tạo Rate Limiter riêng cho các endpoint xác thực (`/api/auth/login`, `/refresh`, `/change-password`).
  */
-function createAuthRateLimiter(options = {}) {
-  const windowMs = options.windowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
-  const max = options.max ?? DEFAULT_AUTH_RATE_LIMIT_MAX;
+function createAuthRateLimiter(options = {}, env = process.env) {
+  const windowMs =
+    options.windowMs ?? parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, DEFAULT_RATE_LIMIT_WINDOW_MS);
+  const max = options.max ?? parsePositiveInt(env.AUTH_RATE_LIMIT_MAX, DEFAULT_AUTH_RATE_LIMIT_MAX);
 
   return rateLimit({
     windowMs,
